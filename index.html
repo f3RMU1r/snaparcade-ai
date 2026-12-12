@@ -526,6 +526,14 @@
       <!-- Canvas Stage -->
       <div id="canvasStage" class="relative w-full h-[56vh] sm:h-[63vh] min-h-[370px] rounded-3xl overflow-hidden border-2 border-white/15 bg-slate-950 shadow-2xl">
         <canvas id="gameCanvas"></canvas>
+        <!-- Bölüm açılış kartı (1.3 sn) -->
+        <div id="chapterCard" class="hidden absolute inset-0 z-10 flex items-center justify-center p-4 pointer-events-none">
+          <div id="chapterCardBox" class="max-w-[92%] text-center px-5 py-4 rounded-2xl bg-slate-950/85 border-2 shadow-2xl">
+            <div id="chapterCardWorld" class="text-[11px] font-black tracking-[0.2em] uppercase"></div>
+            <div id="chapterCardTitle" class="font-display text-lg sm:text-2xl font-black text-white mt-1 leading-tight"></div>
+            <div id="chapterCardRules" class="text-[11px] sm:text-xs text-slate-200 mt-2 space-y-0.5"></div>
+          </div>
+        </div>
       </div>
 
       <!-- Mode-Specific Touch & Keyboard Controls -->
@@ -632,6 +640,20 @@
           <span>💥 5. Funky Demolition (Yıkım)</span><span class="text-[10px] text-slate-400">116 BPM</span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= BÖLÜM HARİTASI (1-50) ================= -->
+  <div id="levelMapModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md" onclick="if(event.target===this) closeLevelMap()">
+    <div role="dialog" aria-label="Bölüm Haritası" class="w-full max-w-md glass-panel rounded-3xl border-2 border-cyan-400/40 shadow-2xl flex flex-col max-h-[calc(100vh-24px)]" style="max-height: calc(100dvh - 24px)">
+      <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+        <div class="min-w-0">
+          <div id="levelMapTitle" class="font-display text-base font-bold text-white truncate">🗺️ Bölüm Haritası</div>
+          <div id="levelMapSub" class="text-[11px] text-slate-400">Açık bir bölüme dokunup başlat</div>
+        </div>
+        <button onclick="closeLevelMap()" aria-label="Kapat" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 text-sm font-bold text-slate-300">✖</button>
+      </div>
+      <div id="levelMapBody" class="overflow-y-auto overscroll-contain px-4 pb-4 space-y-3"></div>
     </div>
   </div>
 
@@ -1754,12 +1776,129 @@
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     }
-    // Mod + seviye numarasından deterministik üreteç: her seviye her açılışta aynı tasarımı üretir
-    function levelRng(mode, level) {
+    // Deterministik üreteç: seed = modeHash + level * 9973 (aynı seviye hep aynı, ardışık seviyeler belirgin farklı)
+    function modeHash(mode) {
       let h = 2166136261;
-      for (const ch of `${mode}:${level}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
-      return mulberry32(h >>> 0);
+      for (const ch of String(mode)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+      return h >>> 0;
     }
+    function levelRng(mode, level, salt = 0) {
+      return mulberry32((modeHash(mode) + level * 9973 + salt * 7919) >>> 0);
+    }
+    function rngShuffle(rng, arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }
+
+    /* =========================================================================
+       5 DÜNYA x 10 BÖLÜM: tema ve bölüm planları (düzenlemesi kolay veri tabloları)
+       ========================================================================= */
+    const WORLDS = [
+      { id: 1, name: 'Neon Şehir', emoji: '🌃', from: 1, to: 10, fx: null,
+        rule: 'Standart fizik',
+        pal: { bg0: '#070914', bg1: '#1b1446', ground0: '#0e7490', ground1: '#082f49', a: '#00f5d4', b: '#ff2e93', c: '#38bdf8', tint0: 'rgba(139,92,246,0.14)', tint1: 'rgba(0,245,212,0.06)', head: 'from-cyan-500 to-fuchsia-600' },
+        phys: { gravity: 1, tempo: 1, slip: 0 } },
+      { id: 2, name: 'Kızıl Volkan', emoji: '🌋', from: 11, to: 20, fx: 'ember',
+        rule: 'Hızlı tempo, ısı ve alev tuzakları',
+        pal: { bg0: '#140303', bg1: '#4a0d0d', ground0: '#7c2d12', ground1: '#2a0a04', a: '#ff6b1a', b: '#ef4444', c: '#ffd166', tint0: 'rgba(239,68,68,0.16)', tint1: 'rgba(255,107,26,0.10)', head: 'from-red-600 to-orange-500' },
+        phys: { gravity: 1, tempo: 1.15, slip: 0 } },
+      { id: 3, name: 'Buzul Laboratuvarı', emoji: '🧊', from: 21, to: 30, fx: 'snow',
+        rule: 'Buzda hafif kayma, kırılgan bloklar',
+        pal: { bg0: '#06121f', bg1: '#1e3a5f', ground0: '#bae6fd', ground1: '#38bdf8', a: '#7dd3fc', b: '#e0f2fe', c: '#a5f3fc', tint0: 'rgba(186,230,253,0.12)', tint1: 'rgba(56,189,248,0.08)', head: 'from-sky-400 to-cyan-200' },
+        phys: { gravity: 1, tempo: 1.05, slip: 0.9 } },
+      { id: 4, name: 'Zehirli Orman', emoji: '🍄', from: 31, to: 40, fx: 'spore',
+        rule: 'Rüzgâr, hareketli engeller, dinamik kalkanlar',
+        pal: { bg0: '#03120a', bg1: '#2a0f3d', ground0: '#047857', ground1: '#1e0b2b', a: '#10b981', b: '#a855f7', c: '#84cc16', tint0: 'rgba(168,85,247,0.16)', tint1: 'rgba(16,185,129,0.10)', head: 'from-emerald-500 to-purple-600' },
+        phys: { gravity: 1, tempo: 1.1, slip: 0 } },
+      { id: 5, name: 'Kozmik Çekirdek', emoji: '🌌', from: 41, to: 50, fx: 'stars',
+        rule: 'Düşük yerçekimi, portallar, hibrit zorluk',
+        pal: { bg0: '#02030a', bg1: '#2e1065', ground0: '#6d28d9', ground1: '#1e1b4b', a: '#ffd166', b: '#a855f7', c: '#f472b6', tint0: 'rgba(168,85,247,0.18)', tint1: 'rgba(255,209,102,0.08)', head: 'from-amber-400 to-purple-600' },
+        phys: { gravity: 0.82, tempo: 1.15, slip: 0 } }
+    ];
+    const worldOf = (level) => WORLDS[Math.min(4, Math.floor((clampLevel(level) - 1) / 10))];
+
+    const LEVEL_BLUEPRINTS = {
+      platformer: {
+        layouts: { zigzag: 'ZİKZAK KULE', twin: 'İKİZ SÜTUN', stairs: 'MERDİVEN KOŞUSU', islands: 'ADA ATLAMA', elevator: 'MERKEZİ ASANSÖR', chimney: 'DAR BACA', bridge: 'KÖPRÜ GEÇİDİ', boss: 'BOSS TIRMANIŞI' },
+        unlocks: { spikes: 2, trampoline: 4, moving: 6, fragile: 9, lasers: 13, teleport: 18 },
+        names: { spikes: 'Kırmızı diken tuzakları', trampoline: 'Yeşil trambolinler', moving: 'Hareketli neon platformlar', fragile: 'Kaybolan kırılgan platformlar', lasers: 'Açılıp kapanan lazer bariyerleri', teleport: 'Işınlanma portalları (mavi ↔ turuncu)' },
+        intro: { 2: 'DİKEN TARLASI', 4: 'YAY SIÇRAYIŞI', 6: 'HAREKETLİ RAYLAR', 9: 'KIRILGAN ZEMİN', 13: 'LAZER GEÇİDİ', 18: 'IŞINLANMA AĞI' }
+      },
+      smash: {
+        templates: { tower: 'TEK KULE', pyramid: 'PİRAMİT', twin: 'İKİZ HİSAR', bridge: 'ASMA KÖPRÜ', bunker: 'ZIRHLI SIĞINAK', stairs: 'MERDİVEN KALE', roofhouse: 'ÇATI KALKANLI EV', tntdepot: 'TNT ZİNCİR DEPOSU', pillars: 'YÜKSEK SÜTUNLAR', maze: 'LABİRENT DUVAR', floating: 'UÇAN PLATFORM KALESİ', bosscastle: 'DEV BOSS ŞATOSU' },
+        unlocks: { stone: 5, steel: 11, bumper: 16, ice: 21, shield: 25 },
+        names: { stone: 'Taş bloklar (4 HP)', steel: 'Kırılmaz çelik kirişler: üstten aşırt', bumper: 'Sekme tamponları', ice: 'Buz blokları: kırılınca kayıp hasar verir', shield: 'Kalenin önünde gezen kalkan' },
+        intro: { 5: 'TAŞ DUVARLAR', 11: 'ÇELİK KİRİŞLER', 16: 'SEKME TAMPONU', 21: 'BUZ KALESİ', 25: 'HAREKETLİ KALKAN' }
+      },
+      arena: {
+        archetypes: {
+          rookie: { name: 'Çaylak', aura: '#38bdf8', unlock: 1, rule: 'Dengeli yakın dövüş' },
+          ninja: { name: 'Atılgan Ninja', aura: '#a855f7', unlock: 2, rule: 'Hızlı koşu, zıplamalı seri saldırı' },
+          sniper: { name: 'Keskin Nişancı', aura: '#22c55e', unlock: 3, rule: 'Uzaktan ateş eder: PARRY ile mermiyi geri yansıt!' },
+          tank: { name: 'Ağır Tank', aura: '#f97316', unlock: 4, rule: 'Yüksek HP, yer şok dalgası: ZIPLA!' },
+          guard: { name: 'Kalkanlı Muhafız', aura: '#facc15', unlock: 6, rule: 'Önden darbe azalır: silah, arkadan ya da havadan vur' },
+          boss: { name: 'Kat Bossu', aura: '#ef4444', unlock: 5, rule: '+%30 HP, %50 altında öfke fazı, 2x altın' }
+        },
+        layouts: { flat: 'Düz Ring', center: 'Orta Yüksek Platformlar', springs: 'Kenar Zıplama Yayları' },
+        unlocks: { lava: 11 }
+      },
+      sky: {
+        patterns: ['Enerji küreleri + kavisli halka dizileri', 'Devriye dronları + alev sütunları', 'Dar lazer kapıları', 'Meteor yağmuru + rüzgâr bölgeleri', 'Uyarılı lazer ışınları + karışık dalgalar'],
+        bosses: ['Tekli atış', "3'lü yelpaze", 'Çift lazer', 'Kalkanlı çekirdek', 'Mermi yağmuru'],
+        titles: ['NEON HALKALAR', 'ALEV KORİDORU', 'LAZER KAPILARI', 'METEOR FIRTINASI', 'KOZMİK IŞINLAR']
+      }
+    };
+
+    // Bir modun bir seviyesi için bölüm planı: dünya, başlık, şablon ve kural özeti
+    function getBlueprint(mode, level) {
+      const L = clampLevel(level);
+      const world = worldOf(L);
+      const chapter = ((L - 1) % 10) + 1;
+      const boss = L % 5 === 0;
+      const bp = LEVEL_BLUEPRINTS[mode];
+      const wr = levelRng(mode + ':world', world.id); // dünya içi sıralama
+      const fresh = (unlocks) => Object.keys(unlocks).filter((k) => unlocks[k] === L);
+      const active = (unlocks) => Object.keys(unlocks).filter((k) => L >= unlocks[k]);
+      const out = { mode, level: L, world, chapter, boss, rules: [] };
+      if (mode === 'platformer') {
+        const pool = ['zigzag', 'twin', 'stairs', 'islands', 'bridge', 'chimney'].concat(L >= 6 ? ['elevator'] : []);
+        const order = rngShuffle(wr, pool);
+        out.layout = boss ? 'boss' : order[(chapter - 1) % order.length];
+        out.mirror = L % 2 === 0;
+        out.mechanics = active(bp.unlocks);
+        out.title = bp.intro[L] || bp.layouts[out.layout];
+        out.rules = fresh(bp.unlocks).map((k) => `YENİ: ${bp.names[k]}`);
+        if (boss) out.rules.push('🔒 Tüm yıldızları topla, portal açılsın');
+        if (out.rules.length < 2) out.rules.push(world.rule);
+      } else if (mode === 'smash') {
+        const pool = ['tower', 'pyramid', 'twin', 'bridge', 'bunker', 'stairs', 'roofhouse', 'tntdepot', 'pillars', 'maze', 'floating'];
+        const order = rngShuffle(wr, pool);
+        out.template = boss ? 'bosscastle' : order[(chapter - 1 - Math.floor(chapter / 5)) % order.length];
+        out.materials = active(bp.unlocks);
+        out.title = bp.intro[L] || bp.templates[out.template];
+        out.rules = fresh(bp.unlocks).map((k) => `YENİ: ${bp.names[k]}`);
+        if (boss) out.rules.push('👑 Merkezde 2 HP Boss hedef: ekstra ödül');
+        if (out.rules.length < 2) out.rules.push(world.rule);
+      } else if (mode === 'arena') {
+        const A = bp.archetypes;
+        const unlocked = ['rookie', 'ninja', 'sniper', 'tank', 'guard'].filter((k) => L >= A[k].unlock);
+        const introArch = { 1: 'rookie', 2: 'ninja', 3: 'sniper', 4: 'tank', 6: 'guard' }[L];
+        out.archetype = boss ? 'boss' : (introArch || rngShuffle(levelRng('arena', L, 1), unlocked)[0]);
+        if (boss) out.bossStyle = ['ninja', 'sniper', 'tank', 'guard'][Math.floor(levelRng('arena', L, 2)() * 4)];
+        out.layout = L === 1 ? 'flat' : ['flat', 'center', 'springs'][Math.floor(levelRng('arena', L, 3)() * 3)];
+        out.lava = L >= bp.unlocks.lava;
+        out.title = `${A[out.archetype].name.toUpperCase()} — ${bp.layouts[out.layout].toUpperCase()}`;
+        out.rules = [A[out.archetype].rule];
+        if (out.lava) out.rules.push(L === bp.unlocks.lava ? 'YENİ: Zeminde beliren lav bölgeleri' : 'Lav bölgelerinden uzak dur');
+      } else if (mode === 'sky') {
+        out.pattern = world.id - 1;
+        out.title = bp.titles[world.id - 1];
+        out.rules = [bp.patterns[world.id - 1], `Boss: ${bp.bosses[world.id - 1]}`];
+      }
+      return out;
+    }
+
     const clampLevel = (n, max = MAX_LEVEL) => Math.max(1, Math.min(max, Math.floor(Number(n) || 1)));
 
     // Eski kayıtlarla geriye dönük uyum: eksik/bozuk alanlar varsayılanla tamamlanır, diğer veriler korunur
@@ -1795,6 +1934,72 @@
     }
     const isBossLevel = (lv) => lv % 5 === 0;
 
+    // ---- Bölüm haritası modalı ----
+    const MODE_TITLES = { platformer: '🏃 Fotoğraf Parkuru', arena: '🏆 Arena Kulesi', sky: '🚀 Gökyüzü Seferi', smash: '💥 Fizik Yıkım' };
+    const MODE_LAUNCH_OPTS = { platformer: {}, arena: { tower: true }, sky: { campaign: true }, smash: {} };
+    function openLevelMap(mode) {
+      SoundEngine.sfx('click');
+      const prog = state.levelProgress[mode];
+      state.selectedLevel[mode] = Math.min(state.selectedLevel[mode], prog);
+      document.getElementById('levelMapTitle').textContent = `🗺️ ${MODE_TITLES[mode]}`;
+      document.getElementById('levelMapSub').textContent = `Açık: ${prog}/${MAX_LEVEL} • ⭐ ${levelStarTotal(mode)}/${MAX_LEVEL * 3} • açık bölüme dokun`;
+      const body = document.getElementById('levelMapBody');
+      body.innerHTML = WORLDS.map((w) => {
+        const cells = [];
+        for (let L = w.from; L <= w.to; L++) {
+          const open = L <= prog, st = state.levelStars[mode][L] || 0, sel = L === state.selectedLevel[mode];
+          cells.push(`<button ${open ? `onclick="pickLevelFromMap('${mode}', ${L})"` : 'disabled'} aria-label="Bölüm ${L}${open ? '' : ' kilitli'}"
+            class="relative aspect-square min-w-0 rounded-xl border text-center flex flex-col items-center justify-center leading-none
+            ${open ? 'bg-slate-800/90 border-white/15 active:scale-95' : 'bg-slate-900/60 border-white/5 opacity-60'} ${sel ? 'ring-2 ring-cyan-300' : ''}">
+            <span class="text-[13px] font-black ${open ? 'text-white' : 'text-slate-500'}">${L}</span>
+            <span class="text-[9px] mt-0.5 whitespace-nowrap">${open ? (st ? '⭐'.repeat(st) : (isBossLevel(L) ? '👑' : '·')) : '🔒'}</span>
+          </button>`);
+        }
+        return `<section>
+          <div class="mb-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r ${w.pal.head} text-white text-xs font-black flex items-center justify-between gap-2">
+            <span class="truncate">${w.emoji} Dünya ${w.id}: ${w.name}</span><span class="shrink-0 opacity-90">Sv. ${w.from}–${w.to}</span>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">${cells.join('')}</div>
+        </section>`;
+      }).join('');
+      document.getElementById('levelMapModal').classList.remove('hidden');
+      const cur = body.querySelector('.ring-2');
+      if (cur) cur.scrollIntoView({ block: 'center' });
+    }
+    function closeLevelMap() { document.getElementById('levelMapModal').classList.add('hidden'); }
+    function pickLevelFromMap(mode, L) {
+      if (L > state.levelProgress[mode]) return;
+      state.selectedLevel[mode] = L;
+      saveState();
+      closeLevelMap();
+      renderLevelUI();
+      launchGame(mode, { ...MODE_LAUNCH_OPTS[mode], level: L });
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLevelMap(); });
+
+    // ---- Bölüm açılış kartı (1.3 sn, oyun bu sürede donuk bekler) ----
+    let chapterCardTimer = null;
+    function showChapterCard(bp) {
+      const card = document.getElementById('chapterCard');
+      const box = document.getElementById('chapterCardBox');
+      const w = bp.world;
+      box.style.borderColor = w.pal.a;
+      box.style.boxShadow = `0 0 0 1px ${w.pal.b}55, 0 10px 40px rgba(0,0,0,0.6)`;
+      const worldEl = document.getElementById('chapterCardWorld');
+      worldEl.textContent = `${w.emoji} DÜNYA ${w.id} • ${w.name}`;
+      worldEl.style.color = w.pal.a;
+      document.getElementById('chapterCardTitle').textContent = `BÖLÜM ${bp.level} — ${bp.title}${bp.boss && bp.mode !== 'sky' ? ' 👑' : ''}`;
+      const rules = document.getElementById('chapterCardRules');
+      rules.replaceChildren(...bp.rules.slice(0, 3).map((r) => { const d = document.createElement('div'); d.textContent = r; return d; }));
+      card.classList.remove('hidden');
+      if (chapterCardTimer) clearTimeout(chapterCardTimer);
+      chapterCardTimer = setTimeout(() => card.classList.add('hidden'), 1300);
+    }
+    function hideChapterCard() {
+      if (chapterCardTimer) clearTimeout(chapterCardTimer);
+      document.getElementById('chapterCard')?.classList.add('hidden');
+    }
+
     function changeLevel(mode, delta) {
       const max = state.levelProgress[mode];
       const next = Math.max(1, Math.min(max, state.selectedLevel[mode] + delta));
@@ -1813,7 +2018,11 @@
         const selStars = state.levelStars[m][sel] || 0;
         const boss = (m === 'arena' || m === 'smash' || m === 'platformer') && isBossLevel(sel);
         const btn = 'w-8 h-8 shrink-0 rounded-lg bg-slate-800 border border-white/15 text-base font-black leading-none text-slate-100 disabled:opacity-30 disabled:cursor-not-allowed';
+        const w = worldOf(sel);
         slot.innerHTML = `
+          <button onclick="openLevelMap('${m}')" class="arcade-btn w-full mb-1.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r ${w.pal.head} text-white text-[11px] font-black">
+            <span class="truncate">${w.emoji} Dünya ${w.id}: ${w.name}</span><span class="shrink-0">🗺️ Bölüm Haritası</span>
+          </button>
           <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl text-xs">
             <div class="min-w-0">
               <div class="font-black text-white whitespace-nowrap">Seviye ${prog} / ${MAX_LEVEL}</div>
@@ -2961,6 +3170,7 @@
 
     function stopGameLoop() {
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (typeof hideChapterCard === 'function') hideChapterCard();
       ParticlePool.clear();
       resetInputs();
       clearCanvasListeners(); // Sapan/Gökyüzü dinleyicileri erken çıkışta kalmasın
@@ -3018,6 +3228,7 @@
       lastFrameMs = now - lastTime;
       lastTime = now;
       accumulator += frameDt;
+      if (currentGame.introT > 0) { currentGame.introT -= frameDt; accumulator = 0; } // açılış kartı: oyun donuk
 
       while (accumulator >= FIXED_STEP) {
         currentGame.update(FIXED_STEP);
@@ -3116,6 +3327,12 @@
       if (mode === 'smash') game = createSmashGame(LW, LH, opts);
       game.worldW = LW;
       game.worldH = LH;
+      if (levelRun) {
+        const bp = getBlueprint(mode, level);
+        game.blueprint = bp;
+        game.introT = 1.3;
+        showChapterCard(bp);
+      } else hideChapterCard();
       currentGame = game;
       updateGameView();
 
@@ -3338,7 +3555,22 @@
         v.addColorStop(1, `rgba(7, 9, 20, ${strength})`);
         g.fillStyle = v; g.fillRect(0, 0, w, h);
       }
-      return { TAU, rrect, withAlpha, slab, shadow, drawCover, bar, layer, layerStale, vignette };
+      // Dünya atmosfer parçacıkları: durumsuz (konum = indeks + zaman), 28 nokta, shadowBlur yok
+      function ambient(g, w, h, fx, t) {
+        if (!fx) return;
+        const N = 28;
+        for (let i = 0; i < N; i++) {
+          const r1 = ((i * 9301 + 49297) % 233280) / 233280, r2 = ((i * 4271 + 1013) % 99991) / 99991;
+          let x, y, size, color;
+          if (fx === 'ember') { x = (r1 * w + Math.sin(t * 0.8 + i) * 14) % w; y = h - ((t * (24 + r2 * 40) + r2 * h) % h); size = 1.5 + r2 * 2; color = r1 > 0.5 ? 'rgba(255,107,26,0.75)' : 'rgba(255,209,102,0.7)'; }
+          else if (fx === 'snow') { x = (r1 * w + Math.sin(t * 0.6 + i) * 18 + w) % w; y = (t * (18 + r2 * 26) + r2 * h) % h; size = 1.2 + r2 * 2.2; color = 'rgba(255,255,255,0.75)'; }
+          else if (fx === 'spore') { x = (r1 * w + t * (8 + r2 * 10)) % w; y = (r2 * h + Math.sin(t * 0.7 + i) * 20 + h) % h; size = 1.5 + r1 * 2; color = r2 > 0.5 ? 'rgba(168,85,247,0.55)' : 'rgba(132,204,22,0.55)'; }
+          else { x = r1 * w; y = r2 * h; size = 0.8 + r2 * 1.6; color = `rgba(255,${200 + Math.floor(r1 * 55)},${150 + Math.floor(r2 * 100)},${0.35 + 0.45 * Math.abs(Math.sin(t * 1.5 + i))})`; }
+          g.fillStyle = color;
+          g.fillRect(x, y, size, size);
+        }
+      }
+      return { TAU, rrect, withAlpha, slab, shadow, drawCover, bar, layer, layerStale, vignette, ambient };
     })();
 
     /* =========================================================================
@@ -3467,94 +3699,251 @@
     function createPlatformerGame(W, H, opts = {}) {
       progressQuest('q_play_plat', 1);
       const L = clampLevel(opts.level || 1);
+      const bp = getBlueprint('platformer', L);
+      const world = bp.world, pal = world.pal;
       const rng = levelRng('platformer', L);
+      const has = (m) => bp.mechanics.includes(m);
       const hero = getActiveHero();
       const heroImg = getCardImage(hero);
       const mapCard = getActiveMap();
       const mapImg = getCardImage(mapCard);
 
-      // Fotoğraf analizi burada, oyun başlarken tek sefer çalışır; update/draw döngüsüne hiç girmez
-      let layout = null;
+      // ---- Fizik sabitleri (dünya etkileri) ----
+      const GRAV = 1250 * world.phys.gravity, RUN = 290, TRAMP_V = 780;
+      const tempo = world.phys.tempo, slip = world.phys.slip;
+      // Ulaşılabilirlik sınırları (karakter menzilinin güvenli altı): çift zıplama ~190px, dash +100px
+      const MAX_UP = 115, MAX_UP_TRAMP = 220, MAX_GAP_UP = 165, MAX_GAP_DOWN = 240;
+      const groundY = H - 24, top = Math.max(90, H * 0.15);
+      const clampX = (x, w) => Math.max(0, Math.min(W - w, x));
+
+      // ---- 1) Fotoğraf platformları (extractSobelPlatforms tabanı) ----
+      let photo = [];
+      let photoPalette = [];
       try {
         if (mapImg && mapImg.complete && mapImg.naturalWidth > 0) {
-          layout = buildPhotoLayout(extractSobelPlatforms(mapImg), W, H, mapImg.naturalWidth, mapImg.naturalHeight);
+          const lay = buildPhotoLayout(extractSobelPlatforms(mapImg), W, H, mapImg.naturalWidth, mapImg.naturalHeight);
+          if (lay) { photo = lay.platforms.filter((p) => p.fromPhoto).map((p) => ({ x: p.x, y: p.y, w: p.w, h: 14, col: p.col, fromPhoto: true })); photoPalette = photo.map((p) => p.col); }
         }
-      } catch (e) { layout = null; }
-      if (layout) {
-        showToast(`🗺️ ${mapCard.name}: fotoğraftan ${layout.photoCount} platform çıkarıldı${layout.fillers ? ` (+${layout.fillers} basamak)` : ''}!`);
-      } else {
-        layout = buildFallbackLayout(W, H);
-        showToast('🗺️ Fotoğrafta yeterli kenar bulunamadı, standart parkur yüklendi.');
+      } catch (e) { photo = []; }
+      const palette = photoPalette.length ? photoPalette : [pal.a, pal.b, pal.c];
+      const col = (i) => palette[i % palette.length];
+
+      // ---- 2) Bölüm düzeni omurgası (8 şablon) ----
+      const n = Math.max(2, Math.ceil((groundY - top) / 108));
+      const dyStep = (groundY - top) / n;
+      const S = Math.min(W * 0.3, 165);
+      const spine = [];
+      const P = (cx, y, w, extra = {}) => spine.push({ x: clampX(cx - w / 2, w), y: Math.max(top, y), w, h: 14, col: col(spine.length), ...extra });
+      const tierY = (i) => groundY - i * dyStep;
+      const layout = bp.layout;
+      if (layout === 'zigzag' || layout === 'boss') {
+        for (let i = 1; i <= n; i++) P(W / 2 + (i % 2 ? -S : S), tierY(i), Math.max(96, Math.min(200, W * 0.3)));
+        if (layout === 'boss') for (let i = 1; i < n; i++) P(W / 2 + (i % 2 ? S : -S) * 0.2, tierY(i) - dyStep * 0.5, 80);
+      } else if (layout === 'twin') {
+        for (let i = 1; i <= n; i++) { P(W / 2 - S, tierY(i) + (i % 2 ? 0 : 18), 90); P(W / 2 + S, tierY(i) + (i % 2 ? 18 : 0), 90); }
+      } else if (layout === 'stairs') {
+        const m = Math.max(50, W * 0.12), dx = Math.min(150, (W - 2 * m) / n);
+        for (let i = 1; i <= n; i++) P(m + dx * i - dx / 2, tierY(i), Math.max(90, Math.min(150, dx + 20)));
+      } else if (layout === 'islands') {
+        for (let i = 1; i <= n; i++) {
+          const k = Math.max(2, Math.min(4, Math.floor(W / 170)));
+          for (let j = 0; j < k; j++) P((W / (k + 1)) * (j + 1) + (i % 2 ? 22 : -22), tierY(i), 74);
+        }
+      } else if (layout === 'elevator') {
+        for (let i = 1; i <= n; i++) { P(W * 0.13, tierY(i), Math.min(130, W * 0.26)); if (i % 2 === 0 || i === n) P(W * 0.87, tierY(i), Math.min(130, W * 0.26)); }
+      } else if (layout === 'chimney') {
+        const cw = Math.min(W, 280);
+        for (let i = 1; i <= n; i++) { P(W / 2 + (i % 2 ? -1 : 1) * cw * 0.22, tierY(i), 74); P(W / 2 + (i % 2 ? 1 : -1) * cw * 0.3, tierY(i) - dyStep * 0.5, 64); }
+      } else if (layout === 'bridge') {
+        const mid = Math.min(n - 1, Math.max(1, Math.round(n / 2)));
+        for (let i = 1; i < mid; i++) P(W * 0.15, tierY(i), 100);
+        const segs = Math.max(3, Math.min(6, Math.floor(W / 110))), segW = (W * 0.9) / segs - 46;
+        for (let j = 0; j < segs; j++) P(W * 0.05 + (segW + 46) * j + segW / 2, tierY(mid), Math.max(60, segW));
+        for (let i = mid + 1; i <= n; i++) P(W * 0.85 - (i - mid - 1) * 40, tierY(i), 110);
       }
-      const platforms = layout.platforms;
-      const pp = layout.portalPlat;
-      const ground = platforms[0];
 
-      // Yıldızlar yalnızca sabit platformlarda (hareketliler aşağıda sonradan eklenir)
-      const stars = platforms.slice(1).map((p) => ({ x: p.x + p.w * 0.5, y: p.y - 26, got: false }));
+      // ---- 3) Birleştir: omurga + (çakışmayan) fotoğraf platformları ----
+      const plats = spine.slice();
+      for (const ph of photo) {
+        if (plats.some((q) => Math.abs(q.y - ph.y) < 40 && ph.x < q.x + q.w + 10 && ph.x + ph.w > q.x - 10)) continue;
+        plats.push(ph);
+      }
+      // Yatay aynalama (arka plan fotoğrafı da aynalanır; raflar hizalı kalır)
+      const mirror = bp.mirror;
+      if (mirror) plats.forEach((p) => { p.x = W - p.x - p.w; });
+      const ground = { x: 0, y: groundY, w: W, h: 28, col: pal.a, ground: true };
+      const platforms = [ground, ...plats];
 
-      // ---- Seviye: düşmanlar (sayı ve hız artar, tavanlı) ----
-      const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-      const enemyCount = Math.min(4, 1 + Math.floor((L - 1) / 8));
-      const enemySpeed = Math.min(190, 80 + L * 2.4);
-      const enemyCands = shuffle(platforms.filter((p) => p !== ground && p !== pp && !p.filler && p.w >= 90));
-      const enemyPlats = enemyCands.slice(0, enemyCount);
-      const enemies = enemyPlats.map((p) => {
-        const dir = rng() < 0.5 ? -1 : 1;
-        return { x: p.x + 10 + rng() * Math.max(0, p.w - 46), y: p.y - 24, vx: dir * enemySpeed, minX: p.x, maxX: p.x + p.w - 26, alive: true };
-      });
-
-      // ---- Sv. 16+: kırılgan platformlar (1.1 sn titrer, kaybolur, 2.5 sn sonra geri gelir) ----
-      const fragileCount = L >= 16 ? (L >= 32 ? 2 : 1) : 0;
-      shuffle(platforms.filter((p) => p !== ground && p !== pp && !enemyPlats.includes(p))).slice(0, fragileCount)
-        .forEach((p) => { p.fragile = true; p.fstate = 'idle'; p.ftimer = 0; });
-
-      // ---- Sv. 6+: yatay hareketli platformlar (ek platform: mevcut yolu bozmaz) ----
-      const movingCount = L >= 6 ? (L >= 20 ? 2 : 1) : 0;
-      const topSafe = Math.max(80, H * 0.14);
-      const anchors = shuffle(platforms.filter((p) => p !== ground && p.y - 64 > topSafe));
-      let placedMoving = 0;
-      for (let i = 0; i < anchors.length && placedMoving < movingCount; i++) {
-        const a = anchors[i];
-        const mw = 92;
-        // Uygun konum arayışı: farklı yükseklik ve hareket genişliklerini sırayla dene;
-        // gidip geldiği aralıkta 36px'ten yakın başka platform olmayan ilk konumu kullan
-        let spot = null;
-        for (const off of [64, 52, 78, 92]) {
-          const my = a.y - off;
-          if (my < topSafe) continue;
-          for (const amp of [50 + rng() * 60, 40, 28]) {
-            const cx = Math.max(mw / 2 + amp, Math.min(W - mw / 2 - amp, a.x + a.w / 2 + (rng() - 0.5) * 120));
-            const sweep0 = cx - mw / 2 - amp, sweep1 = cx + mw / 2 + amp;
-            if (!platforms.some((q) => q !== a && Math.abs(q.y - my) < 36 && q.x < sweep1 && q.x + q.w > sweep0)) { spot = { cx, amp, my }; break; }
-          }
-          if (spot) break;
-        }
-        if (!spot) continue;
-        const { cx, amp } = spot;
-        placedMoving++;
-        platforms.push({
-          x: cx - mw / 2, y: spot.my, w: mw, h: 12, col: '#38bdf8', moving: true,
-          minX: cx - mw / 2 - amp, maxX: cx - mw / 2 + amp, vx: (rng() < 0.5 ? -1 : 1) * Math.min(120, 55 + L * 1.3), dx: 0
+      // ---- 4) Trambolinler (Sv. 4+) — ulaşılabilirlik hesabından önce, çünkü menzili büyütürler ----
+      const tramps = [];
+      if (has('trampoline')) {
+        const count = L >= 24 ? 2 : 1;
+        const cands = rngShuffle(rng, platforms.filter((p) => p.w >= 90 && !p.ground)).slice(0, count - 1);
+        [ground, ...cands].slice(0, count).forEach((p) => {
+          const tx = p.ground ? (mirror ? W * 0.25 : W * 0.75) - 17 : p.x + (p.w - 34) * (rng() < 0.5 ? 0.15 : 0.85);
+          tramps.push({ x: tx, y: p.y, w: 34, plat: p, squash: 0 });
+          p.tramp = true;
         });
       }
 
-      // ---- Her 5. seviye: portal kilitli, tüm yıldızlar toplanınca açılır ----
-      const portal = { x: pp.x + pp.w * 0.7, y: pp.y - 34, r: 24, locked: L % 5 === 0 };
-      let lockHintT = 0;
+      // ---- 5) Fizik doğrulama: her platform yerden ulaşılabilir olmalı (yoksa basamak eklenir) ----
+      const canGo = (A, B) => {
+        const up = A.y - B.y;
+        const gap = Math.max(0, B.x - (A.x + A.w), A.x - (B.x + B.w));
+        if (up > (A.tramp ? MAX_UP_TRAMP : MAX_UP)) return false;
+        return up > 0 ? gap <= MAX_GAP_UP : gap <= MAX_GAP_DOWN;
+      };
+      const reachable = (list) => {
+        const R = new Set([list[0]]), q = [list[0]];
+        while (q.length) { const a = q.shift(); for (const b of list) if (!R.has(b) && canGo(a, b)) { R.add(b); q.push(b); } }
+        return R;
+      };
+      let fillers = 0;
+      for (let guard = 0; guard < 60; guard++) {
+        const R = reachable(platforms);
+        const un = platforms.filter((p) => !R.has(p)).sort((a, b) => b.y - a.y)[0];
+        if (!un) break;
+        let best = null, bestCost = Infinity;
+        for (const a of R) {
+          const gap = Math.max(0, un.x - (a.x + a.w), a.x - (un.x + un.w));
+          const cost = Math.max(0, (a.y - un.y) - 100) + gap;
+          if (cost < bestCost) { bestCost = cost; best = a; }
+        }
+        const up = best.y - un.y;
+        const fy = up > MAX_UP ? best.y - Math.min(100, up / 2 + 8) : (best.y + un.y) / 2;
+        const acx = best.ground ? un.x + un.w / 2 : best.x + best.w / 2;
+        const fw = 96;
+        platforms.push({ x: clampX((acx + un.x + un.w / 2) / 2 - fw / 2, fw), y: Math.max(top, fy), w: fw, h: 12, col: 'rgba(148,163,184,0.9)', filler: true });
+        fillers++;
+      }
 
-      // ---- Fırtına hızı: seviyeyle artar ama tavanlı; ayrıca portala tırmanmak için en az
-      // 14 sn (kilitli seviyede 22 sn) bırakacak şekilde parkurun yüksekliğine göre sınırlanır ----
+      // ---- 6) Portal (en yüksek platform; konumu bölüme göre değişir) ----
+      const statics = platforms.slice(1);
+      const pp = statics.reduce((a, b) => (b.y < a.y ? b : a));
+      const portalAlt = (L % 3 === 0) !== mirror;
+      const portal = { x: Math.max(26, Math.min(W - 26, pp.x + pp.w * (portalAlt ? 0.3 : 0.7))), y: pp.y - 34, r: 24, locked: bp.boss };
+      const startX = mirror ? W - 84 : 46;
+
+      // ---- 7) Mekanikler (açılış takvimine göre) ----
+      const usable = (p) => !p.ground && p !== pp && !p.fragile && !p.tramp;
+      // Dikenler (Sv. 2+): platform kenarında, ortası güvenli iniş alanı
+      const spikes = [];
+      // Zemindeki güvenli serbest nokta: başlangıç, trambolin ve ışınlanma noktalarından uzak
+      const groundSpot = (frac) => mirror ? W * (1 - frac) : W * frac;
+      if (has('spikes')) {
+        const count = Math.min(4, 1 + Math.floor(L / 12));
+        rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= 80)).slice(0, count).forEach((p) => {
+          const sw = Math.min(30, p.w * 0.28), left = rng() < 0.5;
+          spikes.push({ x: left ? p.x : p.x + p.w - sw, y: p.y, w: sw, plat: p });
+          p.spiked = true;
+        });
+        // Yedek: uygun platform yoksa zeminde üzerinden zıplanabilen kısa bir diken şeridi
+        if (!spikes.length) spikes.push({ x: groundSpot(0.45) - 15, y: groundY, w: 30, plat: ground });
+      }
+      // Devriye düşmanları (Sv. 2+ fazladan bir tane)
+      const enemyCount = Math.min(4, (has('spikes') ? 2 : 1) + Math.floor(L / 15));
+      const enemySpeed = Math.min(190, (80 + L * 2.2) * tempo);
+      const enemyPlats = rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= 100)).slice(0, enemyCount);
+      const enemies = enemyPlats.map((p) => ({ x: p.x + 10 + rng() * Math.max(0, p.w - 46), y: p.y - 24, vx: (rng() < 0.5 ? -1 : 1) * enemySpeed, minX: p.x, maxX: p.x + p.w - 26, alive: true }));
+      // Kırılgan platformlar (Sv. 9+): 1.0 sn titrer, kaybolur, 2.5 sn sonra döner
+      if (has('fragile')) {
+        const count = Math.min(3, 1 + Math.floor((L - 9) / 14));
+        let fc = rngShuffle(rng, statics.filter((p) => usable(p) && !enemyPlats.includes(p) && !p.spiked));
+        if (!fc.length) fc = rngShuffle(rng, statics.filter((p) => p !== pp && !p.tramp)); // yedek
+        fc.slice(0, count).forEach((p) => { p.fragile = true; p.fstate = 'idle'; p.ftimer = 0; });
+      }
+      // Lazer bariyerleri (Sv. 13+): uyarır, açılır, kapanır (kalıcı engel değil)
+      const lasers = [];
+      if (has('lasers')) {
+        const count = Math.min(3, 1 + Math.floor((L - 13) / 14));
+        rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= 80 && !p.fragile)).slice(0, count).forEach((p, i) => {
+          lasers.push({ x: p.x + p.w * (rng() < 0.5 ? 0.32 : 0.68), y0: p.y - 72, y1: p.y, phase: i * 1.1 + rng(), period: 3.4 / tempo, state: 'off' });
+        });
+        // Yedek: zeminde, açık/kapalı zamanlamayla geçilen bir lazer
+        if (!lasers.length) lasers.push({ x: groundSpot(0.6), y0: groundY - 72, y1: groundY, phase: rng(), period: 3.4 / tempo, state: 'off' });
+      }
+      // Hareketli platformlar (Sv. 6+): yatay + dikey (ek platform: zorunlu yolu bozmaz)
+      const movers = [];
+      if (has('moving') || layout === 'elevator') {
+        const hWant = has('moving') ? (L >= 20 ? 2 : 1) : 0;
+        const overlaps = (y, x0, x1, gapY = 34) => platforms.concat(movers).some((q) => !q.ground && Math.abs(q.y - y) < gapY && q.x < x1 && q.x + q.w > x0);
+        // Yatay: farklı yükseklik/genişlik/genlik seçeneklerini sırayla dene
+        const anchors = rngShuffle(rng, statics.filter((p) => p.y - 40 > top));
+        let hPlaced = 0;
+        for (const a of anchors) {
+          if (hPlaced >= hWant) break;
+          let done = false;
+          for (const off of [64, 52, 78, 40, 90]) {
+            if (done) break;
+            const my = a.y - off;
+            if (my < top) continue;
+            for (const mw of [92, 72]) {
+              if (done) break;
+              for (const amp of [40 + rng() * 50, 36, 22]) {
+                const cx = Math.max(mw / 2 + amp, Math.min(W - mw / 2 - amp, a.x + a.w / 2));
+                const s0 = cx - mw / 2 - amp, s1 = cx + mw / 2 + amp;
+                if (overlaps(my, s0, s1)) continue;
+                movers.push({ x: cx - mw / 2, y: my, w: mw, h: 12, col: pal.c, moving: 'h', minX: s0, maxX: s1 - mw, vx: (rng() < 0.5 ? -1 : 1) * Math.min(120, (55 + L * 1.2) * tempo), dx: 0, dy: 0 });
+                hPlaced++; done = true; break;
+              }
+            }
+          }
+        }
+        // Dikey asansör: Merkezi Asansör'de ortada; diğerlerinde boş bir dikey şerit bulunursa
+        const y0 = groundY - 70, y1 = Math.max(top + 10, pp.y + 30);
+        const colClear = (cx, mw) => !platforms.concat(movers).some((q) => !q.ground && q.x < cx + mw / 2 + 8 && q.x + q.w > cx - mw / 2 - 8 && q.y > y1 - 20 && q.y < y0 + 20);
+        let vx = null;
+        if (layout === 'elevator') vx = W / 2;
+        else if (has('moving') && y0 - y1 > 80) {
+          const order = rngShuffle(rng, Array.from({ length: 9 }, (_, i) => W * (0.1 + i * 0.1)));
+          vx = order.find((cx) => colClear(cx, 72)) ?? null;
+        }
+        if (vx !== null) movers.push({ x: Math.max(0, Math.min(W - 72, vx - 36)), y: y0, w: 72, h: 12, col: pal.b, moving: 'v', minY: y1, maxY: y0, vy: -Math.min(95, (60 + L) * tempo), dx: 0, dy: 0 });
+        // Garanti: Sv. 6+ her bölümde en az bir hareketli platform
+        if (has('moving') && movers.length === 0) {
+          const my = Math.max(top, (groundY + pp.y) / 2), mw = 64, amp = Math.min(60, (W - mw) / 2 - 4);
+          movers.push({ x: W / 2 - mw / 2, y: my, w: mw, h: 12, col: pal.c, moving: 'h', minX: W / 2 - mw / 2 - amp, maxX: W / 2 - mw / 2 + amp, vx: Math.min(120, (55 + L * 1.2) * tempo), dx: 0, dy: 0 });
+        }
+      }
+      platforms.push(...movers);
+      // Işınlanma portalları (Sv. 18+): mavi zeminde, turuncu yüksekte; çift yönlü kısayol
+      const teleports = [];
+      if (has('teleport')) {
+        let high = statics.filter((p) => p !== pp && !p.fragile && p.y < groundY - (groundY - top) * 0.45 && p.w >= 60);
+        if (!high.length) high = statics.filter((p) => p !== pp && !p.fragile).sort((a, b) => a.y - b.y).slice(0, 1); // yedek: en yüksek diğer platform
+        if (!high.length) high = [pp];
+        const tgt = high[Math.floor(rng() * high.length)];
+        if (tgt) {
+          teleports.push({ x: mirror ? W * 0.12 : W * 0.88, y: groundY - 22, col: '#38bdf8' });
+          teleports.push({ x: tgt.x + tgt.w / 2, y: tgt.y - 22, col: '#fb923c' });
+        }
+      }
+
+      // ---- 8) Yıldızlar: sabit platformlarda (en fazla 8, portal platformu dahil) ----
+      const starPlats = [pp, ...rngShuffle(rng, statics.filter((p) => p !== pp))].slice(0, 8);
+      const stars = starPlats.map((p) => {
+        let sx = p.x + p.w * 0.5;
+        if (lasers.some((lz) => Math.abs(lz.x - sx) < 20)) sx = p.x + p.w * 0.18;
+        return { x: sx, y: p.y - 26, got: false };
+      });
+
+      // ---- 9) Fırtına: seviye/dünya ile hızlanır, tavanlı; tırmanmaya yeterli süre bırakır ----
       const climb = (H + 40) - portal.y;
-      const minClimbTime = portal.locked ? 22 : 14;
-      const stormSpeed = Math.min(16 + L * 0.6, 34, climb / minClimbTime);
+      const minClimbTime = 14 + statics.length * 0.5 + (portal.locked ? 10 : 0) + lasers.length * 2;
+      const stormSpeed = Math.min((16 + L * 0.6) * tempo, 34, climb / minClimbTime);
 
-      const pl = { x: 46, y: H - 72, w: 38, h: 38, vx: 0, vy: 0, jumps: 0, onGround: false, dashCd: 0, dashTimer: 0, facing: 1, squash: 1, standOn: null };
-      let stormY = H + 40;
-      let score = 0;
-      let t = 0;
-      let bgLayer = null; // harita (cover) + vinyet; bir kez çizilir, ölçek değişince yenilenir
+      const pl = { x: startX, y: groundY - 40, w: 38, h: 38, vx: 0, vy: 0, jumps: 0, onGround: false, dashCd: 0, dashTimer: 0, facing: mirror ? -1 : 1, squash: 1, standOn: null, hp: 3, inv: 0, tpCd: 0 };
+      let stormY = H + 40, score = 0, t = 0, lockHintT = 0;
+      let bgLayer = null;
 
+      function hurt(reason) {
+        if (pl.inv > 0) return false;
+        pl.hp--; pl.inv = 1.2; pl.vy = -320;
+        SoundEngine.sfx('hit');
+        ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h / 2, '#ef4444', 14, 200, 200);
+        if (pl.hp <= 0) { finishGame(false, score, 'Fotoğraf Parkuru', reason); return true; }
+        return false;
+      }
       function doJump() {
         if (pl.onGround || pl.jumps < 2) {
           pl.vy = pl.jumps === 0 ? -520 : -460;
@@ -3562,19 +3951,15 @@
           pl.onGround = false;
           pl.squash = 1.32;
           SoundEngine.sfx(pl.jumps === 1 ? 'jump' : 'doubleJump');
-          ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h, '#00f5d4', 8, 120, 200);
+          ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h, pal.a, 8, 120, 200);
         }
       }
       function doDash() {
         if (pl.dashCd > 0) return;
-        pl.dashTimer = 0.16;
-        pl.dashCd = 0.75;
-        pl.vy = 0;
-        pl.vx = pl.facing * 640;
+        pl.dashTimer = 0.16; pl.dashCd = 0.75; pl.vy = 0; pl.vx = pl.facing * 640;
         SoundEngine.sfx('dash');
-        ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h / 2, '#ff2e93', 10, 180, 0);
+        ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h / 2, pal.b, 10, 180, 0);
       }
-
       bindTouchBtn('pBtnLeft', 'ArrowLeft');
       bindTouchBtn('pBtnRight', 'ArrowRight');
       bindTouchBtn('pBtnJump', 'Space', doJump);
@@ -3582,19 +3967,27 @@
 
       const starRating = () => {
         const got = stars.filter((s) => s.got).length, frac = stars.length ? got / stars.length : 1;
-        return frac >= 1 ? 3 : frac >= 0.6 ? 2 : 1;
+        const base = frac >= 1 ? 3 : frac >= 0.6 ? 2 : 1;
+        return pl.hp >= 3 ? base : Math.max(1, base - (3 - pl.hp > 1 ? 1 : 0));
       };
+      showToast(photo.length ? `🗺️ ${mapCard.name}: fotoğraftan ${photo.length} platform + ${bp.title}` : `🗺️ ${bp.title}`);
 
       return {
         debug() {
+          const R = reachable(platforms.filter((p) => !p.moving));
+          const st = platforms.filter((p) => !p.moving);
           return {
-            level: L, W, H, platforms: platforms.length, photo: layout.photoCount, fillers: layout.fillers,
-            enemies: enemies.length, moving: platforms.filter((p) => p.moving).length, fragile: platforms.filter((p) => p.fragile).length,
-            locked: portal.locked, stars: stars.length, portal: { x: portal.x, y: portal.y }, stormSpeed: +stormSpeed.toFixed(1),
-            inBounds: platforms.every((p) => p.x >= -0.5 && p.x + p.w <= W + 0.5 && (p.moving ? p.minX >= -0.5 && p.maxX + p.w <= W + 0.5 : true))
+            level: L, world: world.id, layout, title: bp.title, mirrored: mirror, platforms: st.length, photo: photo.length, fillers,
+            enemies: enemies.length, spikes: spikes.length, tramps: tramps.length, movingH: movers.filter((m) => m.moving === 'h').length,
+            movingV: movers.filter((m) => m.moving === 'v').length, fragile: st.filter((p) => p.fragile).length, lasers: lasers.length,
+            teleports: teleports.length / 2, locked: portal.locked, stars: stars.length, startX: Math.round(pl.x), portal: { x: Math.round(portal.x), y: Math.round(portal.y) },
+            stormSpeed: +stormSpeed.toFixed(1), gravity: GRAV, enemySpeed: Math.round(enemySpeed),
+            allReachable: st.every((p) => R.has(p)),
+            inBounds: platforms.every((p) => p.x >= -0.5 && p.x + p.w <= W + 0.5 && p.y >= 40 && (p.moving === 'h' ? p.minX >= -0.5 && p.maxX + p.w <= W + 0.5 : true))
               && portal.x - portal.r >= 0 && portal.x + portal.r <= W && portal.y - portal.r >= 0
           };
         },
+        __testWin() { stars.forEach((s) => { s.got = true; }); pl.x = portal.x - pl.w / 2; pl.y = portal.y - pl.h / 2; pl.vy = 0; },
         onKeyDown(code) {
           if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') doJump();
           if (code === 'ShiftLeft' || code === 'ShiftRight') doDash();
@@ -3602,17 +3995,24 @@
         update(dt) {
           t += dt;
           if (lockHintT > 0) lockHintT -= dt;
-          // Hareketli platformlar ve üstündeki oyuncu
-          for (const p of platforms) {
-            if (!p.moving) continue;
-            const ox = p.x;
-            p.x += p.vx * dt;
-            if (p.x < p.minX) { p.x = p.minX; p.vx = Math.abs(p.vx); }
-            if (p.x > p.maxX) { p.x = p.maxX; p.vx = -Math.abs(p.vx); }
-            p.dx = p.x - ox;
+          if (pl.inv > 0) pl.inv -= dt;
+          if (pl.tpCd > 0) pl.tpCd -= dt;
+          // Hareketli platformlar (yatay/dikey) ve üstündeki oyuncu
+          for (const p of movers) {
+            const ox = p.x, oy = p.y;
+            if (p.moving === 'h') {
+              p.x += p.vx * dt;
+              if (p.x < p.minX) { p.x = p.minX; p.vx = Math.abs(p.vx); }
+              if (p.x > p.maxX) { p.x = p.maxX; p.vx = -Math.abs(p.vx); }
+            } else {
+              p.y += p.vy * dt;
+              if (p.y < p.minY) { p.y = p.minY; p.vy = Math.abs(p.vy); }
+              if (p.y > p.maxY) { p.y = p.maxY; p.vy = -Math.abs(p.vy); }
+            }
+            p.dx = p.x - ox; p.dy = p.y - oy;
           }
-          if (pl.standOn && pl.standOn.moving && pl.onGround) pl.x += pl.standOn.dx;
-          // Kırılgan platform zamanlayıcıları
+          if (pl.standOn && pl.standOn.moving && pl.onGround) { pl.x += pl.standOn.dx; pl.y += pl.standOn.dy; }
+          // Kırılgan platformlar
           for (const p of platforms) {
             if (!p.fragile || p.fstate === 'idle') continue;
             p.ftimer -= dt;
@@ -3620,6 +4020,11 @@
               if (p.fstate === 'shaking') { p.fstate = 'gone'; p.ftimer = 2.5; ParticlePool.burst(p.x + p.w / 2, p.y + 6, '#94a3b8', 10, 140, 300); }
               else { p.fstate = 'idle'; p.ftimer = 0; }
             }
+          }
+          // Lazer döngüsü: kapalı -> uyarı -> açık
+          for (const lz of lasers) {
+            const c = ((t + lz.phase) % lz.period) / lz.period;
+            lz.state = c < 0.41 ? 'off' : c < 0.59 ? 'warn' : 'on';
           }
           if (pl.dashCd > 0) pl.dashCd -= dt;
           pl.squash += (1 - pl.squash) * Math.min(1, dt * 10);
@@ -3629,14 +4034,14 @@
           } else {
             const move = (keys['ArrowRight'] || keys['KeyD'] ? 1 : 0) - (keys['ArrowLeft'] || keys['KeyA'] ? 1 : 0);
             if (move !== 0) pl.facing = move;
-            pl.vx = move * 290;
-            pl.vy += 1250 * dt;
+            const target = move * RUN;
+            // Buzul: zeminde kayma (ivmeli hız); havada normal kontrol
+            if (slip && pl.onGround) pl.vx += (target - pl.vx) * Math.min(1, dt * 4.5);
+            else pl.vx = target;
+            pl.vy += GRAV * dt;
           }
-
           pl.x += pl.vx * dt;
           pl.y += pl.vy * dt;
-
-          // Wall bounce / clamp
           if (pl.x < 0) { pl.x = 0; if (!pl.onGround && pl.jumps >= 2) pl.jumps = 1; }
           if (pl.x + pl.w > W) { pl.x = W - pl.w; if (!pl.onGround && pl.jumps >= 2) pl.jumps = 1; }
 
@@ -3645,110 +4050,135 @@
           pl.standOn = null;
           for (const p of platforms) {
             if (p.fragile && p.fstate === 'gone') continue;
-            if (pl.vy >= 0 && pl.x + pl.w > p.x + 4 && pl.x < p.x + p.w - 4 &&
-                pl.y + pl.h >= p.y && pl.y + pl.h - pl.vy * dt <= p.y + 14) {
+            const prevFeet = pl.y + pl.h - pl.vy * dt - (p.dy || 0);
+            if (pl.vy >= 0 && pl.x + pl.w > p.x + 4 && pl.x < p.x + p.w - 4 && pl.y + pl.h >= p.y && prevFeet <= p.y + 14) {
               pl.y = p.y - pl.h;
               pl.vy = 0;
-              if (!wasOnGround && !pl.onGround) pl.squash = 0.78; // sadece havadan yere inişte ezilme
+              if (!wasOnGround && !pl.onGround) pl.squash = 0.78;
               pl.onGround = true;
               pl.jumps = 0;
               pl.standOn = p;
-              if (p.fragile && p.fstate === 'idle') { p.fstate = 'shaking'; p.ftimer = 1.1; }
+              if (p.fragile && p.fstate === 'idle') { p.fstate = 'shaking'; p.ftimer = 1.0; }
             }
           }
-
-          // Collect stars
+          // Trambolin: üstüne inince yüksek zıplama
+          if (pl.onGround) {
+            for (const tr of tramps) {
+              if (pl.standOn === tr.plat && pl.x + pl.w > tr.x + 4 && pl.x < tr.x + tr.w - 4) {
+                pl.vy = -TRAMP_V; pl.onGround = false; pl.jumps = 1; pl.squash = 1.4; tr.squash = 1;
+                SoundEngine.sfx('launch');
+                ParticlePool.burst(tr.x + tr.w / 2, tr.y, '#22c55e', 12, 180, 200);
+              }
+            }
+          }
+          for (const tr of tramps) tr.squash = Math.max(0, tr.squash - dt * 4);
+          // Dikenler
+          for (const sp of spikes) {
+            if (sp.plat.fstate === 'gone') continue;
+            if (pl.x + pl.w > sp.x + 3 && pl.x < sp.x + sp.w - 3 && pl.y + pl.h > sp.y - 12 && pl.y + pl.h <= sp.y + 4) {
+              if (hurt('Kırmızı dikenlere bastın!')) return;
+            }
+          }
+          // Lazerler (açıkken)
+          for (const lz of lasers) {
+            if (lz.state === 'on' && pl.x + pl.w > lz.x - 4 && pl.x < lz.x + 4 && pl.y + pl.h > lz.y0 && pl.y < lz.y1) {
+              if (hurt('Lazer bariyerine yakalandın!')) return;
+            }
+          }
+          // Işınlanma portalları (çift yönlü)
+          if (teleports.length === 2 && pl.tpCd <= 0) {
+            for (let i = 0; i < 2; i++) {
+              const a = teleports[i], b = teleports[1 - i];
+              if (Math.hypot(pl.x + pl.w / 2 - a.x, pl.y + pl.h / 2 - a.y) < 24) {
+                pl.x = clampX(b.x - pl.w / 2, pl.w); pl.y = b.y + 22 - pl.h - 1; pl.vy = 0; pl.tpCd = 1.0;
+                SoundEngine.sfx('parry');
+                ParticlePool.burst(b.x, b.y, b.col, 16, 200, 0);
+                break;
+              }
+            }
+          }
+          // Yıldızlar
           for (const s of stars) {
             if (!s.got && Math.hypot(pl.x + pl.w / 2 - s.x, pl.y + pl.h / 2 - s.y) < 30) {
-              s.got = true;
-              score += 120;
+              s.got = true; score += 120;
               SoundEngine.sfx('coin');
               ParticlePool.burst(s.x, s.y, '#ffd166', 12, 160, 150);
             }
           }
-
-          // Enemies
+          // Düşmanlar: üstten basınca yenilir, yandan temas can götürür
           for (const e of enemies) {
             if (!e.alive) continue;
             e.x += e.vx * dt;
-            if (e.x < e.minX || e.x > e.maxX) e.vx *= -1;
+            if (e.x < e.minX || e.x > e.maxX) { e.vx *= -1; e.x = Math.max(e.minX, Math.min(e.maxX, e.x)); }
             if (Math.abs(pl.x + 19 - (e.x + 13)) < 28 && Math.abs(pl.y + 19 - (e.y + 12)) < 26) {
               if (pl.vy > 40) {
-                e.alive = false;
-                pl.vy = -380;
-                score += 200;
+                e.alive = false; pl.vy = -380; score += 200;
                 SoundEngine.sfx('hit');
-                ParticlePool.burst(e.x + 13, e.y + 12, '#ff2e93', 16, 220, 260);
-              } else {
-                finishGame(false, score, 'Fotoğraf Parkuru', 'Gölge düşmana çarptın!');
-                return;
-              }
+                ParticlePool.burst(e.x + 13, e.y + 12, pal.b, 16, 220, 260);
+              } else if (hurt('Devriye düşmana çarptın!')) return;
             }
           }
-
-          // Rising Neon Pixel Storm (seviyeye göre, tavanlı hız)
+          // Yükselen fırtına
           if (document.getElementById('stormToggle').checked) {
             stormY -= stormSpeed * dt;
-            if (pl.y + pl.h > stormY + 12) {
-              finishGame(false, score, 'Fotoğraf Parkuru', 'Neon Piksel Fırtınasına yakalandın!');
-              return;
-            }
+            if (pl.y + pl.h > stormY + 12) { finishGame(false, score, 'Fotoğraf Parkuru', 'Neon Piksel Fırtınasına yakalandın!'); return; }
           }
-
-          // Kilitli portal: tüm yıldızlar toplanınca açılır
+          // Kilitli portal
           if (portal.locked && stars.every((s) => s.got)) {
             portal.locked = false;
             SoundEngine.sfx('parry');
-            ParticlePool.burst(portal.x, portal.y, '#00f5d4', 20, 220, 0);
+            ParticlePool.burst(portal.x, portal.y, pal.a, 20, 220, 0);
             showToast('🔓 Portal açıldı!');
           }
-          // Portal Win
           if (Math.hypot(pl.x + pl.w / 2 - portal.x, pl.y + pl.h / 2 - portal.y) < 36) {
             if (portal.locked) {
               if (lockHintT <= 0) { showToast('🔒 Portal kilitli: önce tüm yıldızları topla!'); lockHintT = 2.5; }
             } else {
-              score += 450 + L * 20;
+              score += 450 + L * 20 + pl.hp * 50;
               finishGame(true, score, 'Fotoğraf Parkuru', 'Çıkış portalına ulaştın!', { stars: starRating() });
               return;
             }
           }
-
-          document.getElementById('hudStat1').textContent = `Skor: ${score}`;
-          const lockTxt = (L % 5 === 0) ? (portal.locked ? ' 🔒' : ' 🔓') : '';
+          document.getElementById('hudStat1').textContent = `${'❤️'.repeat(Math.max(0, pl.hp))} ${score}`;
+          const lockTxt = bp.boss ? (portal.locked ? ' 🔒' : ' 🔓') : '';
           document.getElementById('hudStat2').textContent = `⭐ ${stars.filter((s) => s.got).length}/${stars.length}${lockTxt}`;
         },
         draw(g, w, h) {
-
-          // Arka plan: harita oranı korunarak (cover) ortalanır, üstüne koyu neon vinyet
+          // Arka plan: harita (cover, gerekirse aynalı) + dünya rengi + vinyet; bir kez hazırlanır
           if (Gfx.layerStale(bgLayer) || (!bgLayer?._hasMap && mapImg && mapImg.complete && mapImg.naturalWidth)) {
             bgLayer = Gfx.layer(w, h, (b, lw, lh) => {
-              b.fillStyle = '#070914'; b.fillRect(0, 0, lw, lh);
+              const bgG = b.createLinearGradient(0, 0, 0, lh);
+              bgG.addColorStop(0, pal.bg0); bgG.addColorStop(1, pal.bg1);
+              b.fillStyle = bgG; b.fillRect(0, 0, lw, lh);
               if (mapImg && mapImg.complete && mapImg.naturalWidth) {
+                b.save();
+                if (mirror) { b.translate(lw, 0); b.scale(-1, 1); }
                 b.globalAlpha = 0.5; Gfx.drawCover(b, mapImg, 0, 0, lw, lh); b.globalAlpha = 1;
+                b.restore();
               }
-              b.fillStyle = 'rgba(7, 9, 20, 0.28)'; b.fillRect(0, 0, lw, lh); // platformlar ayrışsın
+              b.fillStyle = 'rgba(7, 9, 20, 0.28)'; b.fillRect(0, 0, lw, lh);
               const tint = b.createLinearGradient(0, 0, 0, lh);
-              tint.addColorStop(0, 'rgba(139, 92, 246, 0.14)'); tint.addColorStop(1, 'rgba(0, 245, 212, 0.06)');
+              tint.addColorStop(0, pal.tint0); tint.addColorStop(1, pal.tint1);
               b.fillStyle = tint; b.fillRect(0, 0, lw, lh);
               Gfx.vignette(b, lw, lh, 0.82);
             });
             bgLayer._hasMap = !!(mapImg && mapImg.complete && mapImg.naturalWidth);
           }
           g.drawImage(bgLayer, 0, 0, w, h);
+          Gfx.ambient(g, w, h, world.fx, t);
 
-          // Platformlar: yuvarlak köşe, degrade, ince neon kenar
+          // Platformlar
           for (const p of platforms) {
             const r = Math.min(7, p.h / 2);
             if (p.fragile) {
               if (p.fstate === 'gone') {
-                // Geri gelecek platformun silik hayaleti
                 g.setLineDash([5, 5]); Gfx.rrect(g, p.x, p.y, p.w, p.h, r);
                 g.lineWidth = 1.2; g.strokeStyle = 'rgba(226,232,240,0.28)'; g.stroke(); g.setLineDash([]);
                 continue;
               }
               const shake = p.fstate === 'shaking' ? Math.sin(t * 70) * 1.8 : 0;
               g.save(); g.translate(shake, 0);
-              if (p.fstate === 'shaking') g.globalAlpha = 0.55 + 0.45 * Math.max(0, p.ftimer / 1.1);
+              if (p.fstate === 'shaking') g.globalAlpha = 0.55 + 0.45 * Math.max(0, p.ftimer / 1.0);
               Gfx.slab(g, p.x, p.y, p.w, p.h, r, '#f59e0b', { top: 'rgba(253, 230, 138, 0.95)', bottom: 'rgba(180, 83, 9, 0.6)', edge: '#fde68a', edgeW: 1.2 });
               g.strokeStyle = 'rgba(120, 53, 15, 0.8)'; g.lineWidth = 1.2; g.beginPath();
               for (let cx = p.x + 14; cx < p.x + p.w - 8; cx += 26) { g.moveTo(cx, p.y + 1); g.lineTo(cx + 5, p.y + p.h * 0.55); g.lineTo(cx - 2, p.y + p.h - 1); }
@@ -3759,10 +4189,47 @@
             else Gfx.slab(g, p.x, p.y, p.w, p.h, r, p.col);
             if (p.moving) {
               g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '900 10px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
-              g.fillText('‹ ›', p.x + p.w / 2, p.y + p.h / 2 + 0.5); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+              g.fillText(p.moving === 'h' ? '‹ ›' : '▲▼', p.x + p.w / 2, p.y + p.h / 2 + 0.5); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
             }
           }
-          // Yıldızlar: altın jeton + ince hale
+          // Dikenler
+          for (const sp of spikes) {
+            if (sp.plat.fstate === 'gone') continue;
+            const nT = Math.max(2, Math.floor(sp.w / 8)), tw = sp.w / nT;
+            g.beginPath();
+            for (let i = 0; i < nT; i++) { g.moveTo(sp.x + i * tw, sp.y); g.lineTo(sp.x + i * tw + tw / 2, sp.y - 10); g.lineTo(sp.x + (i + 1) * tw, sp.y); }
+            g.closePath(); g.fillStyle = '#ef4444'; g.fill();
+            g.lineWidth = 1; g.strokeStyle = '#fecaca'; g.stroke();
+          }
+          // Trambolinler
+          for (const tr of tramps) {
+            const sq = 1 - tr.squash * 0.4;
+            Gfx.rrect(g, tr.x, tr.y - 6 * sq - 4, tr.w, 5, 2.5); g.fillStyle = '#22c55e'; g.fill();
+            g.lineWidth = 1.2; g.strokeStyle = '#bbf7d0'; g.stroke();
+            g.strokeStyle = '#86efac'; g.lineWidth = 1.5; g.beginPath();
+            for (let i = 0; i < 4; i++) { const x = tr.x + 5 + i * 8; g.moveTo(x, tr.y); g.lineTo(x + 4, tr.y - 6 * sq + 1); }
+            g.stroke();
+          }
+          // Lazerler
+          for (const lz of lasers) {
+            Gfx.rrect(g, lz.x - 5, lz.y0 - 6, 10, 6, 2); g.fillStyle = '#334155'; g.fill();
+            if (lz.state === 'off') continue;
+            if (lz.state === 'warn') {
+              g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeStyle = (Math.floor(t * 12) % 2) ? 'rgba(239,68,68,0.9)' : 'rgba(239,68,68,0.3)';
+              g.beginPath(); g.moveTo(lz.x, lz.y0); g.lineTo(lz.x, lz.y1); g.stroke(); g.setLineDash([]);
+            } else {
+              g.fillStyle = 'rgba(239,68,68,0.35)'; g.fillRect(lz.x - 4, lz.y0, 8, lz.y1 - lz.y0);
+              g.fillStyle = '#fecaca'; g.fillRect(lz.x - 1, lz.y0, 2, lz.y1 - lz.y0);
+            }
+          }
+          // Işınlanma portalları
+          for (const tp of teleports) {
+            g.lineWidth = 3; g.strokeStyle = tp.col;
+            g.beginPath(); g.ellipse(tp.x, tp.y, 13, 19, 0, 0, Gfx.TAU); g.stroke();
+            g.lineWidth = 1.2; g.strokeStyle = 'rgba(255,255,255,0.8)';
+            g.beginPath(); g.ellipse(tp.x, tp.y, 8, 13, 0, t * 3, t * 3 + Math.PI); g.stroke();
+          }
+          // Yıldızlar
           for (const s of stars) {
             if (s.got) continue;
             const by = s.y + Math.sin(t * 5 + s.x) * 4;
@@ -3773,11 +4240,11 @@
             g.lineWidth = 1.5; g.strokeStyle = '#b45309'; g.stroke();
             g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(s.x - 3.5, by - 3.5, 2.6, 0, Gfx.TAU); g.fill();
           }
-          // Devriye düşmanları: yuvarlak gövde, gölge, oyuncuya bakan gözler
+          // Düşmanlar
           for (const e of enemies) {
             if (!e.alive) continue;
             Gfx.shadow(g, e.x + 13, e.y + 25, 12, 3);
-            Gfx.slab(g, e.x, e.y, 26, 24, 8, '#ff2e93', { top: '#ff6cb5', bottom: '#9d174d', edge: '#ffd1e8', edgeW: 1.2 });
+            Gfx.slab(g, e.x, e.y, 26, 24, 8, pal.b, { top: Gfx.withAlpha(pal.b, 1), bottom: 'rgba(30,10,40,0.9)', edge: '#ffffffaa', edgeW: 1.2 });
             const look = pl.x > e.x ? 1.5 : -1.5;
             g.fillStyle = '#ffffff';
             Gfx.rrect(g, e.x + 5, e.y + 6, 6, 7, 2.5); g.fill(); Gfx.rrect(g, e.x + 15, e.y + 6, 6, 7, 2.5); g.fill();
@@ -3785,45 +4252,43 @@
             g.beginPath(); g.arc(e.x + 8 + look, e.y + 10, 1.8, 0, Gfx.TAU); g.fill();
             g.beginPath(); g.arc(e.x + 18 + look, e.y + 10, 1.8, 0, Gfx.TAU); g.fill();
           }
-          // Portal: degrade iç, dönen çift halka
+          // Çıkış portalı
           const pr = portal.r + Math.sin(t * 6) * 2.5;
           const pg = g.createRadialGradient(portal.x, portal.y, 2, portal.x, portal.y, pr);
-          pg.addColorStop(0, 'rgba(255,255,255,0.75)'); pg.addColorStop(0.45, 'rgba(0,245,212,0.45)'); pg.addColorStop(1, 'rgba(139,92,246,0.15)');
+          pg.addColorStop(0, 'rgba(255,255,255,0.75)'); pg.addColorStop(0.45, Gfx.withAlpha(pal.a, 0.45)); pg.addColorStop(1, Gfx.withAlpha(pal.b, 0.15));
           g.beginPath(); g.arc(portal.x, portal.y, pr, 0, Gfx.TAU); g.fillStyle = portal.locked ? 'rgba(71, 85, 105, 0.55)' : pg; g.fill();
-          g.lineWidth = 3; g.strokeStyle = portal.locked ? '#94a3b8' : '#00f5d4'; g.stroke();
+          g.lineWidth = 3; g.strokeStyle = portal.locked ? '#94a3b8' : pal.a; g.stroke();
           if (portal.locked) {
             g.font = '900 18px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
             g.fillStyle = '#ffffff'; g.fillText('🔒', portal.x, portal.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           }
-          g.lineWidth = 2; g.strokeStyle = '#ff2e93';
+          g.lineWidth = 2; g.strokeStyle = pal.b;
           g.beginPath(); g.arc(portal.x, portal.y, pr + 5, t * 2.4, t * 2.4 + Math.PI * 0.6); g.stroke();
           g.beginPath(); g.arc(portal.x, portal.y, pr + 5, t * 2.4 + Math.PI, t * 2.4 + Math.PI * 1.6); g.stroke();
 
-          // Kahraman zemin gölgesi: altındaki ilk platforma düşer, yükseldikçe küçülür
+          // Kahraman gölgesi + kahraman (hasar sonrası yanıp söner)
           const cx = pl.x + pl.w / 2, feet = pl.y + pl.h;
-          let groundY = null;
+          let gy = null;
           for (const p of platforms) {
-            if (cx > p.x && cx < p.x + p.w && p.y >= feet - 1 && (groundY === null || p.y < groundY)) groundY = p.y;
+            if (p.fragile && p.fstate === 'gone') continue;
+            if (cx > p.x && cx < p.x + p.w && p.y >= feet - 1 && (gy === null || p.y < gy)) gy = p.y;
           }
-          if (groundY !== null) {
-            const k = Math.max(0, 1 - (groundY - feet) / 220);
-            Gfx.shadow(g, cx, groundY + 1, pl.w * 0.42 * k * (2 - pl.squash), 3.5 * k, 0.38 * k);
+          if (gy !== null) { const k = Math.max(0, 1 - (gy - feet) / 220); Gfx.shadow(g, cx, gy + 1, pl.w * 0.42 * k * (2 - pl.squash), 3.5 * k, 0.38 * k); }
+          if (!(pl.inv > 0 && Math.floor(t * 14) % 2)) {
+            g.save();
+            g.translate(pl.x + pl.w / 2, pl.y + pl.h);
+            g.scale(pl.facing * (2 - pl.squash), pl.squash);
+            if (heroImg && heroImg.complete) g.drawImage(heroImg, -pl.w / 2, -pl.h, pl.w, pl.h);
+            else Gfx.slab(g, -pl.w / 2, -pl.h, pl.w, pl.h, 8, pal.a);
+            g.restore();
           }
-          // Kahraman (ezilme/esneme ile)
-          g.save();
-          g.translate(pl.x + pl.w / 2, pl.y + pl.h);
-          g.scale(pl.facing * (2 - pl.squash), pl.squash);
-          if (heroImg && heroImg.complete) g.drawImage(heroImg, -pl.w / 2, -pl.h, pl.w, pl.h);
-          else { Gfx.slab(g, -pl.w / 2, -pl.h, pl.w, pl.h, 8, '#00f5d4'); }
-          g.restore();
-
-          // Yükselen Neon Piksel Fırtınası
+          // Yükselen fırtına (dünya renginde)
           if (document.getElementById('stormToggle').checked && stormY < h) {
             const sg = g.createLinearGradient(0, stormY, 0, h);
-            sg.addColorStop(0, 'rgba(255, 46, 147, 0.55)'); sg.addColorStop(1, 'rgba(139, 92, 246, 0.35)');
+            sg.addColorStop(0, Gfx.withAlpha(pal.b, 0.55)); sg.addColorStop(1, Gfx.withAlpha(pal.bg1, 0.6));
             g.fillStyle = sg; g.fillRect(0, stormY, w, h - stormY);
-            g.fillStyle = '#ff2e93'; g.fillRect(0, stormY, w, 3);
-            g.fillStyle = 'rgba(255, 209, 232, 0.8)'; g.fillRect(0, stormY, w, 1);
+            g.fillStyle = pal.b; g.fillRect(0, stormY, w, 3);
+            g.fillStyle = 'rgba(255, 255, 255, 0.7)'; g.fillRect(0, stormY, w, 1);
           }
         }
       };
@@ -3834,48 +4299,84 @@
        ========================================================================= */
     function createArenaGame(W, H, opts = {}) {
       const hero = getActiveHero();
-      const tower = !!opts.level;           // Arena Kulesi (seviyeli) mi, Hızlı 1v1 mi
+      const tower = !!opts.level;           // Kule Seferi (seviyeli) mi, Hızlı 1v1 mi
       const L = tower ? clampLevel(opts.level) : 1;
+      const bp = tower ? getBlueprint('arena', L) : { world: WORLDS[0], archetype: 'rookie', layout: 'flat', lava: false, boss: false };
+      const world = bp.world, pal = world.pal;
       const rng = levelRng('arena', L);
-      const boss = tower && isBossLevel(L);
+      const boss = tower && bp.boss;
+      const arch = bp.archetype;                       // rookie | ninja | sniper | tank | guard | boss
+      const style = boss ? bp.bossStyle : arch;        // Boss bir dövüş tarzını kullanır
+      const A = LEVEL_BLUEPRINTS.arena.archetypes[arch];
       const others = state.cards.filter((c) => c.role === 'hero' && c.id !== hero.id);
       const enemyCard = others[Math.floor((tower ? rng() : Math.random()) * others.length)] || hero;
-      // Seviye dengesi (tavanlı): rakip HP, hız, saldırı temposu, hasar; parry penceresi daralır
+      const hpMul = { rookie: 1, ninja: 0.9, sniper: 0.85, tank: 1.5, guard: 1.1 }[style] * (boss ? 1.3 : 1);
+      const tempo = world.phys.tempo;
       const T = {
-        enemyHp: tower ? Math.round((100 + L * 8) * (boss ? 1.25 : 1)) : 120,
+        enemyHp: tower ? Math.round((100 + L * 8) * hpMul) : 120,
         playerHp: tower ? 120 + Math.round(L * 1.6) : 120,
-        approach: tower ? Math.min(270, 150 + L * 2.4) : 155,
-        attackCd: tower ? Math.max(0.85, 1.7 - L * 0.018) : 1.65,
-        windup: tower ? Math.max(0.42, 0.52 - L * 0.002) : 0.52,
+        approach: Math.min(300, (tower ? Math.min(270, 150 + L * 2.4) : 155) * ({ ninja: 1.45, tank: 0.6, sniper: 1 }[style] || 1) * tempo), // oyuncu 280 px/s koşar
+        attackCd: tower ? Math.max(0.85, 1.7 - L * 0.018) / tempo : 1.65,
+        windup: (tower ? Math.max(0.42, 0.52 - L * 0.002) : 0.52) * (style === 'ninja' ? 0.85 : 1),
         parryWindow: tower ? Math.max(0.36, 0.62 - L * 0.005) : 0.38,
         enemyDmg: tower ? Math.round(14 + L * 0.24) : 16,
-        shoots: tower && L >= 10,
-        shotEvery: Math.max(2.2, 4.6 - L * 0.05),
+        shotEvery: Math.max(1.1, 2.0 - L * 0.015),
         shotSpeed: Math.min(420, 260 + L * 3),
         shotDmg: Math.round(8 + L * 0.12),
-        enemySize: boss ? 84 : 64
+        enemySize: boss ? 88 : style === 'tank' ? 76 : 64
       };
       const heroImg = getCardImage(hero);
       const enemyImg = getCardImage(enemyCard);
       const weaponImg = getCardImage(getActiveWeapon());
 
       const floorY = H - 46;
-      const p1 = { x: W * 0.22, y: floorY - 64, vx: 0, vy: 0, hp: T.playerHp, maxHp: T.playerHp, ult: 0, parry: 0, atkCd: 0, specCd: 0, facing: 1 };
-      const p2 = { x: W * 0.74, y: floorY - 64, vx: 0, vy: 0, hp: T.enemyHp, maxHp: T.enemyHp, windup: 0, aiCd: 1.0, facing: -1, shotT: T.shotEvery };
-      const projs = [];
+      const FEET = 64; // dövüşçü kutusu yüksekliği
+      // ---- Ring düzeni ----
+      const plats = [], springs = [];
+      if (bp.layout === 'center') {
+        const pw = Math.min(140, W * 0.24);
+        plats.push({ x: W * 0.28 - pw / 2, y: floorY - 92, w: pw }, { x: W * 0.72 - pw / 2, y: floorY - 92, w: pw });
+        plats.push({ x: W / 2 - pw / 2, y: floorY - 176, w: pw });
+      } else if (bp.layout === 'springs') {
+        springs.push({ x: 14, w: 40, squash: 0 }, { x: W - 54, w: 40, squash: 0 });
+        const pw = Math.min(130, W * 0.22);
+        plats.push({ x: 6, y: floorY - 230, w: pw }, { x: W - 6 - pw, y: floorY - 230, w: pw });
+      }
+      // ---- Lav bölgeleri (Sv. 11+): uyarı -> aktif -> sönük döngüsü ----
+      const lava = bp.lava ? { x: 0, w: 0, phase: 'idle', t: 2.2, cycle: 0 } : null;
+      const lavaRng = levelRng('arena', L, 7);
+      function nextLava() {
+        lava.w = 90 + lavaRng() * 50;
+        lava.x = 20 + lavaRng() * Math.max(10, W - 40 - lava.w);
+      }
+      if (lava) nextLava();
+
+      const p1 = { x: W * 0.22, y: floorY - FEET, vx: 0, vy: 0, hp: T.playerHp, maxHp: T.playerHp, ult: 0, parry: 0, atkCd: 0, specCd: 0, facing: 1, grounded: true, onFloor: true };
+      const p2 = { x: W * 0.74, y: floorY - FEET, vx: 0, vy: 0, hp: T.enemyHp, maxHp: T.enemyHp, windup: 0, wKind: 'melee', aiCd: 1.0, facing: -1, shotT: 1.6, jumpT: 2.2, turnT: 0, combo: 0, rage: false, guardMsgT: 0 };
+      const projs = [], waves = [];
       let crate = { x: W * 0.5, y: -40, active: false, timer: 5 };
       let round = 1, maxRounds = (!tower && opts.tournament) ? 3 : 1, wins = 0;
-      let hitstop = 0, cutInTimer = 0, speechText = hero.quote, speechTimer = 2.6;
-      if (boss) speechText = `👑 BOSS: ${enemyCard.name}!`;
-      let bgLayer = null; // arena arka planı + zemin, bir kez çizilir
+      let hitstop = 0, cutInTimer = 0, speechText = hero.quote, speechTimer = 2.6, t = 0;
+      if (tower) speechText = `${boss ? '👑 ' : ''}${A.name}: ${enemyCard.name}!`;
+      let bgLayer = null;
 
+      const inFront = () => Math.sign((p1.x + 32) - (p2.x + 32)) === p2.facing;
+      const aerial = () => !p1.grounded && p1.y < p2.y - 12;
+      function damageEnemy(dmg, kind) {
+        // Kalkanlı Muhafız: önden gelen yakın dövüş darbesi %75 azalır
+        if ((style === 'guard') && kind === 'melee' && inFront() && !aerial()) {
+          dmg = Math.round(dmg * 0.25);
+          if (p2.guardMsgT <= 0) { speechText = '🛡️ Kalkan! Arkadan, havadan ya da silahla vur'; speechTimer = 1.4; p2.guardMsgT = 3; }
+          SoundEngine.sfx('parry');
+        }
+        p2.hp -= dmg;
+      }
       function doAttack() {
         if (p1.atkCd > 0) return;
         p1.atkCd = 0.34;
         SoundEngine.sfx('dash');
         if (Math.abs(p1.x - p2.x) < 92 && Math.abs(p1.y - p2.y) < 60) {
-          const dmg = 12 + Math.round(hero.atk / 12);
-          p2.hp -= dmg;
+          damageEnemy(12 + Math.round(hero.atk / 12), 'melee');
           p1.ult = Math.min(100, p1.ult + 18);
           p2.vx = p1.facing * 260;
           hitstop = 0.05;
@@ -3886,38 +4387,40 @@
       function doWeapon() {
         if (p1.specCd > 0) return;
         p1.specCd = 0.9;
-        projs.push({ x: p1.x + 32, y: p1.y + 28, vx: p1.facing * 520, owner: 1 });
+        projs.push({ x: p1.x + 32, y: p1.y + 28, vx: p1.facing * 520, owner: 1, dmg: 11 });
         SoundEngine.sfx('laser');
       }
-      function doParry() {
-        if (p1.parry > 0) return;
-        p1.parry = T.parryWindow;
-        SoundEngine.sfx('click');
-      }
+      function doParry() { if (p1.parry > 0) return; p1.parry = T.parryWindow; SoundEngine.sfx('click'); }
       function doUlti() {
         if (p1.ult < 100) return;
-        p1.ult = 0;
-        cutInTimer = 0.85;
-        hitstop = 0.14;
+        p1.ult = 0; cutInTimer = 0.85; hitstop = 0.14;
         p2.hp -= 38;
         SoundEngine.sfx('ulti');
-        ParticlePool.burst(p2.x + 32, p2.y + 32, '#ff2e93', 28, 320, 120);
-        speechText = `💥 ${hero.special}!`;
-        speechTimer = 2.0;
+        ParticlePool.burst(p2.x + 32, p2.y + 32, pal.b, 28, 320, 120);
+        speechText = `💥 ${hero.special}!`; speechTimer = 2.0;
       }
+      function doJump() { if (p1.grounded) { p1.vy = -500; p1.grounded = false; SoundEngine.sfx('jump'); } }
+      function enemyShoot(yOff = 0) {
+        projs.push({ x: p2.x + 32, y: floorY - 36 + yOff, vx: p2.facing * T.shotSpeed, owner: 2, dmg: T.shotDmg });
+      }
+      function hurtPlayer(dmg) { p1.hp -= dmg; SoundEngine.sfx('hit'); ParticlePool.burst(p1.x + 32, p1.y + 32, pal.b, 12, 200, 220); }
 
       bindTouchBtn('aBtnLeft', 'ArrowLeft');
       bindTouchBtn('aBtnRight', 'ArrowRight');
-      bindTouchBtn('aBtnJump', 'ArrowUp', () => { if (p1.y >= floorY - 65) { p1.vy = -500; SoundEngine.sfx('jump'); } });
+      bindTouchBtn('aBtnJump', 'ArrowUp', doJump);
       bindTouchBtn('aBtnAtk', 'KeyJ', doAttack);
       bindTouchBtn('aBtnSpec', 'KeyK', doWeapon);
       bindTouchBtn('aBtnParry', 'KeyL', doParry);
       bindTouchBtn('aBtnUlt', 'KeyU', doUlti);
 
       return {
-        debug() { return { level: L, tower, boss, enemyHp: p2.maxHp, playerHp: p1.maxHp, parryWindow: T.parryWindow, shoots: T.shoots, approach: T.approach, attackCd: T.attackCd }; },
+        debug() {
+          return { level: L, tower, boss, world: world.id, archetype: arch, style, layout: bp.layout, lava: !!lava, enemyHp: p2.maxHp, playerHp: p1.maxHp,
+            parryWindow: +T.parryWindow.toFixed(3), approach: Math.round(T.approach), attackCd: +T.attackCd.toFixed(2), enemyDmg: T.enemyDmg, enemySize: T.enemySize, platforms: plats.length, springs: springs.length, name: A.name };
+        },
+        __testWin() { p2.hp = 0; },
         onKeyDown(code) {
-          if ((code === 'ArrowUp' || code === 'KeyW' || code === 'Space') && p1.y >= floorY - 65) { p1.vy = -500; SoundEngine.sfx('jump'); }
+          if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') doJump();
           if (code === 'KeyJ') doAttack();
           if (code === 'KeyK') doWeapon();
           if (code === 'KeyL') doParry();
@@ -3925,94 +4428,160 @@
         },
         update(dt) {
           if (hitstop > 0) { hitstop -= dt; return; }
+          t += dt;
           if (cutInTimer > 0) cutInTimer -= dt;
           if (speechTimer > 0) speechTimer -= dt;
           if (p1.atkCd > 0) p1.atkCd -= dt;
           if (p1.specCd > 0) p1.specCd -= dt;
           if (p1.parry > 0) p1.parry -= dt;
+          if (p2.guardMsgT > 0) p2.guardMsgT -= dt;
 
+          // ---- Oyuncu: hareket, platform ve yay ----
           const mv = (keys['ArrowRight'] || keys['KeyD'] ? 1 : 0) - (keys['ArrowLeft'] || keys['KeyA'] ? 1 : 0);
           if (mv !== 0) p1.facing = mv;
           p1.vx = mv * 280;
+          const prevFeet = p1.y + FEET;
           p1.vy += 1200 * dt;
           p1.x = Math.max(10, Math.min(W - 74, p1.x + p1.vx * dt));
-          p1.y = Math.min(floorY - 64, p1.y + p1.vy * dt);
+          p1.y += p1.vy * dt;
+          p1.grounded = false; p1.onFloor = false;
+          if (p1.y + FEET >= floorY) { p1.y = floorY - FEET; p1.vy = 0; p1.grounded = true; p1.onFloor = true; }
+          for (const pl of plats) {
+            if (p1.vy >= 0 && p1.x + 52 > pl.x && p1.x + 12 < pl.x + pl.w && p1.y + FEET >= pl.y && prevFeet <= pl.y + 8) {
+              p1.y = pl.y - FEET; p1.vy = 0; p1.grounded = true;
+            }
+          }
+          for (const sp of springs) {
+            sp.squash = Math.max(0, sp.squash - dt * 4);
+            if (p1.onFloor && p1.x + 44 > sp.x && p1.x + 20 < sp.x + sp.w) {
+              p1.vy = -820; p1.grounded = false; p1.onFloor = false; sp.squash = 1;
+              SoundEngine.sfx('launch');
+            }
+          }
 
-          // AI Opponent
+          // ---- Rakip yapay zekâsı (arketipe göre) ----
           const dist = p1.x - p2.x;
-          p2.facing = dist >= 0 ? 1 : -1;
+          const wantFacing = dist >= 0 ? 1 : -1;
+          if (style === 'guard') { p2.turnT -= dt; if (p2.turnT <= 0 && wantFacing !== p2.facing) { p2.facing = wantFacing; p2.turnT = 0.7; } }
+          else p2.facing = wantFacing;
+          if (boss && !p2.rage && p2.hp < p2.maxHp * 0.5) {
+            p2.rage = true;
+            speechText = '😡 BOSS ÖFKELENDİ! 2. FAZ'; speechTimer = 1.8;
+            SoundEngine.sfx('ulti'); SoundEngine.setIntensity(1);
+          }
+          const rageMul = p2.rage ? Math.min(1.3, 340 / T.approach) : 1; // öfke hızlandırır ama 340 px/s'yi aşmaz
           p2.vx *= 0.88;
-          if (Math.abs(dist) > 78 && p2.windup <= 0) p2.vx = p2.facing * T.approach;
+          if (style === 'sniper') {
+            // Uzak durur: yaklaşırsan geri çekilir
+            if (Math.abs(dist) < 240 && p2.windup <= 0) p2.vx = -wantFacing * T.approach * 0.8 * rageMul;
+          } else if (Math.abs(dist) > 78 && p2.windup <= 0) p2.vx = wantFacing * T.approach * rageMul;
+          // Ninja: zıplayarak üstüne atılır
+          if (style === 'ninja') {
+            p2.jumpT -= dt;
+            if (p2.jumpT <= 0 && p2.y >= floorY - FEET - 1) { p2.vy = -480; p2.vx = wantFacing * T.approach * 1.3; p2.jumpT = 2.0 + rng() * 1.2; }
+          }
+          p2.vy += 1200 * dt;
+          p2.y = Math.min(floorY - FEET, p2.y + p2.vy * dt);
+          if (p2.y >= floorY - FEET) p2.vy = 0;
           p2.x = Math.max(10, Math.min(W - 74, p2.x + p2.vx * dt));
 
+          // Saldırı başlatma
           p2.aiCd -= dt;
-          if (p2.aiCd <= 0 && Math.abs(dist) < 105 && p2.windup <= 0) {
-            p2.windup = T.windup; // Telegraph ⚠️ BLOKLA!
-            p2.aiCd = T.attackCd * (0.85 + (tower ? rng() : Math.random()) * 0.3);
+          const cdMul = p2.rage ? 0.7 : 1;
+          if (p2.aiCd <= 0 && p2.windup <= 0) {
+            if (style === 'sniper' && Math.abs(dist) >= 90) {
+              // nişancı yakın dövüşe girmez; aşağıda ateş eder
+            } else if (style === 'tank' && Math.abs(dist) < 320) {
+              p2.windup = 0.7; p2.wKind = 'wave';
+              p2.aiCd = T.attackCd * 1.3 * cdMul;
+            } else if (Math.abs(dist) < 105) {
+              p2.windup = T.windup; p2.wKind = 'melee';
+              p2.aiCd = T.attackCd * (0.85 + (tower ? rng() : Math.random()) * 0.3) * cdMul;
+            }
           }
           if (p2.windup > 0) {
             p2.windup -= dt;
-            if (p2.windup <= 0 && Math.abs(p1.x - p2.x) < 110) {
-              if (p1.parry > 0) {
-                // PERFECT PARRY!
-                SoundEngine.sfx('parry');
-                p2.hp -= 16;
-                p1.ult = Math.min(100, p1.ult + 30);
-                hitstop = 0.1;
-                progressQuest('q_parry', 1);
-                ParticlePool.burst(p1.x + 32, p1.y + 32, '#00f5d4', 20, 280, 120);
-                speechText = '🛡️ MÜKEMMEL PARRY!';
-                speechTimer = 1.6;
-              } else {
-                p1.hp -= T.enemyDmg;
-                SoundEngine.sfx('hit');
-                ParticlePool.burst(p1.x + 32, p1.y + 32, '#ff2e93', 12, 200, 220);
+            if (p2.windup <= 0) {
+              if (p2.wKind === 'wave') {
+                // Tank şok dalgası: zeminde iki yöne yayılır, zıplayarak atlatılır
+                waves.push({ x: p2.x + 32, dir: -1, hit: false }, { x: p2.x + 32, dir: 1, hit: false });
+                SoundEngine.sfx('tnt');
+              } else if (Math.abs(p1.x - p2.x) < 110 && Math.abs(p1.y - p2.y) < 60) {
+                if (p1.parry > 0) {
+                  SoundEngine.sfx('parry');
+                  p2.hp -= 16;
+                  p1.ult = Math.min(100, p1.ult + 30);
+                  hitstop = 0.1;
+                  progressQuest('q_parry', 1);
+                  ParticlePool.burst(p1.x + 32, p1.y + 32, pal.a, 20, 280, 120);
+                  speechText = '🛡️ MÜKEMMEL PARRY!'; speechTimer = 1.6;
+                } else hurtPlayer(T.enemyDmg);
+                // Ninja (ve ninja tarzı Boss): ikinci seri darbe
+                if (style === 'ninja' && p2.combo === 0) { p2.combo = 1; p2.windup = 0.22; p2.wKind = 'melee'; }
+                else p2.combo = 0;
               }
+              if (p2.rage) { [-34, 0].forEach((yo) => enemyShoot(yo)); SoundEngine.sfx('laser'); } // öfke: çoklu saldırı
             }
           }
-
-          // Sv. 10+: rakip zaman zaman enerji mermisi atar (zıplayarak atlat ya da parry ile engelle)
-          if (T.shoots && p2.windup <= 0) {
+          // Atış: Nişancı (her seviyede), Boss öfke fazında
+          const shooter = style === 'sniper' || (boss && p2.rage);
+          if (shooter && p2.windup <= 0) {
             p2.shotT -= dt;
             if (p2.shotT <= 0 && Math.abs(dist) > 70) {
-              p2.shotT = T.shotEvery * (0.8 + rng() * 0.4);
-              projs.push({ x: p2.x + 32, y: floorY - 36, vx: p2.facing * T.shotSpeed, owner: 2 });
+              p2.shotT = T.shotEvery * (0.8 + rng() * 0.4) * cdMul;
+              enemyShoot(0);
+              if (boss && p2.rage) enemyShoot(-40);
               SoundEngine.sfx('laser');
             }
           }
-
-          // Projectiles
+          // Şok dalgaları
+          for (let i = waves.length - 1; i >= 0; i--) {
+            const wv = waves[i];
+            wv.x += wv.dir * 360 * dt;
+            if (!wv.hit && p1.onFloor && Math.abs(wv.x - (p1.x + 32)) < 24) { wv.hit = true; hurtPlayer(Math.round(T.enemyDmg * 1.2)); }
+            if (wv.x < -20 || wv.x > W + 20) waves.splice(i, 1);
+          }
+          // Mermiler: Parry ile rakip mermisi geri yansır
           for (let i = projs.length - 1; i >= 0; i--) {
             const pr = projs[i];
             pr.x += pr.vx * dt;
             if (pr.x < -30 || pr.x > W + 30) { projs.splice(i, 1); continue; }
             if (pr.owner === 2 && Math.abs(pr.x - (p1.x + 32)) < 30 && Math.abs(pr.y - (p1.y + 32)) < 30) {
               if (p1.parry > 0) {
+                pr.owner = 1; pr.vx = -pr.vx * 1.3; pr.dmg = 18; pr.reflected = true;
                 p1.ult = Math.min(100, p1.ult + 10);
                 SoundEngine.sfx('parry');
-                ParticlePool.burst(pr.x, pr.y, '#00f5d4', 12, 200, 0);
-              } else {
-                p1.hp -= T.shotDmg;
-                SoundEngine.sfx('hit');
-                ParticlePool.burst(pr.x, pr.y, '#ff2e93', 10, 180, 120);
-              }
-              projs.splice(i, 1);
+                ParticlePool.burst(pr.x, pr.y, pal.a, 12, 200, 0);
+                if (style === 'sniper') { speechText = '↩️ MERMİ YANSITILDI!'; speechTimer = 1.2; progressQuest('q_parry', 1); }
+              } else { hurtPlayer(pr.dmg); projs.splice(i, 1); }
               continue;
             }
             if (pr.owner === 1 && Math.abs(pr.x - (p2.x + 32)) < 36 && Math.abs(pr.y - (p2.y + 32)) < 42) {
-              p2.hp -= 11;
+              damageEnemy(pr.dmg, 'ranged');
               p1.ult = Math.min(100, p1.ult + 12);
               SoundEngine.sfx('hit');
-              ParticlePool.burst(pr.x, pr.y, '#00f5d4', 10, 180, 120);
+              ParticlePool.burst(pr.x, pr.y, pal.a, 10, 180, 120);
               projs.splice(i, 1);
             }
           }
-
-          // Buff Crate
-          crate.timer -= dt;
-          if (crate.timer <= 0 && !crate.active) {
-            crate.active = true; crate.x = 80 + Math.random() * (W - 160); crate.y = -30;
+          // Lav bölgesi
+          if (lava) {
+            lava.t -= dt;
+            if (lava.t <= 0) {
+              if (lava.phase === 'idle') { lava.phase = 'warn'; lava.t = 1.0; }
+              else if (lava.phase === 'warn') { lava.phase = 'hot'; lava.t = 1.8; }
+              else { lava.phase = 'idle'; lava.t = 2.2; nextLava(); }
+            }
+            if (lava.phase === 'hot') {
+              const c1 = p1.x + 32;
+              if (p1.onFloor && c1 > lava.x && c1 < lava.x + lava.w) p1.hp -= 20 * dt;
+              const c2 = p2.x + 32;
+              if (c2 > lava.x && c2 < lava.x + lava.w) p2.hp -= 10 * dt;
+            }
           }
+          // Destek sandığı
+          crate.timer -= dt;
+          if (crate.timer <= 0 && !crate.active) { crate.active = true; crate.x = 80 + Math.random() * (W - 160); crate.y = -30; }
           if (crate.active) {
             crate.y = Math.min(floorY - 30, crate.y + 220 * dt);
             if (Math.abs(p1.x + 32 - crate.x) < 42 && Math.abs(p1.y + 32 - crate.y) < 42) {
@@ -4023,8 +4592,7 @@
               ParticlePool.burst(crate.x, crate.y, '#ffd166', 14, 180, 140);
             }
           }
-
-          // Round / Win Check
+          // Galibiyet / yenilgi
           if (p2.hp <= 0) {
             wins++;
             if (round < maxRounds) {
@@ -4035,7 +4603,7 @@
               const hpFrac = Math.max(0, p1.hp) / p1.maxHp;
               const stars = hpFrac > 0.6 ? 3 : hpFrac > 0.3 ? 2 : 1;
               finishGame(true, 300 + L * 25 + Math.round(hpFrac * 200), 'Arena Kulesi',
-                `${boss ? '👑 Boss ' : ''}${enemyCard.name} nakavt edildi!${boss ? ' (2x altın)' : ''}`, { stars, goldMult: boss ? 2 : 1 });
+                `${boss ? '👑 Kat Bossu ' : `${A.name} `}${enemyCard.name} nakavt edildi!${boss ? ' (2x altın)' : ''}`, { stars, goldMult: boss ? 2 : 1 });
               return;
             } else {
               finishGame(true, 400 + wins * 250, 'Süper Güç Arenası', `${enemyCard.name} nakavt edildi!`);
@@ -4045,109 +4613,136 @@
             finishGame(false, tower ? 40 + L * 5 : wins * 200 + 80, tower ? 'Arena Kulesi' : 'Süper Güç Arenası', `${enemyCard.name} bu raundu kazandı!`);
             return;
           }
-
           document.getElementById('hudStat1').textContent = `ULTİ: %${Math.round(p1.ult)}`;
-          document.getElementById('hudStat2').textContent = tower ? `Rakip: ${Math.max(0, Math.ceil(p2.hp))}` : `Tur: ${round}/${maxRounds}`;
+          document.getElementById('hudStat2').textContent = tower ? `${A.name}: ${Math.max(0, Math.ceil(p2.hp))}` : `Tur: ${round}/${maxRounds}`;
         },
         draw(g, w, h) {
-
           if (Gfx.layerStale(bgLayer)) {
             bgLayer = Gfx.layer(w, h, (b, lw, lh) => {
               const sky = b.createLinearGradient(0, 0, 0, floorY);
-              sky.addColorStop(0, '#070914'); sky.addColorStop(1, '#1b1446');
+              sky.addColorStop(0, pal.bg0); sky.addColorStop(1, pal.bg1);
               b.fillStyle = sky; b.fillRect(0, 0, lw, lh);
-              // Ufukta neon ızgara (perspektif)
-              b.strokeStyle = 'rgba(255, 46, 147, 0.16)'; b.lineWidth = 1;
+              b.strokeStyle = Gfx.withAlpha(pal.b, 0.16); b.lineWidth = 1;
               for (let i = -8; i <= 8; i++) { b.beginPath(); b.moveTo(lw / 2 + i * 26, floorY); b.lineTo(lw / 2 + i * 120, lh); b.stroke(); }
               const fl = b.createLinearGradient(0, floorY, 0, lh);
-              fl.addColorStop(0, '#2a1f6b'); fl.addColorStop(1, '#0b0a24');
+              fl.addColorStop(0, pal.ground0); fl.addColorStop(1, pal.ground1);
               b.fillStyle = fl; b.fillRect(0, floorY, lw, lh - floorY);
-              b.strokeStyle = 'rgba(255, 46, 147, 0.22)';
+              b.strokeStyle = Gfx.withAlpha(pal.b, 0.22);
               for (let i = -8; i <= 8; i++) { b.beginPath(); b.moveTo(lw / 2 + i * 26, floorY); b.lineTo(lw / 2 + i * 120, lh); b.stroke(); }
-              b.fillStyle = '#ff2e93'; b.fillRect(0, floorY, lw, 2.5);
-              b.fillStyle = 'rgba(255, 209, 232, 0.7)'; b.fillRect(0, floorY, lw, 1);
+              b.fillStyle = pal.b; b.fillRect(0, floorY, lw, 2.5);
+              b.fillStyle = 'rgba(255, 255, 255, 0.6)'; b.fillRect(0, floorY, lw, 1);
               Gfx.vignette(b, lw, lh, 0.6);
             });
           }
           g.drawImage(bgLayer, 0, 0, w, h);
+          Gfx.ambient(g, w, h, world.fx, t);
+
+          // Lav bölgesi
+          if (lava && lava.phase !== 'idle') {
+            if (lava.phase === 'warn') {
+              g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = (Math.floor(t * 10) % 2) ? '#ef4444' : 'rgba(239,68,68,0.35)';
+              Gfx.rrect(g, lava.x, floorY - 4, lava.w, 10, 4); g.stroke(); g.setLineDash([]);
+              g.fillStyle = '#fecaca'; g.font = '900 11px Outfit'; g.textAlign = 'center'; g.fillText('⚠️ LAV', lava.x + lava.w / 2, floorY - 10); g.textAlign = 'left';
+            } else {
+              const lg = g.createLinearGradient(0, floorY - 18, 0, floorY + 6);
+              lg.addColorStop(0, 'rgba(255, 107, 26, 0)'); lg.addColorStop(1, 'rgba(239, 68, 68, 0.85)');
+              g.fillStyle = lg; g.fillRect(lava.x, floorY - 18, lava.w, 24);
+              Gfx.rrect(g, lava.x, floorY - 3, lava.w, 7, 3); g.fillStyle = '#ff6b1a'; g.fill();
+            }
+          }
+          // Platformlar ve yaylar
+          for (const pl of plats) Gfx.slab(g, pl.x, pl.y, pl.w, 12, 6, pal.a);
+          for (const sp of springs) {
+            const sq = 1 - sp.squash * 0.5;
+            Gfx.rrect(g, sp.x, floorY - 10 * sq - 4, sp.w, 5, 2.5); g.fillStyle = '#22c55e'; g.fill();
+            g.strokeStyle = '#86efac'; g.lineWidth = 1.5; g.beginPath();
+            for (let i = 0; i < 5; i++) { const x = sp.x + 4 + i * 8; g.moveTo(x, floorY); g.lineTo(x + 4, floorY - 10 * sq + 1); }
+            g.stroke();
+          }
 
           // Can ve ulti çubukları
           const bw = Math.min(220, w * 0.36);
           Gfx.bar(g, 18, 18, bw, 14, p1.hp / p1.maxHp, '#00f5d4', '#22d3ee');
-          Gfx.bar(g, w - bw - 18, 18, bw, 14, p2.hp / p2.maxHp, '#ff2e93', '#f472b6');
+          Gfx.bar(g, w - bw - 18, 18, bw, 14, p2.hp / p2.maxHp, p2.rage ? '#ef4444' : '#ff2e93', p2.rage ? '#f97316' : '#f472b6');
           Gfx.bar(g, 18, 38, bw, 8, p1.ult / 100, p1.ult >= 100 ? '#ffd166' : '#8b5cf6', p1.ult >= 100 ? '#ff2e93' : '#a855f7');
 
-          // Destek sandığı
           if (crate.active) {
             Gfx.shadow(g, crate.x, floorY + 1, 13, 3);
             Gfx.slab(g, crate.x - 14, crate.y - 14, 28, 28, 6, '#ffd166', { top: '#ffe08a', bottom: '#d97706', edge: '#fff7d6', edgeW: 1.3 });
             g.fillStyle = '#7c2d12'; g.font = '900 18px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
             g.fillText('+', crate.x, crate.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           }
+          // Şok dalgaları
+          for (const wv of waves) {
+            g.lineWidth = 3; g.strokeStyle = 'rgba(249, 115, 22, 0.9)';
+            g.beginPath(); g.ellipse(wv.x, floorY - 2, 14, 10, 0, Math.PI, 0); g.stroke();
+          }
 
-          // Dövüşçüler (zemin gölgesiyle; havadayken gölge küçülür)
-          const shade = (fx, fy) => { const k = Math.max(0.35, 1 - (floorY - (fy + 64)) / 200); Gfx.shadow(g, fx + 32, floorY + 1, 24 * k, 4.5 * k, 0.38 * k); };
-          shade(p1.x, p1.y);
-          { const k = Math.max(0.35, 1 - (floorY - (p2.y + 64)) / 200); Gfx.shadow(g, p2.x + 32, floorY + 1, (T.enemySize * 0.38) * k, 5 * k, 0.4 * k); }
+          // Dövüşçüler
+          const shade = (fx, fy, size) => { const k = Math.max(0.35, 1 - (floorY - (fy + FEET)) / 200); Gfx.shadow(g, fx + 32, floorY + 1, size * 0.38 * k, 5 * k, 0.4 * k); };
+          shade(p1.x, p1.y, 64); shade(p2.x, p2.y, T.enemySize);
           if (heroImg && heroImg.complete) g.drawImage(heroImg, p1.x, p1.y, 64, 64);
           if (p1.parry > 0) {
-            g.lineWidth = 3; g.strokeStyle = '#00f5d4';
+            g.lineWidth = 3; g.strokeStyle = pal.a;
             g.beginPath(); g.arc(p1.x + 32, p1.y + 32, 42, 0, Gfx.TAU); g.stroke();
-            g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.7)';
-            g.beginPath(); g.arc(p1.x + 32, p1.y + 32, 46, 0, Gfx.TAU); g.stroke();
           }
-          const es = T.enemySize, ex = p2.x + 32 - es / 2, ey = p2.y + 64 - es;
-          if (boss) {
-            // Boss aurası: dönen çift halka (shadowBlur yok)
-            const tt = performance.now() / 1000;
-            g.lineWidth = 3; g.strokeStyle = 'rgba(255, 209, 102, 0.85)';
-            g.beginPath(); g.arc(p2.x + 32, ey + es / 2, es * 0.62, tt * 2, tt * 2 + Math.PI * 1.3); g.stroke();
-            g.lineWidth = 2; g.strokeStyle = 'rgba(255, 46, 147, 0.8)';
-            g.beginPath(); g.arc(p2.x + 32, ey + es / 2, es * 0.7, -tt * 1.6, -tt * 1.6 + Math.PI * 1.1); g.stroke();
-            g.font = '900 16px Outfit'; g.textAlign = 'center'; g.fillStyle = '#ffd166';
-            g.fillText('👑', p2.x + 32, ey - 4); g.textAlign = 'left';
+          const es = T.enemySize, ex = p2.x + 32 - es / 2, ey = p2.y + FEET - es;
+          // Arketip aurası (öfke fazında kırmızı ve hızlı)
+          const tt = t, auraCol = p2.rage ? '#ef4444' : A.aura;
+          g.lineWidth = boss ? 3 : 2; g.strokeStyle = auraCol;
+          g.beginPath(); g.arc(p2.x + 32, ey + es / 2, es * 0.6, tt * (p2.rage ? 5 : 2), tt * (p2.rage ? 5 : 2) + Math.PI * 1.3); g.stroke();
+          g.lineWidth = 1.5; g.strokeStyle = Gfx.withAlpha(auraCol, 0.6);
+          g.beginPath(); g.arc(p2.x + 32, ey + es / 2, es * 0.68, -tt * 1.6, -tt * 1.6 + Math.PI); g.stroke();
+          if (style === 'guard') {
+            // Muhafız kalkanı (bakış yönünde)
+            const sx = p2.x + 32 + p2.facing * es * 0.48;
+            Gfx.rrect(g, sx - 4, ey + es * 0.15, 8, es * 0.7, 4); g.fillStyle = 'rgba(250, 204, 21, 0.85)'; g.fill();
+            g.lineWidth = 1.2; g.strokeStyle = '#fef9c3'; g.stroke();
           }
           if (enemyImg && enemyImg.complete) g.drawImage(enemyImg, ex, ey, es, es);
-
-          // Uyarı: ⚠️ BLOKLA!
+          // Rakip adı etiketi
+          if (tower) {
+            const label = `${boss ? '👑 ' : ''}${A.name}${p2.rage ? ' • ÖFKE' : ''}`;
+            g.font = '900 11px Outfit'; g.textAlign = 'center';
+            const tw = g.measureText(label).width + 14;
+            Gfx.rrect(g, p2.x + 32 - tw / 2, ey - 22, tw, 17, 8); g.fillStyle = 'rgba(15,23,42,0.85)'; g.fill();
+            g.lineWidth = 1.2; g.strokeStyle = auraCol; g.stroke();
+            g.fillStyle = '#ffffff'; g.fillText(label, p2.x + 32, ey - 10); g.textAlign = 'left';
+          }
           if (p2.windup > 0) {
+            const msg = p2.wKind === 'wave' ? '⚠️ ZIPLA!' : '⚠️ BLOKLA!';
             g.font = '900 14px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
-            const tw = g.measureText('⚠️ BLOKLA!').width + 18;
-            Gfx.rrect(g, p2.x + 32 - tw / 2, p2.y - 30, tw, 22, 11); g.fillStyle = 'rgba(15,23,42,0.92)'; g.fill();
+            const tw = g.measureText(msg).width + 18;
+            Gfx.rrect(g, p2.x + 32 - tw / 2, ey - 48, tw, 22, 11); g.fillStyle = 'rgba(15,23,42,0.92)'; g.fill();
             g.lineWidth = 1.5; g.strokeStyle = '#ffd166'; g.stroke();
-            g.fillStyle = '#ffd166'; g.fillText('⚠️ BLOKLA!', p2.x + 32, p2.y - 19);
+            g.fillStyle = '#ffd166'; g.fillText(msg, p2.x + 32, ey - 37);
             g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           }
-
           // Mermiler
           for (const pr of projs) {
-            if (pr.owner === 2) {
-              // Rakibin enerji mermisi
-              g.beginPath(); g.arc(pr.x, pr.y, 10, 0, Gfx.TAU); g.fillStyle = 'rgba(255, 46, 147, 0.35)'; g.fill();
-              g.beginPath(); g.arc(pr.x, pr.y, 6, 0, Gfx.TAU); g.fillStyle = '#ff2e93'; g.fill();
-              g.lineWidth = 1.5; g.strokeStyle = '#ffd1e8'; g.stroke();
+            if (pr.owner === 2 || pr.reflected) {
+              const c = pr.reflected ? pal.a : pal.b;
+              g.beginPath(); g.arc(pr.x, pr.y, 10, 0, Gfx.TAU); g.fillStyle = Gfx.withAlpha(c, 0.35); g.fill();
+              g.beginPath(); g.arc(pr.x, pr.y, 6, 0, Gfx.TAU); g.fillStyle = c; g.fill();
+              g.lineWidth = 1.5; g.strokeStyle = '#ffffff'; g.stroke();
               continue;
             }
             if (weaponImg && weaponImg.complete) g.drawImage(weaponImg, pr.x - 16, pr.y - 16, 32, 32);
-            else { g.fillStyle = '#00f5d4'; g.beginPath(); g.arc(pr.x, pr.y, 8, 0, Gfx.TAU); g.fill(); }
+            else { g.fillStyle = pal.a; g.beginPath(); g.arc(pr.x, pr.y, 8, 0, Gfx.TAU); g.fill(); }
           }
-
-          // Konuşma balonu
           if (speechTimer > 0) {
             g.font = 'bold 11px Outfit';
-            const txt = speechText.slice(0, 26);
-            const tw = Math.min(190, g.measureText(txt).width + 18);
+            const txt = speechText.slice(0, 34);
+            const tw = Math.min(230, g.measureText(txt).width + 18);
             const bx = Math.max(4, Math.min(w - tw - 4, p1.x - 10));
             Gfx.rrect(g, bx, p1.y - 36, tw, 24, 10); g.fillStyle = 'rgba(15,23,42,0.94)'; g.fill();
-            g.lineWidth = 1.2; g.strokeStyle = 'rgba(0, 245, 212, 0.7)'; g.stroke();
+            g.lineWidth = 1.2; g.strokeStyle = Gfx.withAlpha(pal.a, 0.7); g.stroke();
             g.fillStyle = '#ffffff'; g.fillText(txt, bx + 9, p1.y - 20);
           }
-
-          // Anime ULTİ kesme sahnesi
           if (cutInTimer > 0) {
             const cy = h * 0.36;
             const cg = g.createLinearGradient(0, cy, w, cy + 72);
-            cg.addColorStop(0, 'rgba(255, 46, 147, 0.92)'); cg.addColorStop(1, 'rgba(139, 92, 246, 0.92)');
+            cg.addColorStop(0, Gfx.withAlpha(pal.b, 0.92)); cg.addColorStop(1, 'rgba(139, 92, 246, 0.92)');
             g.fillStyle = cg; g.fillRect(0, cy, w, 72);
             g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(0, cy, w, 2); g.fillRect(0, cy + 70, w, 2);
             g.fillStyle = '#ffd166'; g.font = '900 26px Space Grotesk'; g.textAlign = 'center';
@@ -4166,265 +4761,375 @@
       const heroImg = getCardImage(hero);
       const campaign = !!opts.level;          // Sefer (seviyeli) mi, Sonsuz Mod mu
       const L = campaign ? clampLevel(opts.level) : 1;
+      const bp = campaign ? getBlueprint('sky', L) : null;
+      const world = campaign ? bp.world : WORLDS[0];
+      const pal = world.pal;
       const rng = levelRng('sky', L);
+      const chapter = campaign ? bp.chapter : 1;
       const C = {
         targetDist: 220 + L * 25,
         bossHp: 8 + Math.floor(L * 0.8),
         bossFire: Math.max(0.6, 1.1 - L * 0.01),
-        multiShot: L >= 15,
-        hazardSpeed: 260 + Math.min(160, L * 3.2),
-        spawnEvery: Math.max(0.5, 0.78 - L * 0.005)
+        hazardSpeed: Math.min(440, (260 + Math.min(160, L * 3.2)) * world.phys.tempo),
+        spawnEvery: Math.max(0.5, 0.82 - chapter * 0.02 - L * 0.003)
       };
-      const pl = { x: W * 0.18, y: H * 0.45, vy: 0, r: 22, dashTimer: 0, dashCd: 0 };
-      const rings = [], hazards = [], bullets = [];
-      let boss = null, nextBossScore = 600, bossSpawned = false;
-      let score = 0, combo = 0, fever = 0, spawnT = 0, shootT = 0, skyQuestSaved = false;
-      let dist = 0, ringsSpawned = 0, ringsGot = 0;
+      const pl = { x: W * 0.18, y: H * 0.45, vy: 0, r: 22, dashTimer: 0, dashCd: 0, hp: campaign ? 3 : 1, inv: 0 };
+      const rings = [], hazards = [], rects = [], beams = [], winds = [], bullets = [];
+      let boss = null, nextBossScore = 600, bossSpawned = false, bossPattern = 0;
+      let score = 0, combo = 0, fever = 0, spawnT = 1.0, shootT = 0, skyQuestSaved = false, t = 0, wave = 0;
+      let dist = 0, ringsSpawned = 0, ringsGot = 0, lastBeamY = -999;
+      const spawned = {};
+      const count = (k) => { spawned[k] = (spawned[k] || 0) + 1; };
       const rnd = () => (campaign ? rng() : Math.random());
-      // Gökyüzü katmanı: Seferde ilerlemeye, Sonsuz Modda skora göre evrilir
+      // Desen: Seferde dünyaya göre; Sonsuz Modda skorla döner
+      const pattern = () => (campaign ? world.id - 1 : Math.floor(score / 400) % 5);
       const phase = () => (campaign ? Math.min(1, dist / C.targetDist) * 1000 : score);
 
       function doDash() {
         if (pl.dashCd > 0) return;
         pl.dashTimer = 0.25; pl.dashCd = 1.6;
         SoundEngine.sfx('dash');
-        ParticlePool.burst(pl.x, pl.y, '#00f5d4', 12, 220, 0);
+        ParticlePool.burst(pl.x, pl.y, pal.a, 12, 220, 0);
       }
-
       bindTouchBtn('sBtnThrust', 'Space');
       bindTouchBtn('sBtnDash', 'ShiftLeft', doDash);
-
-      // Ekrana basılı tutmak da Jetpack'i çalıştırır (açıklamadaki gibi)
       let touchThrust = false;
       const skyCv = document.getElementById('gameCanvas');
-      skyCv.onpointerdown = (e) => {
-        e.preventDefault();
-        touchThrust = true;
-        try { skyCv.setPointerCapture(e.pointerId); } catch (err) {}
-      };
+      skyCv.onpointerdown = (e) => { e.preventDefault(); touchThrust = true; try { skyCv.setPointerCapture(e.pointerId); } catch (err) {} };
       skyCv.onpointerup = skyCv.onpointercancel = () => { touchThrust = false; };
 
+      // ---- Dünya engel koreografileri ----
+      const spd = () => C.hazardSpeed;
+      function ringArc() {
+        const y0 = 70 + rnd() * (H - 140), amp = 40 + rnd() * 30;
+        for (let i = 0; i < 5; i++) { rings.push({ x: W + 30 + i * 46, y: Math.max(40, Math.min(H - 40, y0 + Math.sin(i * 0.8) * amp)), r: 16 }); ringsSpawned++; }
+        count('ringArc');
+      }
+      function orb() { hazards.push({ x: W + 40, y: 40 + rnd() * (H - 80), r: 17, vx: -spd(), vy: 0, kind: 'orb' }); count('orb'); }
+      function drone() {
+        const y = 60 + rnd() * (H - 120);
+        hazards.push({ x: W + 40, y, r: 16, vx: -spd() * 0.8, vy: 0, kind: 'drone', baseY: y, amp: 50 + rnd() * 70, ph: rnd() * 6 }); count('drone');
+      }
+      function flame() { rects.push({ x: W + 20, w: 38, kind: 'flame', vx: -spd() * 0.75, ph: rnd() * 6, maxH: H * (0.35 + rnd() * 0.2) }); count('flame'); }
+      function gate() {
+        const gapH = 150, slot = Math.floor(rnd() * 3); // 0 üst, 1 orta, 2 alt
+        const gapY = slot === 0 ? 30 : slot === 1 ? (H - gapH) / 2 : H - gapH - 30;
+        rects.push({ x: W + 20, w: 16, kind: 'gate', vx: -spd() * 0.7, gapY, gapH });
+        rings.push({ x: W + 28, y: gapY + gapH / 2, r: 16, vx: -spd() * 0.7 }); ringsSpawned++;
+        count('gate');
+      }
+      function meteor() {
+        const vx = -(220 + rnd() * 120) * world.phys.tempo, vy = 110 + rnd() * 90;
+        hazards.push({ x: W * (0.55 + rnd() * 0.5), y: -20, r: 14, vx, vy, kind: 'meteor' }); count('meteor');
+      }
+      function wind() {
+        const up = rnd() < 0.5;
+        winds.push({ x: W + 10, w: 70, vx: -spd() * 0.55, force: up ? -620 : 620 }); count('wind');
+      }
+      function beam(y, warn = 1.0) {
+        beams.push({ y, warn, on: 0.45, phase: 'warn' }); count('beam');
+      }
+      function freeBeamY() {
+        let y = 50 + rnd() * (H - 100);
+        if (Math.abs(y - lastBeamY) < 90) y = (y + H / 2) % (H - 100) + 50;
+        lastBeamY = y;
+        return y;
+      }
+      function spawnWave() {
+        const p = pattern();
+        wave++;
+        if (p === 0) { orb(); if (wave % 2 === 0 || chapter > 5) orb(); if (wave % 2 === 1) ringArc(); }
+        else if (p === 1) { if (wave % 2) drone(); else flame(); if (chapter > 4 && wave % 3 === 0) drone(); if (wave % 3 === 0) ringArc(); }
+        else if (p === 2) { if (wave % 2 === 0) gate(); else { orb(); if (wave % 4 === 1) ringArc(); } }
+        else if (p === 3) { meteor(); if (chapter > 3) meteor(); if (wave % 3 === 0) wind(); if (wave % 4 === 1) ringArc(); }
+        else {
+          // Kozmik Çekirdek: uyarılı lazer ışını + önceki dünyalardan karışık dalgalar
+          if (wave % 2 === 0) beam(freeBeamY());
+          const mix = [orb, drone, meteor, flame][Math.floor(rnd() * 4)];
+          mix();
+          if (wave % 4 === 1) ringArc();
+        }
+      }
+      function spawnBoss() {
+        bossPattern = campaign ? world.id - 1 : (Math.floor(nextBossScore / 600) - 1) % 5;
+        // Kalkanlı çekirdek mermilerin yarısını sektirir: canı buna göre %25 düşük
+        const hp = campaign ? (bossPattern === 3 ? Math.ceil(C.bossHp * 0.75) : C.bossHp) : 14;
+        boss = { x: W - 95, y: H * 0.5, vy: 110 + Math.min(80, L * 1.5), hp, maxHp: hp, fireT: 1.2, spin: 0, shieldA: 0 };
+        hazards.length = 0; rects.length = 0; winds.length = 0;
+        SoundEngine.setIntensity(1);
+        SoundEngine.sfx('ulti');
+        showToast(campaign ? `👾 ${world.name} Boss'u: ${LEVEL_BLUEPRINTS.sky.bosses[bossPattern]}!` : '👾 DEV BOSS GELDİ!');
+      }
+      function bossFire() {
+        const b = boss;
+        const bullet = (vx, vy, r = 12) => { hazards.push({ x: b.x - 36, y: b.y, r, vx, vy, kind: 'bullet' }); count('bossShot'); };
+        if (bossPattern === 0) bullet(-340, 0, 14);
+        else if (bossPattern === 1) [-1, 0, 1].forEach((k) => bullet(-320, k * 95));
+        else if (bossPattern === 2) { beam(Math.max(40, b.y - 60), 0.8); beam(Math.min(H - 40, b.y + 60), 0.8); bullet(-300, 0); }
+        else if (bossPattern === 3) { bullet(-330, (pl.y - b.y) * 0.6); }
+        else {
+          // Mermi yağmuru: dönen halka, yavaş mermiler (aralardan geçilebilir)
+          b.spin += 0.45;
+          for (let i = 0; i < 8; i++) { const a = b.spin + (i / 8) * Math.PI * 2; if (Math.cos(a) < 0.3) bullet(Math.cos(a) * 170 - 60, Math.sin(a) * 170, 10); }
+        }
+      }
+      function hurt() {
+        if (pl.inv > 0 || pl.god) return false;
+        pl.hp--; pl.inv = 1.4;
+        SoundEngine.sfx('hit');
+        ParticlePool.burst(pl.x, pl.y, '#ef4444', 14, 200, 0);
+        if (pl.hp <= 0) { finishGame(false, Math.floor(score), campaign ? 'Gökyüzü Seferi' : 'Gökyüzü Hücumu', 'Gökyüzü engeline çarptın!'); return true; }
+        return false;
+      }
+      const shielded = () => fever > 0 || pl.dashTimer > 0;
+      const circRect = (cx, cy, r, x, y, w, h) => { const nx = Math.max(x, Math.min(cx, x + w)), ny = Math.max(y, Math.min(cy, y + h)); return Math.hypot(cx - nx, cy - ny) < r; };
+
       return {
-        debug() { return { level: L, campaign, targetDist: C.targetDist, bossHp: C.bossHp, multiShot: C.multiShot, hazardSpeed: C.hazardSpeed }; },
+        debug() {
+          return { level: L, campaign, world: world.id, pattern: pattern(), patternName: LEVEL_BLUEPRINTS.sky.patterns[pattern()], bossPattern: campaign ? world.id - 1 : null,
+            bossName: campaign ? LEVEL_BLUEPRINTS.sky.bosses[world.id - 1] : null, targetDist: C.targetDist, bossHp: C.bossHp, hazardSpeed: Math.round(C.hazardSpeed), spawnEvery: +C.spawnEvery.toFixed(3), spawned: { ...spawned }, hearts: pl.hp };
+        },
+        __testWin() { pl.god = true; dist = C.targetDist; if (!boss) { bossSpawned = true; spawnBoss(); } boss.hp = 0; },
+        __god() { pl.god = true; },
+        __autopilot() { pl.god = true; pl.auto = true; }, // test kancası: oyuncu Boss hizasını takip eder
         onBlur() { touchThrust = false; },
         onKeyDown(code) { if (code === 'ShiftLeft' || code === 'ShiftRight') doDash(); },
         update(dt) {
+          t += dt;
           score += dt * (fever > 0 ? 48 : 24);
           if (campaign && !bossSpawned) dist = Math.min(C.targetDist, dist + dt * 24);
-          // Save quest progress once when crossing 300, not every frame (each save writes the whole state to localStorage)
           if (!skyQuestSaved && score >= 300) { skyQuestSaved = true; progressQuest('q_sky_300', Math.floor(score), 'max'); }
-
           if (pl.dashCd > 0) pl.dashCd -= dt;
           if (pl.dashTimer > 0) pl.dashTimer -= dt;
-          if (fever > 0) {
-            fever -= dt;
-            if (fever <= 0 && !boss) SoundEngine.setIntensity(0);
-          }
+          if (pl.inv > 0) pl.inv -= dt;
+          if (fever > 0) { fever -= dt; if (fever <= 0 && !boss) SoundEngine.setIntensity(0); }
 
           const thrust = keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || touchThrust;
           pl.vy += (thrust ? -820 : 620) * dt;
+          // Rüzgâr bölgeleri dikey iter
+          for (const wz of winds) if (pl.x > wz.x && pl.x < wz.x + wz.w) pl.vy += wz.force * dt;
           pl.vy = Math.max(-340, Math.min(340, pl.vy));
+          if (pl.auto && boss) pl.vy = Math.max(-340, Math.min(340, (boss.y - pl.y) * 8));
           pl.y = Math.max(28, Math.min(H - 28, pl.y + pl.vy * dt));
+          if (thrust && Math.random() < 0.5) ParticlePool.spawn(pl.x - 20, pl.y + 8, -160, (Math.random() - 0.5) * 60, fever > 0 ? pal.a : '#ffd166', 5, 0.25, 0);
 
-          if (thrust && Math.random() < 0.5) {
-            ParticlePool.spawn(pl.x - 20, pl.y + 8, -160, (Math.random() - 0.5) * 60, fever > 0 ? '#00f5d4' : '#ffd166', 5, 0.25, 0);
-          }
-
-          // Auto-shoot during Boss
           if (boss) {
             shootT -= dt;
-            if (shootT <= 0) {
-              shootT = 0.22;
-              bullets.push({ x: pl.x + 24, y: pl.y, vx: 560 });
-              SoundEngine.sfx('laser');
-            }
+            if (shootT <= 0) { shootT = 0.22; bullets.push({ x: pl.x + 24, y: pl.y, vx: 560 }); SoundEngine.sfx('laser'); }
           }
+          if (!boss && campaign && !bossSpawned && dist >= C.targetDist) { bossSpawned = true; spawnBoss(); }
+          if (!boss && !campaign && score >= nextBossScore) { nextBossScore += 600; spawnBoss(); }
 
-          // Boss: Seferde hedef mesafe dolunca bir kez; Sonsuz Modda her 600 puanda
-          if (!boss && campaign && !bossSpawned && dist >= C.targetDist) {
-            bossSpawned = true;
-            boss = { x: W - 95, y: H * 0.5, vy: 110 + Math.min(80, L * 1.5), hp: C.bossHp, maxHp: C.bossHp, fireT: 1.2 };
-            hazards.length = 0; // Boss sahnesi temiz başlasın
-            SoundEngine.setIntensity(1);
-            SoundEngine.sfx('ulti');
-            showToast(`👾 SV. ${L} BOSS'U GELDİ!`);
-          }
-          if (!boss && !campaign && score >= nextBossScore) {
-            boss = { x: W - 95, y: H * 0.5, vy: 110, hp: 14, maxHp: 14, fireT: 1.0 };
-            nextBossScore += 600;
-            SoundEngine.setIntensity(1);
-            SoundEngine.sfx('ulti');
-            showToast('👾 DEV BOSS GELDİ!');
-          }
-
-          // Spawn Rings & Hazards
           spawnT -= dt;
           if (spawnT <= 0) {
-            spawnT = boss ? 1.1 : (campaign ? C.spawnEvery : 0.72);
-            rings.push({ x: W + 30, y: 50 + rnd() * (H - 100), r: 18 });
-            ringsSpawned++;
-            if (!boss) hazards.push({ x: W + 40, y: 40 + rnd() * (H - 80), r: 17, vx: campaign ? -C.hazardSpeed : -270 - Math.min(180, score * 0.15) });
+            spawnT = boss ? 1.1 : (campaign ? C.spawnEvery : 0.72) * (pattern() === 2 ? 1.25 : 1);
+            if (boss) { rings.push({ x: W + 30, y: 50 + rnd() * (H - 100), r: 16 }); ringsSpawned++; }
+            else spawnWave();
           }
-
+          // Halkalar
           for (let i = rings.length - 1; i >= 0; i--) {
             const r = rings[i];
-            r.x -= 230 * dt;
+            r.x += (r.vx || -230) * dt;
             if (Math.hypot(pl.x - r.x, pl.y - r.y) < pl.r + r.r) {
-              rings.splice(i, 1);
-              combo++;
-              ringsGot++;
+              rings.splice(i, 1); combo++; ringsGot++;
               score += fever > 0 ? 70 : 35;
               SoundEngine.sfx('coin');
               ParticlePool.burst(r.x, r.y, '#ffd166', 10, 160, 0);
-              if (combo >= 5 && fever <= 0) {
-                fever = 6.0; combo = 0;
-                SoundEngine.setIntensity(1);
-                SoundEngine.sfx('ulti');
-                showToast('🌈 FEVER MODU! 2x SKOR & DOKUNULMAZLIK!');
-              }
+              if (combo >= 5 && fever <= 0) { fever = 6.0; combo = 0; SoundEngine.setIntensity(1); SoundEngine.sfx('ulti'); showToast('🌈 FEVER MODU! 2x SKOR & DOKUNULMAZLIK!'); }
             } else if (r.x < -30) { rings.splice(i, 1); combo = 0; }
           }
-
+          // Daire engeller (küre, dron, meteor, Boss mermisi)
           for (let i = hazards.length - 1; i >= 0; i--) {
             const hz = hazards[i];
             hz.x += hz.vx * dt;
-            if (hz.vy) { hz.y += hz.vy * dt; if (hz.y < 20 || hz.y > H - 20) hz.vy *= -1; }
+            if (hz.kind === 'drone') hz.y = hz.baseY + Math.sin(t * 2.6 + hz.ph) * hz.amp;
+            else hz.y += hz.vy * dt;
+            if (hz.kind === 'bullet' && (hz.y < 10 || hz.y > H - 10)) hz.vy *= -1;
             if (Math.hypot(pl.x - hz.x, pl.y - hz.y) < pl.r + hz.r - 4) {
-              if (fever > 0 || pl.dashTimer > 0) {
-                hazards.splice(i, 1);
-                score += 40;
-                SoundEngine.sfx('hit');
-                ParticlePool.burst(hz.x, hz.y, '#00f5d4', 12, 200, 0);
-              } else {
-                finishGame(false, Math.floor(score), campaign ? 'Gökyüzü Seferi' : 'Gökyüzü Hücumu', 'Gökyüzü engeline çarptın!');
-                return;
-              }
-            } else if (hz.x < -40 || hz.x > W + 80) hazards.splice(i, 1);
+              if (shielded()) { hazards.splice(i, 1); score += 40; SoundEngine.sfx('hit'); ParticlePool.burst(hz.x, hz.y, pal.a, 12, 200, 0); }
+              else { hazards.splice(i, 1); if (hurt()) return; }
+              continue;
+            }
+            if (hz.x < -50 || hz.x > W + 80 || hz.y > H + 40) hazards.splice(i, 1);
           }
-
+          // Dikdörtgen engeller: alev sütunu, lazer kapısı
+          for (let i = rects.length - 1; i >= 0; i--) {
+            const rc = rects[i];
+            rc.x += rc.vx * dt;
+            let hit = false;
+            if (rc.kind === 'flame') {
+              rc.h = rc.maxH * (0.55 + 0.45 * Math.abs(Math.sin(t * 2.2 + rc.ph)));
+              hit = circRect(pl.x, pl.y, pl.r - 4, rc.x, H - rc.h, rc.w, rc.h);
+            } else {
+              hit = circRect(pl.x, pl.y, pl.r - 4, rc.x, 0, rc.w, rc.gapY) || circRect(pl.x, pl.y, pl.r - 4, rc.x, rc.gapY + rc.gapH, rc.w, H);
+            }
+            if (hit && !shielded()) { if (hurt()) return; }
+            if (rc.x < -60) rects.splice(i, 1);
+          }
+          for (let i = winds.length - 1; i >= 0; i--) { winds[i].x += winds[i].vx * dt; if (winds[i].x < -100) winds.splice(i, 1); }
+          // Uyarılı ışınlar
+          for (let i = beams.length - 1; i >= 0; i--) {
+            const bm = beams[i];
+            if (bm.phase === 'warn') { bm.warn -= dt; if (bm.warn <= 0) { bm.phase = 'on'; SoundEngine.sfx('laser'); } }
+            else {
+              bm.on -= dt;
+              if (Math.abs(pl.y - bm.y) < pl.r + 5 && !shielded()) { if (hurt()) return; }
+              if (bm.on <= 0) beams.splice(i, 1);
+            }
+          }
+          // Boss
           if (boss) {
             boss.y += boss.vy * dt;
             if (boss.y < 60 || boss.y > H - 60) boss.vy *= -1;
+            boss.shieldA += dt * 1.6;
             boss.fireT -= dt;
             if (boss.fireT <= 0) {
-              boss.fireT = campaign ? C.bossFire : 0.95;
-              if (campaign && C.multiShot) {
-                // Sv. 15+: yelpaze şeklinde 3'lü atış; aralar geçilebilir
-                [-1, 0, 1].forEach((k) => hazards.push({ x: boss.x - 36, y: boss.y, r: 12, vx: -320, vy: k * 95 }));
-              } else {
-                hazards.push({ x: boss.x - 36, y: boss.y, r: 14, vx: -340 });
-              }
+              boss.fireT = campaign ? C.bossFire * (bossPattern === 2 ? 1.6 : bossPattern === 4 ? 0.55 : 1) : 0.95;
+              bossFire();
             }
             for (let i = bullets.length - 1; i >= 0; i--) {
               const b = bullets[i];
               b.x += b.vx * dt;
               if (Math.hypot(b.x - boss.x, b.y - boss.y) < 46) {
                 bullets.splice(i, 1);
+                // Kalkanlı çekirdek: kalkan yayına gelen mermi seker
+                if (bossPattern === 3) {
+                  const a = Math.atan2(b.y - boss.y, b.x - boss.x);
+                  const rel = ((a - boss.shieldA) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+                  if (rel < Math.PI) { SoundEngine.sfx('parry'); ParticlePool.burst(b.x, b.y, pal.c, 6, 140, 0); continue; }
+                }
                 boss.hp--;
                 SoundEngine.sfx('hit');
-                ParticlePool.burst(b.x, b.y, '#ff2e93', 8, 180, 0);
-                if (boss.hp <= 0) {
-                  score += 350;
-                  ParticlePool.burst(boss.x, boss.y, '#ffd166', 30, 320, 0);
-                  SoundEngine.sfx('tnt');
-                  boss = null;
-                  if (fever <= 0) SoundEngine.setIntensity(0);
-                  if (campaign) {
-                    // Sefer: Boss yenilince bölüm zaferle biter
-                    const frac = ringsSpawned ? ringsGot / ringsSpawned : 1;
-                    const stars = frac >= 0.7 ? 3 : frac >= 0.4 ? 2 : 1;
-                    finishGame(true, Math.floor(score) + L * 20, 'Gökyüzü Seferi', `Sv. ${L} Boss'u yenildi!`, { stars });
-                    return;
-                  }
-                  showToast('🏆 DEV BOSS YENİLDİ! +350 Puan!');
-                  break;
-                }
+                ParticlePool.burst(b.x, b.y, pal.b, 8, 180, 0);
               } else if (b.x > W + 20) bullets.splice(i, 1);
             }
+            if (boss.hp <= 0) {
+              score += 350;
+              ParticlePool.burst(boss.x, boss.y, '#ffd166', 30, 320, 0);
+              SoundEngine.sfx('tnt');
+              boss = null;
+              if (fever <= 0) SoundEngine.setIntensity(0);
+              if (campaign) {
+                const frac = ringsSpawned ? ringsGot / ringsSpawned : 1;
+                let stars = frac >= 0.6 ? 3 : frac >= 0.35 ? 2 : 1;
+                if (pl.hp < 3) stars = Math.max(1, stars - (pl.hp === 1 ? 1 : 0));
+                finishGame(true, Math.floor(score) + L * 20 + pl.hp * 40, 'Gökyüzü Seferi', `${world.name} Boss'u yenildi!`, { stars });
+                return;
+              }
+              showToast('🏆 DEV BOSS YENİLDİ! +350 Puan!');
+            }
           }
-
           const ph = phase();
-          const layer = ph < 250 ? '☀️ Gündüz' : ph < 550 ? '🌅 Gün Batımı' : ph < 900 ? '🌃 Neon Gece' : '🌌 Uzay';
+          const layer = campaign ? `${world.emoji} ${world.name}` : (ph < 250 ? '☀️ Gündüz' : ph < 550 ? '🌅 Gün Batımı' : ph < 900 ? '🌃 Neon Gece' : '🌌 Uzay');
           document.getElementById('hudStat1').textContent = campaign
-            ? (boss ? `👾 Boss: ${boss.hp}/${boss.maxHp}` : `Mesafe: ${Math.floor(dist)}/${C.targetDist} m`)
+            ? `${'❤️'.repeat(Math.max(0, pl.hp))} ${boss ? `👾 ${boss.hp}/${boss.maxHp}` : `${Math.floor(dist)}/${C.targetDist} m`}`
             : `Skor: ${Math.floor(score)}`;
           document.getElementById('hudStat2').textContent = fever > 0 ? `🌈 FEVER (${fever.toFixed(1)}s)` : layer;
         },
         draw(g, w, h) {
-
-          // 4 evrilen gökyüzü katmanı
           const grad = g.createLinearGradient(0, 0, 0, h);
-          const ph = phase();
-          if (ph < 250) { grad.addColorStop(0, '#0369a1'); grad.addColorStop(1, '#7dd3fc'); }
-          else if (ph < 550) { grad.addColorStop(0, '#4c1d95'); grad.addColorStop(0.65, '#db2777'); grad.addColorStop(1, '#fb923c'); }
-          else if (ph < 900) { grad.addColorStop(0, '#0b1026'); grad.addColorStop(1, '#3b2a8a'); }
-          else { grad.addColorStop(0, '#030712'); grad.addColorStop(1, '#1e1b4b'); }
+          if (campaign) {
+            const k = Math.min(1, dist / C.targetDist);
+            grad.addColorStop(0, pal.bg0); grad.addColorStop(1, k < 0.5 ? pal.bg1 : Gfx.withAlpha(pal.b, 0.55));
+          } else {
+            const ph = phase();
+            if (ph < 250) { grad.addColorStop(0, '#0369a1'); grad.addColorStop(1, '#7dd3fc'); }
+            else if (ph < 550) { grad.addColorStop(0, '#4c1d95'); grad.addColorStop(0.65, '#db2777'); grad.addColorStop(1, '#fb923c'); }
+            else if (ph < 900) { grad.addColorStop(0, '#0b1026'); grad.addColorStop(1, '#3b2a8a'); }
+            else { grad.addColorStop(0, '#030712'); grad.addColorStop(1, '#1e1b4b'); }
+          }
           g.fillStyle = grad; g.fillRect(0, 0, w, h);
-
-          // Paralaks bulut/nebula şeritleri (yarı saydam, ucuz)
-          const now = performance.now() / 1000;
-          g.fillStyle = ph < 550 ? 'rgba(255,255,255,0.10)' : 'rgba(168, 85, 247, 0.10)';
+          const now = t;
+          g.fillStyle = Gfx.withAlpha(campaign ? pal.c : '#ffffff', 0.1);
           for (let i = 0; i < 4; i++) {
             const cx = ((i * 0.31 * w) - now * (26 + i * 9)) % (w + 220);
             const x = cx < -220 ? cx + w + 220 : cx;
-            const y = h * (0.18 + i * 0.2);
-            Gfx.rrect(g, x, y, 160 + i * 20, 26 + i * 4, 14); g.fill();
+            Gfx.rrect(g, x, h * (0.18 + i * 0.2), 160 + i * 20, 26 + i * 4, 14); g.fill();
           }
+          Gfx.ambient(g, w, h, campaign ? world.fx : null, t);
 
-          // Halkalar: çift çizgi, ince parlak iç kenar
-          for (const r of rings) {
-            g.lineWidth = 5; g.strokeStyle = 'rgba(255, 209, 102, 0.3)';
-            g.beginPath(); g.arc(r.x, r.y, r.r + 1, 0, Gfx.TAU); g.stroke();
-            g.lineWidth = 2.5; g.strokeStyle = '#ffd166';
-            g.beginPath(); g.arc(r.x, r.y, r.r, 0, Gfx.TAU); g.stroke();
-            g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.85)';
-            g.beginPath(); g.arc(r.x, r.y, r.r - 2.5, Math.PI * 1.1, Math.PI * 1.6); g.stroke();
-          }
-          // Engeller: iki tonlu küre + ince kenar
-          for (const hz of hazards) {
-            g.beginPath(); g.arc(hz.x, hz.y, hz.r, 0, Gfx.TAU);
-            g.fillStyle = '#be185d'; g.fill();
-            g.beginPath(); g.arc(hz.x - hz.r * 0.18, hz.y - hz.r * 0.18, hz.r * 0.78, 0, Gfx.TAU);
-            g.fillStyle = '#ff2e93'; g.fill();
-            g.beginPath(); g.arc(hz.x, hz.y, hz.r, 0, Gfx.TAU);
-            g.lineWidth = 1.5; g.strokeStyle = '#ffd1e8'; g.stroke();
-            g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(hz.x - hz.r * 0.35, hz.y - hz.r * 0.35, hz.r * 0.22, 0, Gfx.TAU); g.fill();
-          }
-          // Mermiler: yuvarlak uçlu lazer
-          for (const b of bullets) {
-            Gfx.rrect(g, b.x, b.y - 3, 16, 6, 3); g.fillStyle = '#00f5d4'; g.fill();
-            Gfx.rrect(g, b.x + 3, b.y - 1, 10, 2, 1); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fill();
-          }
-
-          // Dev Boss
-          if (boss) {
-            const bgr = g.createRadialGradient(boss.x - 12, boss.y - 14, 4, boss.x, boss.y, 44);
-            bgr.addColorStop(0, '#ff8cc6'); bgr.addColorStop(1, '#9d174d');
-            g.beginPath(); g.arc(boss.x, boss.y, 42, 0, Gfx.TAU); g.fillStyle = bgr; g.fill();
-            g.lineWidth = 2; g.strokeStyle = '#ffd1e8'; g.stroke();
-            g.fillStyle = '#ffd166'; g.font = 'bold 26px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
-            g.fillText('👾', boss.x, boss.y + 2); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-            Gfx.bar(g, boss.x - 36, boss.y - 58, 72, 8, boss.hp / boss.maxHp, '#00f5d4', '#22d3ee');
-          }
-
-          // Sefer ilerleme çubuğu (üstte)
-          if (campaign && !boss) {
-            const bw = Math.min(260, w - 40), bx = (w - bw) / 2;
-            Gfx.bar(g, bx, 12, bw, 10, dist / C.targetDist, '#ffd166', '#ff2e93');
-            g.font = '900 10px Outfit'; g.textAlign = 'center'; g.fillStyle = '#ffffff';
-            g.fillText(dist >= C.targetDist ? "👾 BOSS!" : `🏁 ${Math.floor(dist)} / ${C.targetDist} m`, w / 2, 36);
+          // Rüzgâr bölgeleri
+          for (const wz of winds) {
+            g.fillStyle = Gfx.withAlpha(wz.force < 0 ? pal.a : pal.b, 0.12); g.fillRect(wz.x, 0, wz.w, h);
+            g.fillStyle = Gfx.withAlpha('#ffffff', 0.6); g.font = '900 14px Outfit'; g.textAlign = 'center';
+            for (let y = 40; y < h; y += 70) g.fillText(wz.force < 0 ? '⇧' : '⇩', wz.x + wz.w / 2, (y + (wz.force < 0 ? -t * 60 : t * 60) % 70 + h) % h);
             g.textAlign = 'left';
           }
-
-          // Kahraman: jetpack izi + FEVER halesi
-          if (fever > 0) {
-            g.lineWidth = 3; g.strokeStyle = '#00f5d4';
-            g.beginPath(); g.arc(pl.x, pl.y, 30, 0, Gfx.TAU); g.stroke();
-            g.lineWidth = 1.5; g.strokeStyle = 'rgba(255, 46, 147, 0.8)';
-            g.beginPath(); g.arc(pl.x, pl.y, 35, now * 4, now * 4 + Math.PI * 1.2); g.stroke();
+          // Halkalar
+          for (const r of rings) {
+            g.lineWidth = 5; g.strokeStyle = 'rgba(255, 209, 102, 0.3)'; g.beginPath(); g.arc(r.x, r.y, r.r + 1, 0, Gfx.TAU); g.stroke();
+            g.lineWidth = 2.5; g.strokeStyle = '#ffd166'; g.beginPath(); g.arc(r.x, r.y, r.r, 0, Gfx.TAU); g.stroke();
           }
-          if (heroImg && heroImg.complete) g.drawImage(heroImg, pl.x - 24, pl.y - 24, 48, 48);
-          else { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(pl.x, pl.y, 20, 0, Gfx.TAU); g.fill(); }
+          // Alev sütunları ve lazer kapıları
+          for (const rc of rects) {
+            if (rc.kind === 'flame') {
+              const fg = g.createLinearGradient(0, h - rc.h, 0, h);
+              fg.addColorStop(0, 'rgba(255, 209, 102, 0.9)'); fg.addColorStop(0.4, 'rgba(255, 107, 26, 0.9)'); fg.addColorStop(1, 'rgba(239, 68, 68, 0.9)');
+              Gfx.rrect(g, rc.x, h - rc.h, rc.w, rc.h + 10, rc.w / 2); g.fillStyle = fg; g.fill();
+            } else {
+              const seg = (y0, y1) => { g.fillStyle = Gfx.withAlpha(pal.c, 0.3); g.fillRect(rc.x - 3, y0, rc.w + 6, y1 - y0); g.fillStyle = '#e0f2fe'; g.fillRect(rc.x + rc.w / 2 - 1.5, y0, 3, y1 - y0); };
+              seg(0, rc.gapY); seg(rc.gapY + rc.gapH, h);
+              Gfx.rrect(g, rc.x - 5, rc.gapY - 8, rc.w + 10, 8, 3); g.fillStyle = '#334155'; g.fill();
+              Gfx.rrect(g, rc.x - 5, rc.gapY + rc.gapH, rc.w + 10, 8, 3); g.fill();
+            }
+          }
+          // Daire engeller
+          for (const hz of hazards) {
+            if (hz.kind === 'meteor') {
+              g.strokeStyle = 'rgba(255, 209, 102, 0.45)'; g.lineWidth = hz.r * 0.9; g.lineCap = 'round';
+              g.beginPath(); g.moveTo(hz.x, hz.y); g.lineTo(hz.x - hz.vx * 0.12, hz.y - hz.vy * 0.12); g.stroke(); g.lineCap = 'butt';
+            }
+            const base = hz.kind === 'drone' ? '#64748b' : hz.kind === 'bullet' ? pal.b : hz.kind === 'meteor' ? '#a16207' : '#be185d';
+            const top = hz.kind === 'drone' ? '#e2e8f0' : hz.kind === 'meteor' ? '#fbbf24' : pal.b;
+            g.beginPath(); g.arc(hz.x, hz.y, hz.r, 0, Gfx.TAU); g.fillStyle = base; g.fill();
+            g.beginPath(); g.arc(hz.x - hz.r * 0.18, hz.y - hz.r * 0.18, hz.r * 0.75, 0, Gfx.TAU); g.fillStyle = top; g.fill();
+            g.beginPath(); g.arc(hz.x, hz.y, hz.r, 0, Gfx.TAU); g.lineWidth = 1.5; g.strokeStyle = '#ffffffcc'; g.stroke();
+            if (hz.kind === 'drone') { g.fillStyle = '#ef4444'; g.beginPath(); g.arc(hz.x - 4, hz.y, 3, 0, Gfx.TAU); g.fill(); g.fillStyle = '#94a3b8'; g.fillRect(hz.x - hz.r - 6, hz.y - hz.r - 3, hz.r * 2 + 12, 3); }
+          }
+          // Uyarılı ışınlar
+          for (const bm of beams) {
+            if (bm.phase === 'warn') {
+              g.setLineDash([8, 6]); g.lineWidth = 1.5; g.strokeStyle = (Math.floor(t * 12) % 2) ? 'rgba(239,68,68,0.95)' : 'rgba(239,68,68,0.35)';
+              g.beginPath(); g.moveTo(0, bm.y); g.lineTo(w, bm.y); g.stroke(); g.setLineDash([]);
+            } else {
+              g.fillStyle = 'rgba(239,68,68,0.35)'; g.fillRect(0, bm.y - 9, w, 18);
+              g.fillStyle = '#fecaca'; g.fillRect(0, bm.y - 2, w, 4);
+            }
+          }
+          // Mermiler
+          for (const b of bullets) { Gfx.rrect(g, b.x, b.y - 3, 16, 6, 3); g.fillStyle = pal.a; g.fill(); }
+          // Boss
+          if (boss) {
+            const bgr = g.createRadialGradient(boss.x - 12, boss.y - 14, 4, boss.x, boss.y, 44);
+            bgr.addColorStop(0, '#ffffff'); bgr.addColorStop(0.25, pal.b); bgr.addColorStop(1, pal.bg1);
+            g.beginPath(); g.arc(boss.x, boss.y, 42, 0, Gfx.TAU); g.fillStyle = bgr; g.fill();
+            g.lineWidth = 2; g.strokeStyle = '#ffffffcc'; g.stroke();
+            if (bossPattern === 3) {
+              g.lineWidth = 6; g.strokeStyle = Gfx.withAlpha(pal.c, 0.85);
+              g.beginPath(); g.arc(boss.x, boss.y, 54, boss.shieldA, boss.shieldA + Math.PI); g.stroke();
+            }
+            g.fillStyle = '#ffd166'; g.font = 'bold 26px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText('👾', boss.x, boss.y + 2); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+            Gfx.bar(g, boss.x - 36, boss.y - 62, 72, 8, boss.hp / boss.maxHp, pal.a, pal.c);
+          }
+          // Mesafe / Boss ilerleme çubuğu
+          if (campaign) {
+            const bw = Math.min(260, w - 40), bx = (w - bw) / 2;
+            const prog = boss ? boss.hp / boss.maxHp : dist / C.targetDist;
+            Gfx.bar(g, bx, 12, bw, 10, prog, boss ? '#ef4444' : '#ffd166', boss ? '#f97316' : pal.b);
+            g.font = '900 10px Outfit'; g.textAlign = 'center'; g.fillStyle = '#ffffff';
+            g.fillText(boss ? `👾 BOSS: ${boss.hp}/${boss.maxHp}` : `🏁 ${Math.floor(dist)} / ${C.targetDist} m`, w / 2, 36);
+            g.textAlign = 'left';
+          }
+          // Kahraman
+          if (fever > 0) {
+            g.lineWidth = 3; g.strokeStyle = pal.a; g.beginPath(); g.arc(pl.x, pl.y, 30, 0, Gfx.TAU); g.stroke();
+            g.lineWidth = 1.5; g.strokeStyle = Gfx.withAlpha(pal.b, 0.8); g.beginPath(); g.arc(pl.x, pl.y, 35, now * 4, now * 4 + Math.PI * 1.2); g.stroke();
+          }
+          if (!(pl.inv > 0 && Math.floor(t * 14) % 2)) {
+            if (heroImg && heroImg.complete) g.drawImage(heroImg, pl.x - 24, pl.y - 24, 48, 48);
+            else { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(pl.x, pl.y, 20, 0, Gfx.TAU); g.fill(); }
+          }
         }
       };
     }
@@ -4435,149 +5140,219 @@
     function createSmashGame(W, H, opts = {}) {
       const hero = getActiveHero();
       const heroImg = getCardImage(hero);
-      // Dar (dikey telefon) ekranlar için ölçek: 700px ve üstünde 1, 320px'te ~0.55
       const sc = Math.max(0.5, Math.min(1, W / 700));
       const anchor = { x: Math.max(W * 0.17, 92), y: H - 115 };
       const floorY = H - 32;
       const ballR = Math.round(20 * Math.max(0.75, sc));
-
       const L = clampLevel(opts.level || 1);
+      const bp = getBlueprint('smash', L);
+      const world = bp.world, pal = world.pal;
       const rng = levelRng('smash', L);
-      const bossLevel = isBossLevel(L);
-      let score = 0, shotsLeft = 4, archName = '';
+      const has = (m) => bp.materials.includes(m);
+      const bossLevel = bp.boss;
+      let score = 0, shotsLeft = 4, t = 0;
       let dragging = false, dragPt = { x: anchor.x, y: anchor.y };
-      let balls = []; // active launched heroes
-      let blocks = [], targets = [];
-      let bgLayer = null; // gökyüzü + zemin, bir kez çizilir
+      let balls = [], blocks = [], targets = [], bumpers = [], shards = [], pendingTNT = [];
+      let shield = null;
+      let bgLayer = null;
 
-      /* ---- Seviye mimari üreteci ----
-         Her yapı DW x DH birimlik sabit bir tasarım kutusunda tanımlanır (y = zeminden yükseklik).
-         Kutu, sapanın sağındaki [xMin, xMax] alanına k ölçeğiyle yerleşir:
-           k = min(1.15, (xMax - xMin) / DW, (floorY - TOP) / DH)  =>  DW*k <= xMax - xMin ve DH*k <= floorY - TOP
-         Ardından her blok ve hedef ayrıca bu alana sıkıştırılır (clamp). Böylece genişlik ne olursa olsun
-         (en dar mantıksal tuval 320px) hiçbir parça ekran dışına çıkamaz. */
+      /* ---- Kale üreteci (12 şablon) ----
+         Her yapı DW x DH birimlik kutuda tanımlanır (y = zeminden yükseklik). Kutu sapanın sağındaki alana
+         k = min(1.15, alanGenişliği / DW, alanYüksekliği / DH) ile yerleşir; her parça ayrıca alana sıkıştırılır.
+         Böylece 320px'lik en dar tuvalde bile bloklar, kalkan ve hedefler ekran içinde kalır. */
       const DW = 260, DH = 190, TOP = 64;
       const xMin = anchor.x + 60, xMax = W - 12;
       const k = Math.min(1.15, (xMax - xMin) / DW, (floorY - TOP) / DH);
-      const bx0 = xMax - DW * k; // yapı sağa yaslanır
-      const MAT_HP = { glass: 1, wood: 2, stone: 3, steel: 4, tnt: 1 };
+      const bx0 = xMax - DW * k;
+      const yTop = floorY - DH * k;
+      const MAT_HP = { glass: 1, wood: 2, stone: 4, ice: 2, steel: 99, tnt: 1 };
       const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const iceWorld = world.id === 3;
 
-      function pickMat(sturdy) {
+      function pickMat(role) {
         const r = rng();
-        const steelP = L >= 25 ? Math.min(0.15, (L - 24) * 0.01) : 0;
-        const stoneP = Math.min(0.38, 0.04 + L * 0.011) + (sturdy ? 0.12 : 0);
+        if (role === 'crate') return 'wood';
+        const steelP = has('steel') && role !== 'roof' ? Math.min(0.22, 0.08 + (L - 11) * 0.004) : 0;
+        const stoneP = has('stone') ? Math.min(0.32, 0.12 + L * 0.004) : 0;
+        const iceP = has('ice') ? (iceWorld ? 0.45 : 0.14) : 0;
         if (r < steelP) return 'steel';
         if (r < steelP + stoneP) return 'stone';
-        if (r < steelP + stoneP + (sturdy ? 0.1 : 0.3)) return 'glass';
-        return 'wood';
+        if (r < steelP + stoneP + iceP) return 'ice';
+        return rng() < (role === 'beam' ? 0.45 : 0.25) ? 'glass' : 'wood';
       }
 
       function buildLevel() {
-        blocks = []; targets = []; balls = [];
-        const U = [];   // tasarım birimindeki bloklar {x, y, w, h, type}
-        const perches = []; // hedeflerin oturabileceği yüzeyler {x, y}
-        const add = (x, y, w, h, type) => U.push({ x, y, w, h, type });
-        const kinds = ['tower', 'pyramid', 'twin', 'bridge', 'bunker'];
-        const kind = bossLevel ? ['tower', 'twin', 'bunker'][Math.floor(rng() * 3)] : kinds[Math.floor(rng() * kinds.length)];
-
-        if (kind === 'tower') {
-          archName = 'Kule';
+        const U = [], perches = [], bumpU = [];
+        const add = (x, y, w, h, role, type) => U.push({ x, y, w, h, role, type: type || pickMat(role) });
+        const perch = (x, y) => perches.push({ x, y });
+        const tpl = bp.template;
+        let tntOverride = null;
+        if (tpl === 'tower') {
           const F = Math.min(4, 2 + Math.floor(L / 15));
           for (let f = 0; f < F; f++) {
-            const y = f * 40, m = pickMat(true);
-            add(60, y, 14, 30, m); add(186, y, 14, 30, m);
-            if (L >= 20 && f === 0) add(123, y, 14, 30, pickMat(true));
-            add(52, y + 30, 156, 10, pickMat(false));
-            perches.push({ x: 90, y: y + 40 }, { x: 170, y: y + 40 });
+            const y = f * 40, m = pickMat('wall');
+            add(80, y, 14, 30, 'wall', m); add(166, y, 14, 30, 'wall', m);
+            add(72, y + 30, 116, 10, 'beam');
+            perch(102, y + 40); perch(158, y + 40);
           }
-          perches.push({ x: 130, y: 0 }, { x: 22, y: 0 }, { x: 240, y: 0 });
-        } else if (kind === 'pyramid') {
-          archName = 'Piramit';
-          const R = Math.min(4, 2 + Math.floor(L / 12));
+          perch(123, 0); perch(40, 0); perch(236, 0);
+        } else if (tpl === 'pyramid') {
+          const R = Math.min(5, 3 + Math.floor(L / 16));
           for (let row = 0; row < R; row++) {
             const n = R + 1 - row, bw = 24, gap = 2, total = n * bw + (n - 1) * gap;
-            const sx = (DW - total) / 2, y = row * 22;
-            for (let i = 0; i < n; i++) add(sx + i * (bw + gap), y, bw, 22, pickMat(row === 0));
-            perches.push({ x: sx + 10, y: y + 22 }, { x: sx + total - 10, y: y + 22 });
+            const sx = 30 + (230 - total) / 2, y = row * 22;
+            for (let i = 0; i < n; i++) add(sx + i * (bw + gap), y, bw, 22, row === 0 ? 'wall' : 'beam');
+            perch(sx + 10, y + 22); perch(sx + total - 10, y + 22);
           }
-          perches.push({ x: DW / 2, y: R * 22 }, { x: 16, y: 0 }, { x: DW - 16, y: 0 });
-        } else if (kind === 'twin') {
-          archName = 'İkiz Kale';
+          perch(145, R * 22); perch(30, 0); perch(244, 0);
+        } else if (tpl === 'twin') {
           const levels = L >= 10 ? 2 : 1;
-          [[14, 96], [164, 246]].forEach(([l, r]) => {
+          [[24, 106], [168, 250]].forEach(([l, r]) => {
             for (let f = 0; f < levels; f++) {
-              const y = f * 50, m = pickMat(true);
-              add(l + 6, y, 14, 40, m); add(r - 20, y, 14, 40, m);
-              add(l, y + 40, r - l, 10, pickMat(false));
-              perches.push({ x: l + (r - l) * 0.3, y: y + 50 }, { x: l + (r - l) * 0.72, y: y + 50 });
+              const y = f * 50, m = pickMat('wall');
+              add(l + 6, y, 14, 40, 'wall', m); add(r - 20, y, 14, 40, 'wall', m);
+              add(l, y + 40, r - l, 10, 'beam');
+              perch(l + (r - l) * 0.3, y + 50); perch(l + (r - l) * 0.72, y + 50);
             }
-            perches.push({ x: (l + r) / 2, y: 0 });
+            perch((l + r) / 2, 0);
           });
-          perches.push({ x: 130, y: 0 });
-        } else if (kind === 'bridge') {
-          archName = 'Köprü';
+          perch(137, 0);
+        } else if (tpl === 'bridge') {
           const hgt = 60 + Math.min(40, L);
-          add(30, 0, 16, hgt, pickMat(true)); add(214, 0, 16, hgt, pickMat(true));
-          if (L >= 18) add(122, 0, 16, hgt, pickMat(true));
-          add(18, hgt, 224, 10, pickMat(false));
-          [56, 96, 136, 176, 216].forEach((x) => perches.push({ x, y: hgt + 10 }));
-          perches.push({ x: 84, y: 0 }, { x: 176, y: 0 });
-        } else {
-          archName = 'Zırhlı Sığınak';
-          const wallMat = L >= 25 ? 'steel' : 'stone';
-          add(40, 0, 14, 46, wallMat); add(206, 0, 14, 46, wallMat);
-          add(32, 46, 196, 12, L >= 12 ? wallMat : 'stone');
-          [86, 130, 174].forEach((x) => perches.push({ x, y: 0 }));
-          [70, 130, 190].forEach((x) => perches.push({ x, y: 58 }));
-          perches.push({ x: 16, y: 0 }, { x: DW - 16, y: 0 });
+          add(36, 0, 16, hgt, 'wall'); add(220, 0, 16, hgt, 'wall');
+          if (L >= 18) add(128, 0, 16, hgt, 'wall');
+          add(24, hgt, 224, 10, 'beam');
+          [60, 100, 140, 180, 220].forEach((x) => perch(x, hgt + 10));
+          perch(88, 0); perch(178, 0);
+        } else if (tpl === 'bunker') {
+          add(44, 0, 14, 46, 'wall'); add(210, 0, 14, 46, 'wall');
+          add(36, 46, 196, 12, 'roof');
+          [90, 134, 178].forEach((x) => perch(x, 0));
+          [74, 134, 194].forEach((x) => perch(x, 58));
+          perch(24, 0); perch(246, 0);
+        } else if (tpl === 'stairs') {
+          for (let i = 0; i < 5; i++) {
+            const x = 34 + i * 44, hgt = (i + 1) * 26;
+            for (let j = 0; j <= i; j++) add(x, j * 26, 40, 26, j === i ? 'beam' : 'wall');
+            perch(x + 20, hgt);
+          }
+          perch(16, 0); perch(150, 0); perch(244, 0);
+        } else if (tpl === 'roofhouse') {
+          add(56, 0, 14, 60, 'wall'); add(196, 0, 14, 60, 'wall');
+          add(46, 60, 174, 10, 'roof'); add(70, 70, 126, 10, 'roof'); add(96, 80, 74, 10, 'roof');
+          [92, 133, 174].forEach((x) => perch(x, 0));
+          perch(133, 90); perch(58, 70); perch(208, 70); perch(24, 0); perch(244, 0);
+        } else if (tpl === 'tntdepot') {
+          tntOverride = 3 + (L >= 20 ? 1 : 0);
+          for (let i = 0; i < 6; i++) add(30 + i * 38, 0, 30, 30, 'crate');
+          add(40, 30, 180, 10, 'beam');
+          for (let i = 0; i < 5; i++) perch(64 + i * 38, 40);
+          perch(16, 0); perch(244, 0); perch(140, 40);
+        } else if (tpl === 'pillars') {
+          [[40, 110], [92, 150], [144, 130], [196, 160]].forEach(([x, hgt]) => {
+            add(x, 0, 14, hgt, 'wall'); add(x - 10, hgt, 34, 8, 'beam');
+            perch(x + 7, hgt + 8);
+          });
+          perch(66, 0); perch(118, 0); perch(170, 0); perch(236, 0);
+        } else if (tpl === 'maze') {
+          [[40, 70], [90, 110], [140, 60], [190, 120], [236, 80]].forEach(([x, hgt]) => add(x, 0, 12, hgt, 'wall'));
+          add(40, 70, 62, 10, 'beam'); add(140, 60, 62, 10, 'beam'); add(90, 110, 62, 10, 'beam');
+          perch(66, 0); perch(116, 0); perch(166, 0); perch(214, 0);
+          perch(70, 80); perch(170, 70); perch(120, 120); perch(214, 130);
+        } else if (tpl === 'floating') {
+          [[30, 60, 70], [120, 90, 64], [196, 50, 60], [70, 130, 60], [170, 150, 64]].forEach(([x, y, w]) => {
+            add(x, y, w, 10, 'beam'); perch(x + w / 2, y + 10);
+          });
+          perch(60, 0); perch(150, 0); perch(240, 0);
+        } else { // bosscastle: Dev Boss Şatosu
+          add(30, 0, 16, 110, 'wall'); add(214, 0, 16, 110, 'wall');
+          add(22, 110, 40, 10, 'beam'); add(198, 110, 40, 10, 'beam');
+          add(96, 0, 14, 64, 'wall'); add(150, 0, 14, 64, 'wall'); add(88, 64, 84, 10, 'roof');
+          perch(42, 120); perch(218, 120); perch(130, 74); perch(70, 0); perch(190, 0); perch(130, 0); perch(244, 0);
         }
 
-        // TNT: Sv. 2+ 1-2 adet, hedeflerin kullanmadığı yüzeylere
-        const shuffled = perches.slice().sort(() => rng() - 0.5);
-        const nT = Math.min(6, 2 + Math.floor((L - 1) / 10) + (rng() < 0.5 ? 1 : 0));
-        let used = 0;
-        // Hedef yerleşimi: ekranda başka bir hedefle çakışacaksa o yüzey atlanır
+        // Sekme tamponları (Sv. 16+): kalenin önüne/arasına, birim kutu içinde
+        if (has('bumper')) {
+          const nB = L >= 36 ? 2 : 1;
+          for (let i = 0; i < nB; i++) bumpU.push({ x: 30 + rng() * 40 + i * 110, y: 120 + rng() * 50, r: 12 });
+        }
+
+        // Hedefler: çakışmasız yerleşim, Boss seviyesinde merkezde 2 HP'lik taçlı hedef
         const pxR = (boss) => Math.max(boss ? 16 : 10, (boss ? 20 : 12) * k);
-        const pxPos = (pp, boss) => ({ x: bx0 + pp.x * k, y: floorY - (pp.y * k) - pxR(boss) });
+        const pxPos = (pp, boss) => ({ x: bx0 + pp.x * k, y: floorY - pp.y * k - pxR(boss) });
+        const tlist = [];
         const placeTarget = (pp, boss) => {
           const r = pxR(boss), c = pxPos(pp, boss);
-          if (targets.some((t) => { const o = pxPos({ x: t.ux, y: t.uy - t.ru }, t.boss); return Math.hypot(o.x - c.x, o.y - c.y) < r + pxR(t.boss) + 2; })) return false;
-          const ru = boss ? 20 : 12;
-          targets.push({ ux: pp.x, uy: pp.y + ru, ru, boss, hp: boss ? 2 : 1, alive: true, cd: 0 });
+          if (tlist.some((t) => { const o = pxPos(t.pp, t.boss); return Math.hypot(o.x - c.x, o.y - c.y) < r + pxR(t.boss) + 2; })) return false;
+          tlist.push({ pp, boss });
           return true;
         };
+        const shuffled = rngShuffle(rng, perches);
+        const nT = Math.min(6, 2 + Math.floor((L - 1) / 10) + (rng() < 0.5 ? 1 : 0));
         if (bossLevel) {
-          // Her 5. seviye: merkezde 2 HP'lik büyük Boss hedef
           const center = perches.slice().sort((a, b) => Math.abs(a.x - 130) - Math.abs(b.x - 130) || b.y - a.y)[0];
           placeTarget(center, true);
           shuffled.splice(shuffled.indexOf(center), 1);
         }
-        const skipped = [];
-        while (targets.length < nT && used < shuffled.length) { const pp = shuffled[used++]; if (!placeTarget(pp, false)) skipped.push(pp); }
-        // TNT için çakışma nedeniyle atlanan yüzeyler de kullanılabilir
-        shuffled.splice(used, 0, ...skipped);
-        const tntCount = L >= 2 ? Math.min(2, 1 + Math.floor(L / 20)) : 0;
-        for (let i = 0; i < tntCount && used < shuffled.length; i++) {
-          const pp = shuffled[used++];
-          add(pp.x - 10, pp.y, 20, 20, 'tnt');
-        }
+        const rest = [];
+        for (const pp of shuffled) { if (tlist.length < nT && placeTarget(pp, false)) continue; rest.push(pp); }
+        // TNT (Sv. 2+ ya da TNT Deposu şablonu)
+        const tntCount = tntOverride ?? (L >= 2 ? Math.min(2, 1 + Math.floor(L / 20)) : 0);
+        rest.slice(0, tntCount).forEach((pp) => add(pp.x - 10, pp.y, 20, 20, 'crate', 'tnt'));
 
-        // Tasarım birimi -> ekran pikseli, sonra alana sıkıştır (taşma garantisi)
-        const yTop = floorY - DH * k;
-        for (const u of U) {
+        // Birim -> piksel, alana sıkıştırma
+        blocks = U.map((u) => {
           const w = u.w * k, h = u.h * k;
-          const x = clampN(bx0 + u.x * k, bx0, xMax - w);
-          const y = clampN(floorY - (u.y + u.h) * k, yTop, floorY - h);
-          blocks.push({ x, y, w, h, hp: MAT_HP[u.type], maxHp: MAT_HP[u.type], type: u.type });
+          return {
+            x: clampN(bx0 + u.x * k, bx0, xMax - w), y: clampN(floorY - (u.y + u.h) * k, yTop, floorY - h),
+            w, h, hp: MAT_HP[u.type], maxHp: MAT_HP[u.type], type: u.type, role: u.role
+          };
+        });
+        targets = tlist.map(({ pp, boss }) => {
+          const r = pxR(boss), c = pxPos(pp, boss);
+          return { x: clampN(c.x, bx0 + r, xMax - r), y: clampN(c.y, yTop + r, floorY - r), r, boss, hp: boss ? 2 : 1, alive: true, cd: 0 };
+        });
+        // Geçilebilirlik garantisi: hiçbir hedefin üstünde çelik olmasın (üstten aşırtma her zaman mümkün)
+        for (const b of blocks) {
+          if (b.type !== 'steel') continue;
+          if (targets.some((tg) => b.x < tg.x + tg.r && b.x + b.w > tg.x - tg.r && b.y + b.h <= tg.y)) { b.type = 'stone'; b.hp = b.maxHp = MAT_HP.stone; }
         }
-        for (const t of targets) {
-          t.r = Math.max(t.boss ? 16 : 10, t.ru * k);
-          t.x = clampN(bx0 + t.ux * k, bx0 + t.r, xMax - t.r);
-          t.y = clampN(floorY - t.uy * k, yTop + t.r, floorY - t.r);
+        // Açılmış her malzeme her bölümde en az bir kez bulunur
+        const aboveTarget = (b) => targets.some((tg) => b.x < tg.x + tg.r && b.x + b.w > tg.x - tg.r && b.y + b.h <= tg.y);
+        const setMat = (b, m) => { b.type = m; b.hp = b.maxHp = MAT_HP[m]; };
+        const ensure = (m, pred) => {
+          if (!has(m) || blocks.some((b) => b.type === m)) return;
+          const c = rngShuffle(rng, blocks.filter((b) => b.type !== 'tnt' && pred(b)));
+          if (c.length) setMat(c[0], m);
+        };
+        ensure('steel', (b) => !aboveTarget(b) && b.role !== 'roof' && b.role !== 'crate');
+        ensure('stone', (b) => b.type !== 'steel');
+        ensure('ice', (b) => b.type !== 'steel' && b.type !== 'stone');
+        if (has('ice') && !blocks.some((b) => b.type === 'ice')) {
+          const st = blocks.filter((b) => b.type === 'stone');
+          if (st.length) setMat(st[Math.floor(rng() * st.length)], 'ice');
         }
-        // Atış hakkı: hedef sayısına göre 4..6
-        shotsLeft = clampN(Math.ceil(targets.length * 0.6) + 2, 4, 6);
+        if (has('stone') && !blocks.some((b) => b.type === 'stone')) ensure('stone', () => true);
+        // Çelik yedeği: tüm bloklar hedeflerin üstündeyse zemine, hedeflerle çakışmayan kısa bir çelik kiriş
+        if (has('steel') && !blocks.some((b) => b.type === 'steel')) {
+          for (const ux of [22, 60, 100, 140, 180, 220]) {
+            const w = 16 * k, h = Math.max(8, 22 * k), x = clampN(bx0 + ux * k, bx0, xMax - w), y = floorY - h;
+            const hitsT = targets.some((tg) => tg.x + tg.r > x && tg.x - tg.r < x + w && tg.y + tg.r > y);
+            const hitsB = blocks.some((b) => b.x < x + w && b.x + b.w > x && b.y < floorY && b.y + b.h > y);
+            if (!hitsT && !hitsB) { blocks.push({ x, y, w, h, hp: MAT_HP.steel, maxHp: MAT_HP.steel, type: 'steel', role: 'wall' }); break; }
+          }
+        }
+        bumpers = bumpU.map((u) => {
+          const r = Math.max(9, u.r * k);
+          return { x: clampN(bx0 + u.x * k, bx0 + r, xMax - r), y: clampN(floorY - u.y * k, yTop + r, floorY - r), r, pulse: 0 };
+        });
+        // Hareketli kalkan (Sv. 25+): kalenin önünde (kutunun sol kenarında) yukarı-aşağı gezer
+        if (has('shield')) {
+          const sw = Math.max(6, 10 * k), sh = Math.max(40, 62 * k);
+          shield = { x: bx0, w: sw, h: sh, y: floorY - sh, minY: yTop, maxY: floorY - sh, vy: -Math.min(140, 60 + L * 1.4) * world.phys.tempo };
+        }
+        const hasSteel = blocks.some((b) => b.type === 'steel');
+        shotsLeft = clampN(Math.ceil(targets.length * 0.6) + 2 + (hasSteel || shield ? 1 : 0), 4, 6);
       }
       buildLevel();
 
@@ -4585,99 +5360,132 @@
         SoundEngine.sfx('tnt');
         progressQuest('q_smash', 1);
         ParticlePool.burst(tx, ty, '#ffd166', 28, 320, 220);
-        ParticlePool.burst(tx, ty, '#ff2e93', 20, 260, 180);
+        ParticlePool.burst(tx, ty, pal.b, 20, 260, 180);
+        const R = 125 * Math.max(0.6, k);
         for (const b of blocks) {
-          if (b.hp > 0 && b.type !== 'steel' && Math.hypot(b.x + b.w / 2 - tx, b.y + b.h / 2 - ty) < 125 * Math.max(0.6, k)) {
-            b.hp = 0; score += 60;
+          if (b.hp <= 0 || b.type === 'steel') continue;
+          if (Math.hypot(b.x + b.w / 2 - tx, b.y + b.h / 2 - ty) < R) {
+            if (b.type === 'tnt') { b.hp = 0; pendingTNT.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, t: 0.14 }); } // zincirleme
+            else { breakBlock(b); }
           }
         }
-        for (const tg of targets) {
-          if (tg.alive && Math.hypot(tg.x - tx, tg.y - ty) < 135 * Math.max(0.6, k)) {
-            hitTarget(tg, 1); // Boss hedefe 1 hasar
-          }
-        }
+        for (const tg of targets) if (tg.alive && Math.hypot(tg.x - tx, tg.y - ty) < R * 1.08) hitTarget(tg, 1);
       }
-
+      function breakBlock(b) {
+        if (b.hp <= 0) return;
+        b.hp = 0; score += 60;
+        if (b.type === 'ice') spawnShard(b);
+      }
+      // Buz: kırılınca kayan buz parçası alttaki/yandaki hedeflere ek hasar verir
+      function spawnShard(b) {
+        shards.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, vx: 150, vy: -40, r: Math.max(5, Math.min(b.w, b.h) * 0.45), life: 2.2 });
+        ParticlePool.burst(b.x + b.w / 2, b.y + b.h / 2, '#e0f2fe', 12, 180, 220);
+      }
       function hitTarget(tg, dmg) {
         if (!tg.alive || tg.cd > 0) return;
         tg.hp -= dmg;
-        tg.cd = 0.3; // aynı temasta birden fazla hasar almasın
+        tg.cd = 0.3;
         if (tg.hp <= 0) {
           tg.alive = false;
           score += tg.boss ? 500 : 180;
           SoundEngine.sfx(tg.boss ? 'tnt' : 'coin');
-          ParticlePool.burst(tg.x, tg.y, tg.boss ? '#ffd166' : '#ff2e93', tg.boss ? 26 : 16, 220, 180);
+          ParticlePool.burst(tg.x, tg.y, tg.boss ? '#ffd166' : pal.b, tg.boss ? 26 : 16, 220, 180);
         } else {
           SoundEngine.sfx('hit');
           ParticlePool.burst(tg.x, tg.y, '#ffd166', 12, 180, 120);
         }
       }
-
+      // Katı yüzeyden sekme (çelik, kalkan): en kısa eksende dışarı it ve hızı yansıt
+      function bounceRect(b, rx, ry, rw, rh, damp) {
+        const cx = Math.max(rx, Math.min(b.x, rx + rw)), cy = Math.max(ry, Math.min(b.y, ry + rh));
+        const dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
+        if (d >= b.r) return false;
+        if (d > 0.001) {
+          const nx = dx / d, ny = dy / d;
+          b.x = cx + nx * b.r; b.y = cy + ny * b.r;
+          const vn = b.vx * nx + b.vy * ny;
+          if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; }
+        } else { b.vx = -b.vx; b.x = b.vx < 0 ? rx - b.r : rx + rw + b.r; }
+        b.vx *= damp; b.vy *= damp;
+        return true;
+      }
       function triggerSpecial() {
         const main = balls.find((b) => !b.splitDone);
         if (!main) return;
         main.splitDone = true;
         SoundEngine.sfx('doubleJump');
-        ParticlePool.burst(main.x, main.y, '#00f5d4', 14, 200, 0);
-        balls.push({ x: main.x, y: main.y, vx: main.vx * 1.05, vy: main.vy - 130, r: ballR - 2, splitDone: true, life: 4 });
-        balls.push({ x: main.x, y: main.y, vx: main.vx * 0.95, vy: main.vy + 110, r: ballR - 2, splitDone: true, life: 4 });
+        ParticlePool.burst(main.x, main.y, pal.a, 14, 200, 0);
+        balls.push({ x: main.x, y: main.y, vx: main.vx * 1.05, vy: main.vy - 130, r: ballR - 2, splitDone: true, child: true, life: 4, hits: new Map() });
+        balls.push({ x: main.x, y: main.y, vx: main.vx * 0.95, vy: main.vy + 110, r: ballR - 2, splitDone: true, child: true, life: 4, hits: new Map() });
       }
 
       const cv = document.getElementById('gameCanvas');
-      const getPos = (e) => canvasToWorld(e); // letterbox ölçeğini hesaba katar
+      const getPos = (e) => canvasToWorld(e);
       const onDown = (e) => {
         if (state.currentTab !== 'game' || state.lastMode !== 'smash') return;
         const p = getPos(e);
         if (balls.length > 0) { triggerSpecial(); return; }
         if (shotsLeft > 0 && Math.hypot(p.x - anchor.x, p.y - anchor.y) < 75) {
           dragging = true; dragPt = p; SoundEngine.sfx('stretch');
-          try { cv.setPointerCapture(e.pointerId); } catch (err) {} // parmak tuvalden çıksa da sapan takip etsin
+          try { cv.setPointerCapture(e.pointerId); } catch (err) {}
         }
       };
       const onMove = (e) => {
         if (!dragging) return;
         const p = getPos(e);
-        const dx = p.x - anchor.x, dy = p.y - anchor.y;
-        const d = Math.hypot(dx, dy);
-        const maxD = 88;
+        const dx = p.x - anchor.x, dy = p.y - anchor.y, d = Math.hypot(dx, dy), maxD = 88;
         dragPt = d > maxD ? { x: anchor.x + (dx / d) * maxD, y: anchor.y + (dy / d) * maxD } : p;
       };
       const onUp = () => {
         if (!dragging) return;
         dragging = false;
-        const vx = (anchor.x - dragPt.x) * 8.4;
-        const vy = (anchor.y - dragPt.y) * 8.4;
+        const vx = (anchor.x - dragPt.x) * 8.4, vy = (anchor.y - dragPt.y) * 8.4;
         if (Math.hypot(vx, vy) > 90) {
           shotsLeft--;
-          balls.push({ x: dragPt.x, y: dragPt.y, vx, vy, r: ballR, splitDone: false, life: 4.5 });
+          balls.push({ x: dragPt.x, y: dragPt.y, vx, vy, r: ballR, splitDone: false, life: 4.5, hits: new Map() });
           SoundEngine.sfx('launch');
         }
         dragPt = { x: anchor.x, y: anchor.y };
       };
-
       cv.onpointerdown = onDown;
       cv.onpointermove = onMove;
       cv.onpointerup = onUp;
       cv.onpointercancel = () => { dragging = false; dragPt = { x: anchor.x, y: anchor.y }; };
 
+      const SLOW = { glass: 0.9, wood: 0.72, stone: 0.55, ice: 0.78, tnt: 0.8 };
       return {
         debug() {
           const inB = (x0, y0, x1, y1) => x0 >= -0.01 && x1 <= W + 0.01 && y0 >= -0.01 && y1 <= floorY + 0.01;
+          const allX0 = [...blocks.map((b) => b.x), ...targets.map((t) => t.x - t.r), ...bumpers.map((b) => b.x - b.r)].concat(shield ? [shield.x] : []);
+          const allX1 = [...blocks.map((b) => b.x + b.w), ...targets.map((t) => t.x + t.r), ...bumpers.map((b) => b.x + b.r)].concat(shield ? [shield.x + shield.w] : []);
+          const count = (ty) => blocks.filter((b) => b.type === ty).length;
           return {
-            level: L, arch: archName, boss: bossLevel, W, k: +k.toFixed(3), shots: shotsLeft,
+            level: L, world: world.id, template: bp.template, title: bp.title, boss: bossLevel, W, k: +k.toFixed(3), shots: shotsLeft,
             targets: targets.length, bossTargets: targets.filter((t) => t.boss).length, blocks: blocks.length,
-            tnt: blocks.filter((b) => b.type === 'tnt').length,
-            minX: Math.min(...blocks.map((b) => b.x), ...targets.map((t) => t.x - t.r)),
-            maxX: Math.max(...blocks.map((b) => b.x + b.w), ...targets.map((t) => t.x + t.r)),
+            mats: { glass: count('glass'), wood: count('wood'), stone: count('stone'), steel: count('steel'), ice: count('ice'), tnt: count('tnt') },
+            bumpers: bumpers.length, shield: !!shield,
+            minX: Math.min(...allX0), maxX: Math.max(...allX1),
             minY: Math.min(...blocks.map((b) => b.y), ...targets.map((t) => t.y - t.r)),
-            inBounds: blocks.every((b) => inB(b.x, b.y, b.x + b.w, b.y + b.h)) && targets.every((t) => inB(t.x - t.r, t.y - t.r, t.x + t.r, t.y + t.r)),
-            clearOfSling: Math.min(...blocks.map((b) => b.x), ...targets.map((t) => t.x - t.r)) > anchor.x + 20
+            inBounds: blocks.every((b) => inB(b.x, b.y, b.x + b.w, b.y + b.h)) && targets.every((t) => inB(t.x - t.r, t.y - t.r, t.x + t.r, t.y + t.r))
+              && bumpers.every((b) => inB(b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r)) && (!shield || inB(shield.x, shield.minY, shield.x + shield.w, shield.maxY + shield.h)),
+            clearOfSling: Math.min(...allX0) > anchor.x + 20,
+            openFromAbove: targets.every((tg) => !blocks.some((b) => b.type === 'steel' && b.x < tg.x + tg.r && b.x + b.w > tg.x - tg.r && b.y + b.h <= tg.y))
           };
         },
+        __testWin() { targets.forEach((tg) => { tg.alive = false; }); },
         triggerSpecial,
         onBlur() { dragging = false; dragPt = { x: anchor.x, y: anchor.y }; },
         onKeyDown(code) { if (code === 'Space') triggerSpecial(); },
         update(dt) {
+          t += dt;
+          if (shield) {
+            shield.y += shield.vy * dt;
+            if (shield.y < shield.minY) { shield.y = shield.minY; shield.vy = Math.abs(shield.vy); }
+            if (shield.y > shield.maxY) { shield.y = shield.maxY; shield.vy = -Math.abs(shield.vy); }
+          }
+          for (const bm of bumpers) bm.pulse = Math.max(0, bm.pulse - dt * 3);
+          for (let i = pendingTNT.length - 1; i >= 0; i--) { const p = pendingTNT[i]; p.t -= dt; if (p.t <= 0) { pendingTNT.splice(i, 1); explodeTNT(p.x, p.y); } }
+
           for (let i = balls.length - 1; i >= 0; i--) {
             const b = balls[i];
             b.life -= dt;
@@ -4685,39 +5493,71 @@
             b.x += b.vx * dt;
             b.y += b.vy * dt;
             if (b.y + b.r > floorY) { b.y = floorY - b.r; b.vy *= -0.45; b.vx *= 0.82; }
-
-            // Block collisions
+            for (const [blk, tm] of b.hits) { if (tm - dt <= 0) b.hits.delete(blk); else b.hits.set(blk, tm - dt); }
+            // Katı engeller: çelik ve kalkan sektirir
             for (const blk of blocks) {
-              if (blk.hp <= 0) continue;
-              if (b.x + b.r > blk.x && b.x - b.r < blk.x + blk.w && b.y + b.r > blk.y && b.y - b.r < blk.y + blk.h) {
-                blk.hp--;
-                b.vx *= 0.72; b.vy *= 0.72;
-                if (blk.type === 'tnt') {
-                  blk.hp = 0;
-                  explodeTNT(blk.x + blk.w / 2, blk.y + blk.h / 2);
-                } else {
-                  SoundEngine.sfx('hit');
-                  score += 45;
-                  ParticlePool.burst(blk.x + blk.w / 2, blk.y + blk.h / 2, blk.type === 'glass' ? '#00f5d4' : '#f59e0b', 10, 160, 220);
-                }
+              if (blk.hp <= 0 || blk.type !== 'steel') continue;
+              if (bounceRect(b, blk.x, blk.y, blk.w, blk.h, 0.55)) SoundEngine.sfx('parry');
+            }
+            if (shield && bounceRect(b, shield.x, shield.y, shield.w, shield.h, 0.6)) SoundEngine.sfx('parry');
+            // Sekme tamponu: yansıtır ve hızlandırır
+            for (const bm of bumpers) {
+              const dx = b.x - bm.x, dy = b.y - bm.y, d = Math.hypot(dx, dy);
+              if (d < b.r + bm.r && d > 0.001) {
+                const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
+                b.x = bm.x + nx * (b.r + bm.r); b.y = bm.y + ny * (b.r + bm.r);
+                if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; }
+                const sp = Math.hypot(b.vx, b.vy), want = Math.max(650, sp * 1.25);
+                b.vx *= want / sp; b.vy *= want / sp;
+                bm.pulse = 1;
+                SoundEngine.sfx('jump');
               }
             }
-            // Target collisions
-            for (const tg of targets) {
-              if (tg.alive && Math.hypot(b.x - tg.x, b.y - tg.y) < b.r + tg.r) hitTarget(tg, 1);
+            // Kırılabilir bloklar: her temas bir hasar (aynı bloğa 0.25 sn'de bir)
+            for (const blk of blocks) {
+              if (blk.hp <= 0 || blk.type === 'steel' || b.hits.has(blk)) continue;
+              if (b.x + b.r > blk.x && b.x - b.r < blk.x + blk.w && b.y + b.r > blk.y && b.y - b.r < blk.y + blk.h) {
+                b.hits.set(blk, 0.25);
+                if (blk.type === 'tnt') { blk.hp = 0; explodeTNT(blk.x + blk.w / 2, blk.y + blk.h / 2); continue; }
+                // Cam 3'lü bölünme toplarına karşı zayıf: anında kırılır ve topu yavaşlatmaz
+                const dmg = (b.child && blk.type === 'glass') ? blk.hp : 1;
+                blk.hp -= dmg;
+                if (!(b.child && blk.type === 'glass')) { b.vx *= SLOW[blk.type] || 0.7; b.vy *= SLOW[blk.type] || 0.7; }
+                score += 45;
+                SoundEngine.sfx('hit');
+                const colr = { glass: pal.a, wood: '#f59e0b', stone: '#a8a29e', ice: '#e0f2fe' }[blk.type] || '#f59e0b';
+                ParticlePool.burst(blk.x + blk.w / 2, blk.y + blk.h / 2, colr, 10, 160, 220);
+                if (blk.hp <= 0 && blk.type === 'ice') spawnShard(blk);
+              }
             }
+            for (const tg of targets) if (tg.alive && Math.hypot(b.x - tg.x, b.y - tg.y) < b.r + tg.r) hitTarget(tg, 1);
             if (b.life <= 0 || b.x > W + 60 || b.x < -60) balls.splice(i, 1);
+          }
+          // Buz parçaları: düşer, zeminde kayar, değdiği hedefe ve bloğa hasar verir
+          for (let i = shards.length - 1; i >= 0; i--) {
+            const s = shards[i];
+            s.life -= dt; s.vy += 680 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+            if (s.y + s.r > floorY) { s.y = floorY - s.r; s.vy = 0; s.vx *= 0.985; }
+            for (const tg of targets) if (tg.alive && Math.hypot(s.x - tg.x, s.y - tg.y) < s.r + tg.r) hitTarget(tg, 1);
+            for (const blk of blocks) {
+              if (blk.hp <= 0 || blk.type === 'steel' || blk.type === 'ice') continue;
+              if (s.x + s.r > blk.x && s.x - s.r < blk.x + blk.w && s.y + s.r > blk.y && s.y - s.r < blk.y + blk.h) {
+                if (blk.type === 'tnt') { blk.hp = 0; explodeTNT(blk.x + blk.w / 2, blk.y + blk.h / 2); } else { blk.hp--; }
+                s.life = Math.min(s.life, 0.3);
+              }
+            }
+            if (s.life <= 0 || s.x > W + 20) shards.splice(i, 1);
           }
 
           for (const tg of targets) if (tg.cd > 0) tg.cd -= dt;
-          const aliveCount = targets.filter((t) => t.alive).length;
+          const aliveCount = targets.filter((tt) => tt.alive).length;
           if (aliveCount === 0) {
             const stars = shotsLeft >= 2 ? 3 : shotsLeft === 1 ? 2 : 1;
             score += shotsLeft * 120 + L * 15;
             cv.onpointerdown = cv.onpointermove = cv.onpointerup = null;
-            finishGame(true, score, 'Fizik Yıkım', `${archName} yerle bir edildi!`, { stars });
+            finishGame(true, score, 'Fizik Yıkım', `${bp.title} yerle bir edildi!${bossLevel ? ' (Boss ödülü 2x)' : ''}`, { stars, goldMult: bossLevel ? 2 : 1 });
             return;
-          } else if (shotsLeft === 0 && balls.length === 0) {
+          } else if (shotsLeft === 0 && balls.length === 0 && shards.length === 0 && pendingTNT.length === 0) {
             cv.onpointerdown = cv.onpointermove = cv.onpointerup = null;
             finishGame(false, score, 'Fizik Yıkım', 'Atış hakkın bitti!');
             return;
@@ -4726,80 +5566,94 @@
           document.getElementById('hudStat2').textContent = `🎯 ${aliveCount}/${targets.length} • Atış: ${shotsLeft}`;
         },
         draw(g, w, h) {
-
           if (Gfx.layerStale(bgLayer)) {
             bgLayer = Gfx.layer(w, h, (b, lw, lh) => {
               const sky = b.createLinearGradient(0, 0, 0, floorY);
-              sky.addColorStop(0, '#0b1026'); sky.addColorStop(1, '#27346b');
+              sky.addColorStop(0, pal.bg0); sky.addColorStop(1, pal.bg1);
               b.fillStyle = sky; b.fillRect(0, 0, lw, lh);
-              // Uzak tepeler
-              b.fillStyle = 'rgba(16, 185, 129, 0.16)';
+              b.fillStyle = Gfx.withAlpha(pal.a, 0.14);
               b.beginPath(); b.moveTo(0, floorY);
-              for (let x = 0; x <= lw; x += 40) b.lineTo(x, floorY - 26 - Math.sin(x * 0.018) * 18 - Math.sin(x * 0.051) * 8);
+              for (let x = 0; x <= lw; x += 40) b.lineTo(x, floorY - 26 - Math.sin(x * 0.018 + world.id) * 18 - Math.sin(x * 0.051) * 8);
               b.lineTo(lw, floorY); b.closePath(); b.fill();
               const gr = b.createLinearGradient(0, floorY, 0, lh);
-              gr.addColorStop(0, '#10b981'); gr.addColorStop(1, '#065f46');
+              gr.addColorStop(0, pal.ground0); gr.addColorStop(1, pal.ground1);
               b.fillStyle = gr; b.fillRect(0, floorY, lw, lh - floorY);
-              b.fillStyle = '#6ee7b7'; b.fillRect(0, floorY, lw, 2);
+              b.fillStyle = Gfx.withAlpha(pal.a, 0.8); b.fillRect(0, floorY, lw, 2);
               Gfx.vignette(b, lw, lh, 0.45);
             });
           }
           g.drawImage(bgLayer, 0, 0, w, h);
+          Gfx.ambient(g, w, h, world.fx, t);
 
-          // Sapan: Y çatal, yuvarlak uçlar
-          const forkW = 6;
+          // Sapan
           g.lineCap = 'round';
-          g.lineWidth = forkW + 2; g.strokeStyle = '#451a03';
+          g.lineWidth = 8; g.strokeStyle = '#451a03';
           g.beginPath(); g.moveTo(anchor.x, floorY); g.lineTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x - 14, anchor.y - 4); g.moveTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
-          g.lineWidth = forkW; g.strokeStyle = '#b45309';
+          g.lineWidth = 6; g.strokeStyle = '#b45309';
           g.beginPath(); g.moveTo(anchor.x, floorY); g.lineTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x - 14, anchor.y - 4); g.moveTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
           Gfx.shadow(g, anchor.x, floorY + 1, 12, 3);
-
-          // Lastik + yörünge noktaları
           if (dragging) {
-            g.lineWidth = 3.5; g.strokeStyle = '#ff2e93';
+            g.lineWidth = 3.5; g.strokeStyle = pal.b;
             g.beginPath(); g.moveTo(anchor.x - 14, anchor.y - 4); g.lineTo(dragPt.x, dragPt.y); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
             const vx = (anchor.x - dragPt.x) * 8.4, vy = (anchor.y - dragPt.y) * 8.4;
             for (let s = 1; s <= 7; s++) {
-              const dt = s * 0.08;
-              const px = dragPt.x + vx * dt, py = dragPt.y + vy * dt + 0.5 * 680 * dt * dt;
-              g.fillStyle = `rgba(0, 245, 212, ${0.85 - s * 0.09})`;
+              const dt = s * 0.08, px = dragPt.x + vx * dt, py = dragPt.y + vy * dt + 0.5 * 680 * dt * dt;
+              g.fillStyle = Gfx.withAlpha(pal.a, 0.85 - s * 0.09);
               g.beginPath(); g.arc(px, py, 4 - s * 0.3, 0, Gfx.TAU); g.fill();
             }
           }
           g.lineCap = 'butt';
-
-          // Sapandaki bekleyen kahraman
           if (balls.length === 0 && shotsLeft > 0) {
-            const hx = dragging ? dragPt.x : anchor.x;
-            const hy = dragging ? dragPt.y : anchor.y;
+            const hx = dragging ? dragPt.x : anchor.x, hy = dragging ? dragPt.y : anchor.y;
             if (heroImg && heroImg.complete) g.drawImage(heroImg, hx - ballR, hy - ballR, ballR * 2, ballR * 2);
           }
 
-          // Bloklar: malzemeye göre degrade, yuvarlak köşe, ince kenar
-          const r = Math.max(2, 4 * sc);
+          // Bloklar
+          const r = Math.max(2, 4 * k);
           for (const blk of blocks) {
             if (blk.hp <= 0) continue;
-            if (blk.type === 'wood') {
+            const ty = blk.type;
+            if (ty === 'wood') {
               Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#d97706', { top: '#f59e0b', bottom: '#92400e', edge: '#fcd34d', edgeW: 1.2 });
               g.strokeStyle = 'rgba(120, 53, 15, 0.55)'; g.lineWidth = 1;
-              g.beginPath(); g.moveTo(blk.x + blk.w * 0.35, blk.y + 4); g.lineTo(blk.x + blk.w * 0.35, blk.y + blk.h - 4); g.stroke();
-              if (blk.hp === 1) { g.strokeStyle = 'rgba(15,23,42,0.6)'; g.beginPath(); g.moveTo(blk.x + 2, blk.y + blk.h * 0.4); g.lineTo(blk.x + blk.w * 0.6, blk.y + blk.h * 0.55); g.stroke(); }
-            } else if (blk.type === 'glass') {
+              g.beginPath(); g.moveTo(blk.x + blk.w * 0.35, blk.y + 3); g.lineTo(blk.x + blk.w * 0.35, blk.y + blk.h - 3); g.stroke();
+            } else if (ty === 'glass') {
               Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#38bdf8', { top: 'rgba(186, 230, 253, 0.85)', bottom: 'rgba(56, 189, 248, 0.45)', edge: '#e0f2fe', edgeW: 1.2 });
-            } else if (blk.type === 'stone' || blk.type === 'steel') {
-              const steel = blk.type === 'steel';
+            } else if (ty === 'ice') {
+              Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#bae6fd', { top: 'rgba(240, 249, 255, 0.95)', bottom: 'rgba(125, 211, 252, 0.7)', edge: '#ffffff', edgeW: 1.4 });
+              g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1;
+              g.beginPath(); g.moveTo(blk.x + blk.w * 0.2, blk.y + blk.h * 0.75); g.lineTo(blk.x + blk.w * 0.5, blk.y + blk.h * 0.25); g.stroke();
+            } else if (ty === 'stone' || ty === 'steel') {
+              const steel = ty === 'steel';
               Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, steel ? '#94a3b8' : '#78716c',
-                { top: steel ? '#e2e8f0' : '#a8a29e', bottom: steel ? '#475569' : '#44403c', edge: steel ? '#f8fafc' : '#d6d3d1', edgeW: 1.2 });
-              if (steel) { g.fillStyle = 'rgba(15,23,42,0.55)'; [[0.25, 0.2], [0.75, 0.2], [0.25, 0.8], [0.75, 0.8]].forEach(([fx, fy]) => { g.beginPath(); g.arc(blk.x + blk.w * fx, blk.y + blk.h * fy, Math.max(0.8, Math.min(blk.w, blk.h) * 0.07), 0, Gfx.TAU); g.fill(); }); }
-              if (blk.hp < blk.maxHp) { g.strokeStyle = 'rgba(15,23,42,0.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(blk.x + blk.w * 0.2, blk.y + 2); g.lineTo(blk.x + blk.w * 0.55, blk.y + blk.h * 0.5); g.lineTo(blk.x + blk.w * 0.35, blk.y + blk.h - 2); g.stroke(); }
-            } else {
+                { top: steel ? '#e2e8f0' : '#a8a29e', bottom: steel ? '#334155' : '#44403c', edge: steel ? '#f8fafc' : '#d6d3d1', edgeW: steel ? 1.8 : 1.2 });
+              if (steel) { g.fillStyle = 'rgba(15,23,42,0.6)'; [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]].forEach(([fx, fy]) => { g.beginPath(); g.arc(blk.x + blk.w * fx, blk.y + blk.h * fy, Math.max(0.8, Math.min(blk.w, blk.h) * 0.08), 0, Gfx.TAU); g.fill(); }); }
+            } else if (ty === 'tnt') {
               Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#ef4444', { top: '#f87171', bottom: '#991b1b', edge: '#fecaca', edgeW: 1.3 });
               g.fillStyle = '#ffffff'; g.font = `900 ${Math.max(6, Math.round(blk.w * 0.32))}px Outfit`; g.textAlign = 'center';
               g.fillText('TNT', blk.x + blk.w / 2, blk.y + blk.h * 0.62); g.textAlign = 'left';
             }
+            if (blk.hp < blk.maxHp && ty !== 'tnt' && ty !== 'steel') {
+              g.strokeStyle = 'rgba(15,23,42,0.6)'; g.lineWidth = 1; g.beginPath();
+              g.moveTo(blk.x + blk.w * 0.2, blk.y + 2); g.lineTo(blk.x + blk.w * 0.55, blk.y + blk.h * 0.5); g.lineTo(blk.x + blk.w * 0.35, blk.y + blk.h - 2); g.stroke();
+            }
           }
-
+          // Sekme tamponları
+          for (const bm of bumpers) {
+            const rr = bm.r * (1 + bm.pulse * 0.25);
+            g.beginPath(); g.arc(bm.x, bm.y, rr, 0, Gfx.TAU); g.fillStyle = Gfx.withAlpha(pal.c, 0.35); g.fill();
+            g.lineWidth = 2.5; g.strokeStyle = pal.c; g.stroke();
+            g.beginPath(); g.arc(bm.x, bm.y, rr * 0.45, 0, Gfx.TAU); g.fillStyle = '#ffffff'; g.fill();
+          }
+          // Hareketli kalkan
+          if (shield) {
+            Gfx.slab(g, shield.x, shield.y, shield.w, shield.h, shield.w / 2, pal.a, { top: Gfx.withAlpha(pal.a, 0.95), bottom: Gfx.withAlpha(pal.b, 0.75), edge: '#ffffff', edgeW: 1.5 });
+          }
+          // Buz parçaları
+          for (const s of shards) {
+            g.beginPath(); g.moveTo(s.x, s.y - s.r); g.lineTo(s.x + s.r, s.y); g.lineTo(s.x, s.y + s.r); g.lineTo(s.x - s.r, s.y); g.closePath();
+            g.fillStyle = 'rgba(224, 242, 254, 0.95)'; g.fill(); g.lineWidth = 1; g.strokeStyle = '#7dd3fc'; g.stroke();
+          }
           // Hedefler
           for (const tg of targets) {
             if (!tg.alive) continue;
@@ -4807,21 +5661,20 @@
             tgr.addColorStop(0, '#ff8cc6'); tgr.addColorStop(1, '#be185d');
             g.beginPath(); g.arc(tg.x, tg.y, tg.r, 0, Gfx.TAU); g.fillStyle = tgr; g.fill();
             g.lineWidth = tg.boss ? 2.5 : 1.5; g.strokeStyle = tg.boss ? '#ffd166' : '#ffd1e8'; g.stroke();
+            g.font = `bold ${Math.round(tg.r * 0.95)}px Outfit`; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText('😈', tg.x, tg.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
             if (tg.boss) {
               g.font = `900 ${Math.round(tg.r * 0.7)}px Outfit`; g.textAlign = 'center'; g.fillStyle = '#ffd166';
               g.fillText('👑', tg.x, tg.y - tg.r - 2); g.textAlign = 'left';
               for (let i = 0; i < 2; i++) { g.beginPath(); g.arc(tg.x - 5 + i * 10, tg.y + tg.r + 5, 3, 0, Gfx.TAU); g.fillStyle = i < tg.hp ? '#ffd166' : 'rgba(148,163,184,0.5)'; g.fill(); }
             }
-            g.font = `bold ${Math.round(tg.r * 0.95)}px Outfit`; g.textAlign = 'center'; g.textBaseline = 'middle';
-            g.fillText('😈', tg.x, tg.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           }
-
-          // Uçan kahramanlar: yere yansıyan gölge ile
+          // Uçan kahramanlar
           for (const b of balls) {
-            const k = Math.max(0.2, 1 - (floorY - (b.y + b.r)) / 260);
-            Gfx.shadow(g, b.x, floorY + 1, b.r * 0.9 * k, 3.5 * k, 0.35 * k);
+            const kk = Math.max(0.2, 1 - (floorY - (b.y + b.r)) / 260);
+            Gfx.shadow(g, b.x, floorY + 1, b.r * 0.9 * kk, 3.5 * kk, 0.35 * kk);
             if (heroImg && heroImg.complete) g.drawImage(heroImg, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
-            else { g.fillStyle = '#00f5d4'; g.beginPath(); g.arc(b.x, b.y, b.r, 0, Gfx.TAU); g.fill(); }
+            else { g.fillStyle = pal.a; g.beginPath(); g.arc(b.x, b.y, b.r, 0, Gfx.TAU); g.fill(); }
           }
         }
       };
