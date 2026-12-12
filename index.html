@@ -691,6 +691,20 @@
   </div>
 
   <script>
+    // Eski iOS Safari (< 16) için roundRect yedeği: sprite'lar ve oyun çizimleri bunu kullanır
+    if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        const rr = Math.max(0, Math.min(typeof r === 'number' ? r : (Array.isArray(r) ? r[0] : 0), Math.abs(w) / 2, Math.abs(h) / 2));
+        this.moveTo(x + rr, y);
+        this.arcTo(x + w, y, x + w, y + h, rr);
+        this.arcTo(x + w, y + h, x, y + h, rr);
+        this.arcTo(x, y + h, x, y, rr);
+        this.arcTo(x, y, x + w, y, rr);
+        this.closePath();
+        return this;
+      };
+    }
+
     /* =========================================================================
        1. STUDIO-GRADE PROCEDURAL WEB AUDIO SYNTHWAVE ENGINE (v3.2)
        - ConvolverNode Stereo Hall Reverb + Filtered Feedback Delay
@@ -1504,78 +1518,154 @@
     /* =========================================================================
        4. STARTER ASSETS & PERSISTENT STATE
        ========================================================================= */
+    /* Başlangıç sprite'ları: 512x512 (harita 960x600). Çizim 256'lık tasarım koordinatlarında yapılır,
+       tuval 2x ölçeklenir; böylece Retina ekranlarda bile keskin kalır. */
     function drawStarterSprite(type) {
       const c = document.createElement('canvas');
-      c.width = 256; c.height = 256;
       const g = c.getContext('2d');
+      const S = 2; // 256 -> 512
+      const lin = (x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => gr.addColorStop(o, col)); return gr; };
+      const rad = (x, y, r0, r1, stops) => { const gr = g.createRadialGradient(x, y, r0, x, y, r1); stops.forEach(([o, col]) => gr.addColorStop(o, col)); return gr; };
+      const outline = (w = 4, col = '#0b1020') => { g.lineWidth = w; g.strokeStyle = col; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(); };
+
+      if (type === 'map') {
+        c.width = 960; c.height = 600;
+        g.scale(2, 2);
+        g.fillStyle = lin(0, 0, 0, 300, [[0, '#0f172a'], [1, '#1e1b4b']]);
+        g.fillRect(0, 0, 480, 300);
+        // Hafif perspektif ızgara (düşük kontrast: platform analizine kenar eklemez)
+        g.strokeStyle = 'rgba(148, 163, 184, 0.06)'; g.lineWidth = 1;
+        for (let x = 0; x <= 480; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 300); g.stroke(); }
+        // Uzak pencere ve şehir ışıkları
+        g.fillStyle = 'rgba(56, 189, 248, 0.07)'; g.beginPath(); g.roundRect(18, 18, 150, 80, 8); g.fill();
+        g.fillStyle = 'rgba(255, 209, 102, 0.10)';
+        [[30, 70, 10, 26], [48, 58, 12, 38], [68, 64, 9, 32], [84, 50, 14, 46], [104, 66, 10, 30], [120, 56, 12, 40], [140, 68, 9, 28]]
+          .forEach(([x, y, w, h]) => g.fillRect(x, y, w, h));
+        // Neon raflar (platform analizinin bulduğu kenarlar; konumlar 3.2 ile aynı)
+        const shelf = (x, y, w, h, col) => {
+          g.fillStyle = lin(0, y, 0, y + h, [[0, col], [1, 'rgba(15,23,42,0.85)']]);
+          g.beginPath(); g.roundRect(x, y, w, h, 3); g.fill();
+          g.fillStyle = col; g.fillRect(x + 2, y, w - 4, 2.5);
+          // Raf üstünde birkaç kitap/eşya silüeti (rafın üstünde, düşük kontrast)
+          g.fillStyle = 'rgba(226, 232, 240, 0.10)';
+          for (let i = 0; i < Math.floor(w / 26); i++) g.fillRect(x + 8 + i * 26, y - 10 - (i % 3) * 3, 8, 10 + (i % 3) * 3);
+        };
+        shelf(40, 230, 130, 18, '#00f5d4');
+        shelf(200, 180, 135, 18, '#ff2e93');
+        shelf(340, 130, 115, 18, '#ffd166');
+        shelf(90, 115, 140, 18, '#38bdf8');
+        shelf(250, 70, 140, 16, '#a855f7');
+        return c.toDataURL('image/png');
+      }
+
+      c.width = 256 * S; c.height = 256 * S;
+      g.scale(S, S);
+
       if (type === 'cat') {
-        const bg = g.createRadialGradient(128, 128, 20, 128, 128, 120);
-        bg.addColorStop(0, '#1e293b'); bg.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
-        // Cape
-        g.fillStyle = '#ff2e93';
-        g.beginPath(); g.moveTo(70, 130); g.lineTo(35, 225); g.lineTo(221, 225); g.lineTo(186, 130); g.fill();
-        // Ears
-        g.fillStyle = '#fb923c';
-        g.beginPath(); g.moveTo(68, 95); g.lineTo(54, 34); g.lineTo(110, 68); g.fill();
-        g.beginPath(); g.moveTo(188, 95); g.lineTo(202, 34); g.lineTo(146, 68); g.fill();
-        // Head
-        g.beginPath(); g.arc(128, 128, 72, 0, Math.PI * 2); g.fill();
-        // Cyber Visor
-        g.fillStyle = '#00f5d4';
-        g.fillRect(72, 102, 112, 26);
-        g.fillStyle = '#ffffff'; g.fillRect(82, 108, 30, 6);
-        // Nose & Smile
-        g.fillStyle = '#0f172a';
-        g.beginPath(); g.arc(128, 146, 7, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#0f172a'; g.lineWidth = 5;
-        g.beginPath(); g.arc(128, 152, 18, 0.2, Math.PI - 0.2); g.stroke();
-      } else if (type === 'coffee') {
-        g.fillStyle = '#38bdf8';
-        g.beginPath(); g.roundRect(62, 76, 120, 136, 24); g.fill();
-        g.strokeStyle = '#38bdf8'; g.lineWidth = 18;
-        g.beginPath(); g.arc(184, 140, 30, -Math.PI / 2, Math.PI / 2); g.stroke();
-        g.fillStyle = '#451a03';
-        g.beginPath(); g.ellipse(122, 82, 54, 16, 0, 0, Math.PI * 2); g.fill();
-        // Steam
-        g.strokeStyle = '#ffd166'; g.lineWidth = 8; g.lineCap = 'round';
-        [94, 122, 150].forEach((x) => {
-          g.beginPath(); g.moveTo(x, 56); g.quadraticCurveTo(x - 10, 36, x + 6, 18); g.stroke();
-        });
-        // Fierce Eyes
-        g.fillStyle = '#0f172a';
-        g.fillRect(86, 122, 24, 14); g.fillRect(134, 122, 24, 14);
-        g.fillStyle = '#ffd166';
-        g.fillRect(96, 126, 8, 8); g.fillRect(144, 126, 8, 8);
-      } else if (type === 'slipper') {
-        g.save(); g.translate(128, 132); g.rotate(-0.22);
-        g.fillStyle = '#f43f5e';
-        g.beginPath(); g.ellipse(0, 0, 94, 46, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = rad(128, 128, 20, 124, [[0, 'rgba(30,41,59,0.95)'], [1, 'rgba(0,0,0,0)']]);
+        g.fillRect(0, 0, 256, 256);
+        // Pelerin
+        g.beginPath(); g.moveTo(70, 130); g.quadraticCurveTo(40, 190, 35, 225); g.lineTo(221, 225); g.quadraticCurveTo(216, 190, 186, 130); g.closePath();
+        g.fillStyle = lin(0, 130, 0, 225, [[0, '#ff4fa7'], [1, '#be185d']]); g.fill(); outline(4);
+        // Kulaklar (iç kısım pembe)
+        g.fillStyle = lin(0, 34, 0, 95, [[0, '#fdba74'], [1, '#ea580c']]);
+        g.beginPath(); g.moveTo(68, 95); g.lineTo(54, 34); g.lineTo(110, 68); g.closePath(); g.fill(); outline(4);
+        g.beginPath(); g.moveTo(188, 95); g.lineTo(202, 34); g.lineTo(146, 68); g.closePath(); g.fill(); outline(4);
         g.fillStyle = '#fda4af';
-        g.beginPath(); g.ellipse(6, 0, 76, 32, 0, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#00f5d4';
-        g.beginPath(); g.roundRect(-24, -44, 52, 88, 16); g.fill();
-        g.fillStyle = '#ffd166';
-        g.font = 'bold 34px Outfit'; g.textAlign = 'center'; g.fillText('⚡', 2, 12);
+        g.beginPath(); g.moveTo(70, 82); g.lineTo(62, 48); g.lineTo(96, 70); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(186, 82); g.lineTo(194, 48); g.lineTo(160, 70); g.closePath(); g.fill();
+        // Kafa
+        g.beginPath(); g.arc(128, 128, 72, 0, Math.PI * 2);
+        g.fillStyle = rad(110, 100, 10, 80, [[0, '#fdba74'], [1, '#ea580c']]); g.fill(); outline(5);
+        // Siber vizör
+        g.beginPath(); g.roundRect(70, 100, 116, 30, 12);
+        g.fillStyle = lin(70, 0, 186, 0, [[0, '#00f5d4'], [1, '#0891b2']]); g.fill(); outline(4);
+        g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.roundRect(80, 106, 34, 6, 3); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.roundRect(120, 106, 10, 6, 3); g.fill();
+        // Yanaklar
+        g.fillStyle = 'rgba(244, 63, 94, 0.35)';
+        g.beginPath(); g.ellipse(88, 150, 12, 7, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.ellipse(168, 150, 12, 7, 0, 0, Math.PI * 2); g.fill();
+        // Burun, gülümseme, bıyıklar
+        g.fillStyle = '#0f172a'; g.beginPath(); g.moveTo(121, 141); g.lineTo(135, 141); g.lineTo(128, 150); g.closePath(); g.fill();
+        g.beginPath(); g.arc(128, 152, 18, 0.25, Math.PI - 0.25); outline(5, '#0f172a');
+        [[-1, 146], [-1, 156], [1, 146], [1, 156]].forEach(([d, y]) => {
+          g.beginPath(); g.moveTo(128 + d * 30, y); g.lineTo(128 + d * 64, y + (y === 146 ? -6 : 6)); outline(2.5, 'rgba(15,23,42,0.8)');
+        });
+        // Göğüs amblemi
+        g.beginPath(); g.arc(128, 206, 13, 0, Math.PI * 2); g.fillStyle = '#ffd166'; g.fill(); outline(3);
+        g.fillStyle = '#0f172a'; g.font = '900 16px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚡', 128, 207);
+      } else if (type === 'coffee') {
+        g.fillStyle = rad(128, 140, 10, 124, [[0, 'rgba(30,41,59,0.9)'], [1, 'rgba(0,0,0,0)']]);
+        g.fillRect(0, 0, 256, 256);
+        // Kulp
+        g.beginPath(); g.arc(184, 140, 30, -Math.PI / 2, Math.PI / 2); g.lineWidth = 24; g.strokeStyle = '#0b1020'; g.stroke();
+        g.beginPath(); g.arc(184, 140, 30, -Math.PI / 2, Math.PI / 2); g.lineWidth = 16; g.strokeStyle = '#0ea5e9'; g.stroke();
+        // Fincan
+        g.beginPath(); g.roundRect(62, 76, 120, 136, 24);
+        g.fillStyle = lin(62, 0, 182, 0, [[0, '#7dd3fc'], [0.5, '#38bdf8'], [1, '#0369a1']]); g.fill(); outline(5);
+        g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.roundRect(72, 90, 12, 100, 6); g.fill();
+        // Kahve yüzeyi
+        g.beginPath(); g.ellipse(122, 82, 54, 16, 0, 0, Math.PI * 2);
+        g.fillStyle = rad(122, 82, 4, 54, [[0, '#a16207'], [1, '#451a03']]); g.fill(); outline(4);
+        g.fillStyle = 'rgba(253, 230, 138, 0.55)'; g.beginPath(); g.ellipse(110, 79, 14, 4, -0.2, 0, Math.PI * 2); g.fill();
+        // Buhar
+        g.lineCap = 'round';
+        [94, 122, 150].forEach((x, i) => {
+          g.beginPath(); g.moveTo(x, 58); g.bezierCurveTo(x - 14, 44, x + 12, 34, x + 2, 14 + i * 2);
+          g.lineWidth = 9; g.strokeStyle = 'rgba(255, 209, 102, 0.35)'; g.stroke();
+          g.lineWidth = 5; g.strokeStyle = '#ffd166'; g.stroke();
+        });
+        // Sert bakışlı gözler ve kaşlar
+        g.fillStyle = '#0f172a';
+        g.beginPath(); g.roundRect(84, 122, 28, 16, 5); g.fill();
+        g.beginPath(); g.roundRect(132, 122, 28, 16, 5); g.fill();
+        g.fillStyle = '#ffd166'; g.beginPath(); g.arc(101, 130, 4.5, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(149, 130, 4.5, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.moveTo(82, 112); g.lineTo(112, 119); outline(6, '#0f172a');
+        g.beginPath(); g.moveTo(162, 112); g.lineTo(132, 119); outline(6, '#0f172a');
+        g.beginPath(); g.moveTo(104, 168); g.quadraticCurveTo(122, 160, 140, 168); outline(5, '#0f172a');
+      } else if (type === 'slipper') {
+        g.fillStyle = rad(128, 132, 10, 124, [[0, 'rgba(30,41,59,0.9)'], [1, 'rgba(0,0,0,0)']]);
+        g.fillRect(0, 0, 256, 256);
+        g.save(); g.translate(128, 132); g.rotate(-0.22);
+        // Hız çizgileri
+        g.lineCap = 'round';
+        [[-112, -18, 40], [-118, 4, 52], [-110, 24, 36]].forEach(([x, y, l]) => {
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x - l, y); g.lineWidth = 5; g.strokeStyle = 'rgba(0, 245, 212, 0.55)'; g.stroke();
+        });
+        // Taban ve iç taban
+        g.beginPath(); g.ellipse(0, 0, 94, 46, 0, 0, Math.PI * 2);
+        g.fillStyle = lin(0, -46, 0, 46, [[0, '#fb7185'], [1, '#be123c']]); g.fill(); outline(5);
+        g.beginPath(); g.ellipse(6, 0, 76, 32, 0, 0, Math.PI * 2);
+        g.fillStyle = lin(0, -32, 0, 32, [[0, '#ffe4e6'], [1, '#fda4af']]); g.fill();
+        // Dikiş izi
+        g.setLineDash([6, 6]); g.beginPath(); g.ellipse(6, 0, 70, 27, 0, 0, Math.PI * 2); outline(2, 'rgba(190, 18, 60, 0.6)'); g.setLineDash([]);
+        // Kayış
+        g.beginPath(); g.roundRect(-24, -46, 52, 92, 16);
+        g.fillStyle = lin(-24, 0, 28, 0, [[0, '#5eead4'], [1, '#0d9488']]); g.fill(); outline(4);
+        g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.roundRect(-18, -40, 8, 80, 4); g.fill();
+        g.fillStyle = '#ffd166'; g.font = '900 34px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚡', 2, 2);
         g.restore();
       } else if (type === 'laser') {
-        g.fillStyle = '#0f172a';
-        g.beginPath(); g.roundRect(42, 92, 168, 66, 20); g.fill();
-        g.fillStyle = '#00f5d4';
-        g.fillRect(62, 110, 120, 18);
-        g.fillStyle = '#ff2e93';
-        g.beginPath(); g.arc(204, 125, 22, 0, Math.PI * 2); g.fill();
-      } else if (type === 'map') {
-        c.width = 480; c.height = 300;
-        const bg = g.createLinearGradient(0, 0, 0, 300);
-        bg.addColorStop(0, '#0f172a'); bg.addColorStop(1, '#1e1b4b');
-        g.fillStyle = bg; g.fillRect(0, 0, 480, 300);
-        // Neon shelves & books for edge detection
-        g.fillStyle = '#00f5d4'; g.fillRect(40, 230, 130, 18);
-        g.fillStyle = '#ff2e93'; g.fillRect(200, 180, 135, 18);
-        g.fillStyle = '#ffd166'; g.fillRect(340, 130, 115, 18);
-        g.fillStyle = '#38bdf8'; g.fillRect(90, 115, 140, 18);
-        g.fillStyle = '#a855f7'; g.fillRect(250, 70, 140, 16);
+        g.fillStyle = rad(128, 128, 10, 124, [[0, 'rgba(30,41,59,0.85)'], [1, 'rgba(0,0,0,0)']]);
+        g.fillRect(0, 0, 256, 256);
+        // Kabza
+        g.beginPath(); g.roundRect(70, 140, 40, 64, 10);
+        g.fillStyle = lin(70, 0, 110, 0, [[0, '#334155'], [1, '#0f172a']]); g.fill(); outline(4);
+        // Gövde
+        g.beginPath(); g.roundRect(42, 92, 168, 66, 20);
+        g.fillStyle = lin(0, 92, 0, 158, [[0, '#475569'], [0.5, '#1e293b'], [1, '#0f172a']]); g.fill(); outline(5);
+        // Enerji hücresi
+        g.beginPath(); g.roundRect(62, 110, 120, 18, 9);
+        g.fillStyle = lin(62, 0, 182, 0, [[0, '#00f5d4'], [1, '#22d3ee']]); g.fill(); outline(3);
+        g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.roundRect(68, 113, 60, 4, 2); g.fill();
+        // Namlu halkaları
+        g.beginPath(); g.arc(204, 125, 26, 0, Math.PI * 2); g.fillStyle = 'rgba(255, 46, 147, 0.25)'; g.fill();
+        g.beginPath(); g.arc(204, 125, 20, 0, Math.PI * 2);
+        g.fillStyle = rad(198, 119, 2, 20, [[0, '#ffe4f1'], [0.4, '#ff2e93'], [1, '#9d174d']]); g.fill(); outline(4);
+        g.beginPath(); g.arc(204, 125, 9, 0, Math.PI * 2); outline(2.5, 'rgba(255,255,255,0.8)');
+        // Vidalar
+        g.fillStyle = '#94a3b8'; [[56, 104], [56, 146], [190, 146]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill(); });
       }
       return c.toDataURL('image/png');
     }
@@ -2772,30 +2862,40 @@
       const stage = document.getElementById('canvasStage');
       const cv = document.getElementById('gameCanvas');
       if (!stage || !cv) return;
-      const r = stage.getBoundingClientRect();
-      cv.width = Math.max(320, Math.floor(r.width));
-      cv.height = Math.max(320, Math.floor(r.height));
+      // HiDPI: mantıksal (CSS) boyut oyun fiziği içindir; piksel tamponu dpr katıdır, böylece Retina'da net çizer.
+      // Boyut tuvalin kendi kutusundan alınır (sahnenin kenarlığı hariç); aksi halde görüntü ~%1 yeniden
+      // ölçeklenip bulanıklaşır.
+      const dpr = currentDpr();
+      const cssW = Math.max(320, Math.round(cv.clientWidth || stage.clientWidth));
+      const cssH = Math.max(320, Math.round(cv.clientHeight || stage.clientHeight));
+      canvasCss = { w: cssW, h: cssH, dpr };
+      cv.width = Math.round(cssW * dpr);
+      cv.height = Math.round(cssH * dpr);
       updateGameView();
-      if (currentGame?.onResize) currentGame.onResize(cv.width, cv.height);
+      if (currentGame?.onResize) currentGame.onResize(canvasCss.w, canvasCss.h);
     }
 
     /* Güvenli ekran sınırı: her oyunun dünyası başladığı andaki boyutta sabit kalır (worldW/H).
        Ekran döner veya küçülürse çizim yeni tuvale oranı korunarak ölçeklenir ve ortalanır,
        böylece hiçbir mod (Parkur, Arena, Gökyüzü, Sapan) ekran dışına taşmaz. */
+    const MAX_DPR = 2.5; // 3x ekranlarda bile 2.5'te sınırla: netlik farkı küçük, piksel maliyeti %30 daha az
+    function currentDpr() { return Math.min(window.devicePixelRatio || 1, MAX_DPR); }
+    let canvasCss = { w: 320, h: 320, dpr: 1 };
+    // gameView: dünya -> CSS pikseli dönüşümü (letterbox). dpr ayrıca çizimde uygulanır.
     let gameView = { s: 1, ox: 0, oy: 0 };
     function updateGameView() {
-      const cv = document.getElementById('gameCanvas');
-      if (!cv || !currentGame || !currentGame.worldW) { gameView = { s: 1, ox: 0, oy: 0 }; return; }
-      const s = Math.min(cv.width / currentGame.worldW, cv.height / currentGame.worldH);
-      gameView = { s, ox: (cv.width - currentGame.worldW * s) / 2, oy: (cv.height - currentGame.worldH * s) / 2 };
+      if (!currentGame || !currentGame.worldW) { gameView = { s: 1, ox: 0, oy: 0 }; return; }
+      const s = Math.min(canvasCss.w / currentGame.worldW, canvasCss.h / currentGame.worldH);
+      gameView = { s, ox: (canvasCss.w - currentGame.worldW * s) / 2, oy: (canvasCss.h - currentGame.worldH * s) / 2 };
     }
-    // Ekrandaki (CSS) bir noktayı oyun dünyası koordinatına çevirir
+    // Ekrandaki bir dokunuşu oyun dünyası koordinatına çevirir. Yalnızca CSS pikseli kullanır,
+    // dpr'den bağımsızdır: piksel tamponu ne kadar büyük olursa olsun sapan noktası kaymaz.
     function canvasToWorld(e) {
       const cv = document.getElementById('gameCanvas');
       const r = cv.getBoundingClientRect();
       const p = e.touches ? e.touches[0] : e;
-      const px = ((p.clientX - r.left) / r.width) * cv.width;
-      const py = ((p.clientY - r.top) / r.height) * cv.height;
+      const px = ((p.clientX - r.left) / r.width) * canvasCss.w;
+      const py = ((p.clientY - r.top) / r.height) * canvasCss.h;
       return { x: (px - gameView.ox) / gameView.s, y: (py - gameView.oy) / gameView.s };
     }
     window.addEventListener('resize', () => { if (state.currentTab === 'game') resizeGameCanvas(); });
@@ -2815,11 +2915,17 @@
       }
 
       const cv = document.getElementById('gameCanvas');
+      // Ekran yoğunluğu değiştiyse (tarayıcı yakınlaştırma, ekran değiştirme) tamponu yeniden boyutla
+      if (Math.abs(currentDpr() - canvasCss.dpr) > 0.01) resizeGameCanvas();
+      const dpr = canvasCss.dpr;
       const g = cv.getContext('2d');
-      const ww = currentGame.worldW || cv.width, wh = currentGame.worldH || cv.height;
+      const ww = currentGame.worldW || canvasCss.w, wh = currentGame.worldH || canvasCss.h;
       g.setTransform(1, 0, 0, 1, 0, 0);
       if (gameView.ox > 0.5 || gameView.oy > 0.5) { g.fillStyle = '#070914'; g.fillRect(0, 0, cv.width, cv.height); }
-      g.setTransform(gameView.s, 0, 0, gameView.s, gameView.ox, gameView.oy);
+      // dpr (Retina) x letterbox ölçeği; fizik ve koordinatlar mantıksal pikselde kalır
+      g.setTransform(dpr * gameView.s, 0, 0, dpr * gameView.s, dpr * gameView.ox, dpr * gameView.oy);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
       g.save();
       g.beginPath(); g.rect(0, 0, ww, wh); g.clip();
       currentGame.draw(g, ww, wh);
@@ -2880,13 +2986,15 @@
         // Beklerken oyuncu çıktıysa veya başka bir oyun başladıysa vazgeç
         if (myToken !== launchToken || state.currentTab !== 'game' || state.lastMode !== mode) return;
       }
+      // Oyunlar mantıksal (CSS) pikselde kurulur; piksel tamponu boyutu (dpr) fiziği etkilemez
+      const LW = canvasCss.w, LH = canvasCss.h;
       let game = null;
-      if (mode === 'platformer') game = createPlatformerGame(cv.width, cv.height);
-      if (mode === 'arena') game = createArenaGame(cv.width, cv.height, opts);
-      if (mode === 'sky') game = createSkyGame(cv.width, cv.height);
-      if (mode === 'smash') game = createSmashGame(cv.width, cv.height);
-      game.worldW = cv.width;
-      game.worldH = cv.height;
+      if (mode === 'platformer') game = createPlatformerGame(LW, LH);
+      if (mode === 'arena') game = createArenaGame(LW, LH, opts);
+      if (mode === 'sky') game = createSkyGame(LW, LH);
+      if (mode === 'smash') game = createSmashGame(LW, LH);
+      game.worldW = LW;
+      game.worldH = LH;
       currentGame = game;
       updateGameView();
 
@@ -2964,6 +3072,90 @@
     }
 
     /* =========================================================================
+       9b. HAFİF GÖRSEL YARDIMCILAR (shadowBlur YOK: mobilde FPS dostu)
+       Yuvarlatılmış kenar, sade degrade, ince neon çerçeve ve zemin gölgesi.
+       ========================================================================= */
+    const Gfx = (() => {
+      const TAU = Math.PI * 2;
+      function rrect(g, x, y, w, h, r) {
+        g.beginPath();
+        g.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+      }
+      // "#rrggbb" | "rgb(r,g,b)" | "rgba(...)" -> rgba(..., a)
+      function withAlpha(col, a) {
+        if (typeof col !== 'string') return `rgba(255,255,255,${a})`;
+        if (col[0] === '#' && col.length === 7) {
+          const n = parseInt(col.slice(1), 16);
+          return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+        }
+        const m = col.match(/rgba?\(([^)]+)\)/);
+        if (m) { const [r, gg, b] = m[1].split(',').map((v) => parseFloat(v)); return `rgba(${r}, ${gg}, ${b}, ${a})`; }
+        return col;
+      }
+      // Degrade dolgulu, yuvarlak köşeli blok + ince parlak kenar + üst ışık çizgisi
+      function slab(g, x, y, w, h, r, col, opts = {}) {
+        const gr = g.createLinearGradient(0, y, 0, y + h);
+        gr.addColorStop(0, opts.top || withAlpha(col, 0.95));
+        gr.addColorStop(1, opts.bottom || withAlpha(col, 0.38));
+        rrect(g, x, y, w, h, r);
+        g.fillStyle = gr; g.fill();
+        g.lineWidth = opts.edgeW || 1.5;
+        g.strokeStyle = opts.edge || withAlpha(col, 1);
+        g.stroke();
+        if (opts.shine !== false && w > 10 && h > 6) {
+          g.fillStyle = 'rgba(255,255,255,0.38)';
+          rrect(g, x + Math.min(r, w * 0.2), y + 1.5, Math.max(2, w - 2 * Math.min(r, w * 0.2)), 1.8, 1);
+          g.fill();
+        }
+      }
+      function shadow(g, cx, cy, rx, ry, a = 0.32) {
+        if (rx <= 0.5) return;
+        g.fillStyle = `rgba(0,0,0,${a})`;
+        g.beginPath(); g.ellipse(cx, cy, rx, Math.max(1, ry), 0, 0, TAU); g.fill();
+      }
+      // Oranı koruyarak alanı doldurur (CSS object-fit: cover gibi)
+      function drawCover(g, img, x, y, w, h) {
+        const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        if (!iw || !ih) return;
+        const s = Math.max(w / iw, h / ih);
+        const sw = w / s, sh = h / s;
+        g.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+      }
+      // Yuvarlak köşeli dolum çubuğu (HP, ulti...)
+      function bar(g, x, y, w, h, frac, c1, c2, frame = 'rgba(255,255,255,0.22)') {
+        rrect(g, x, y, w, h, h / 2); g.fillStyle = 'rgba(15,23,42,0.85)'; g.fill();
+        const f = Math.max(0, Math.min(1, frac));
+        if (f > 0) {
+          const gr = g.createLinearGradient(x, 0, x + w, 0);
+          gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+          rrect(g, x, y, Math.max(h, w * f), h, h / 2); g.fillStyle = gr; g.fill();
+          g.fillStyle = 'rgba(255,255,255,0.28)'; rrect(g, x + h / 2, y + 1.5, Math.max(1, w * f - h), Math.max(1, h * 0.22), 1); g.fill();
+        }
+        rrect(g, x, y, w, h, h / 2); g.lineWidth = 1.2; g.strokeStyle = frame; g.stroke();
+      }
+      // Tuval ölçeğinde (dpr x letterbox) önceden çizilmiş katman: arka planlar her karede tek drawImage ile basılır
+      function layer(w, h, paint) {
+        const k = Math.min(4, Math.max(1, canvasCss.dpr * gameView.s));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        const g = c.getContext('2d');
+        g.scale(k, k);
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+        paint(g, w, h);
+        c._k = k;
+        return c;
+      }
+      function layerStale(c) { return !c || Math.abs(c._k - Math.min(4, Math.max(1, canvasCss.dpr * gameView.s))) > 0.05; }
+      function vignette(g, w, h, strength = 0.85) {
+        const v = g.createRadialGradient(w / 2, h * 0.48, Math.min(w, h) * 0.28, w / 2, h / 2, Math.hypot(w, h) * 0.62);
+        v.addColorStop(0, 'rgba(7, 9, 20, 0)');
+        v.addColorStop(1, `rgba(7, 9, 20, ${strength})`);
+        g.fillStyle = v; g.fillRect(0, 0, w, h);
+      }
+      return { TAU, rrect, withAlpha, slab, shadow, drawCover, bar, layer, layerStale, vignette };
+    })();
+
+    /* =========================================================================
        10. GAME MODE 1: FOTOĞRAF PARKURU (SNAP-TO-PLATFORMER)
        ========================================================================= */
     /* 3.0'dan geri getirildi: harita fotoğrafını 96x60'a küçültüp dikey Sobel gradyanıyla
@@ -2988,7 +3180,8 @@
             if (end - start >= 7) {
               // Renk kenarın hemen altından (nesnenin içinden) örneklenir
               const mid = (Math.min(sh - 1, y + 2) * sw + Math.floor((start + end) / 2)) * 4;
-              segs.push({ x0: start / sw, x1: end / sw, y: y / sh, rgb: [d[mid], d[mid + 1], d[mid + 2]] });
+              // y+1: kenar, ilk yakalandığı satırın bir altında (nesnenin üst sınırında) başlar
+              segs.push({ x0: start / sw, x1: end / sw, y: (y + 1) / sh, rgb: [d[mid], d[mid + 1], d[mid + 2]] });
             }
             start = -1;
           }
@@ -2998,7 +3191,7 @@
     }
 
     // Fotoğraf segmentlerini oynanabilir bir parkura çevirir; yeterli kenar yoksa null döner (yedek düzene düşülür)
-    function buildPhotoLayout(segs, W, H) {
+    function buildPhotoLayout(segs, W, H, iw = W, ih = H) {
       const MIN_W = 70, MAX_STEP_Y = 120, MAX_GAP_X = 190;
       const MERGE_Y = Math.max(56, H * 0.08); // aynı nesnenin üst/alt kenarı bu mesafeden yakınsa tek platform say
       // Aynı nesne: dikeyde yakın VE yatayda en az %50 örtüşüyor (yan yana duran farklı rafları birleştirme)
@@ -3010,17 +3203,23 @@
         const k = 255 / mx; // fotoğraftaki rengi koru ama neon parlaklığa çek
         return `rgb(${Math.round(r * k * 0.85 + 30)}, ${Math.round(g * k * 0.85 + 30)}, ${Math.round(b * k * 0.85 + 30)})`;
       };
+      // Harita arka planda oranı korunarak (cover) çizilir; segmentler de aynı dönüşümle ekrana taşınır,
+      // böylece platformlar görünen rafların üstüne oturur. Kırpılan kısımdaki kenarlar elenir.
+      const cs = Math.max(W / iw, H / ih);
+      const offX = (W - iw * cs) / 2, offY = (H - ih * cs) / 2;
       let cands = segs.map((s) => {
-        const w = Math.min(W * 0.3, (s.x1 - s.x0) * W + 16);
-        return { x: Math.max(0, Math.min(W - w, s.x0 * W - 8)), y: s.y * H, w, h: 14, col: neon(s.rgb), fromPhoto: true };
-      }).filter((p) => p.w >= MIN_W && p.y >= top && p.y <= bottom);
+        const sx0 = offX + s.x0 * iw * cs, sx1 = offX + s.x1 * iw * cs;
+        const vx0 = Math.max(0, sx0), vx1 = Math.min(W, sx1); // ekranda görünen kısmı
+        const w = Math.min(W * 0.6, (vx1 - vx0) + 16); // görünen rafın tamamını kaplasın
+        return { x: Math.max(0, Math.min(W - w, vx0 - 8)), y: offY + s.y * ih * cs, w, h: 14, col: neon(s.rgb), fromPhoto: true, vis: vx1 - vx0 };
+      }).filter((p) => p.vis > 20 && p.w >= MIN_W && p.y > -20 && p.y < H);
 
       // Aynı kenarın komşu satırlardan gelen kopyalarını ele: geniş olanı tut
       cands.sort((a, b) => b.w - a.w);
       const picked = [];
       for (const c of cands) {
         const i = picked.findIndex((p) => sameObj(p, c));
-        if (i === -1) { if (picked.length < 8) picked.push(c); }
+        if (i === -1) { if (picked.length < 14) picked.push(c); }
         // Bir nesnenin hem üst hem alt kenarı bulunur: karakter üstte durmalı, yukarıdakini tercih et
         else if (c.y < picked[i].y && c.w >= picked[i].w * 0.7) picked[i] = c;
       }
@@ -3030,6 +3229,11 @@
         const c = picked[i];
         if (picked.slice(0, i).some((p) => sameObj(p, c))) picked.splice(i, 1);
       }
+      // Güvenli alan en son uygulanır: üst kenarı ekranın tepesinde kalan bir rafın alt kenarı
+      // yanlışlıkla platform olmasın (raf bütünüyle elenir)
+      const kept = picked.filter((p) => p.y >= top && p.y <= bottom);
+      kept.sort((a, b) => b.w - a.w);
+      picked.length = 0; picked.push(...kept.slice(0, 8));
       if (picked.length < 3) return null;
 
       // Ulaşılabilirlik: alttan üste sırala, zıplama menzilini aşan boşluklara basamak ekle
@@ -3085,7 +3289,7 @@
       let layout = null;
       try {
         if (mapImg && mapImg.complete && mapImg.naturalWidth > 0) {
-          layout = buildPhotoLayout(extractSobelPlatforms(mapImg), W, H);
+          layout = buildPhotoLayout(extractSobelPlatforms(mapImg), W, H, mapImg.naturalWidth, mapImg.naturalHeight);
         }
       } catch (e) { layout = null; }
       if (layout) {
@@ -3107,6 +3311,7 @@
       let stormY = H + 40;
       let score = 0;
       let t = 0;
+      let bgLayer = null; // harita (cover) + vinyet; bir kez çizilir, ölçek değişince yenilenir
 
       function doJump() {
         if (pl.onGround || pl.jumps < 2) {
@@ -3221,47 +3426,88 @@
           document.getElementById('hudStat2').textContent = `Yıldız: ${stars.filter((s) => s.got).length}/${stars.length}`;
         },
         draw(g, w, h) {
-          g.fillStyle = '#070914'; g.fillRect(0, 0, w, h);
-          if (mapImg && mapImg.complete) {
-            g.globalAlpha = 0.28; g.drawImage(mapImg, 0, 0, w, h); g.globalAlpha = 1;
+
+          // Arka plan: harita oranı korunarak (cover) ortalanır, üstüne koyu neon vinyet
+          if (Gfx.layerStale(bgLayer) || (!bgLayer?._hasMap && mapImg && mapImg.complete && mapImg.naturalWidth)) {
+            bgLayer = Gfx.layer(w, h, (b, lw, lh) => {
+              b.fillStyle = '#070914'; b.fillRect(0, 0, lw, lh);
+              if (mapImg && mapImg.complete && mapImg.naturalWidth) {
+                b.globalAlpha = 0.5; Gfx.drawCover(b, mapImg, 0, 0, lw, lh); b.globalAlpha = 1;
+              }
+              b.fillStyle = 'rgba(7, 9, 20, 0.28)'; b.fillRect(0, 0, lw, lh); // platformlar ayrışsın
+              const tint = b.createLinearGradient(0, 0, 0, lh);
+              tint.addColorStop(0, 'rgba(139, 92, 246, 0.14)'); tint.addColorStop(1, 'rgba(0, 245, 212, 0.06)');
+              b.fillStyle = tint; b.fillRect(0, 0, lw, lh);
+              Gfx.vignette(b, lw, lh, 0.82);
+            });
+            bgLayer._hasMap = !!(mapImg && mapImg.complete && mapImg.naturalWidth);
           }
-          // Platforms
+          g.drawImage(bgLayer, 0, 0, w, h);
+
+          // Platformlar: yuvarlak köşe, degrade, ince neon kenar
           for (const p of platforms) {
-            g.fillStyle = p.col; g.fillRect(p.x, p.y, p.w, p.h);
-            g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(p.x, p.y, p.w, 3);
+            const r = Math.min(7, p.h / 2);
+            if (p.filler) Gfx.slab(g, p.x, p.y, p.w, p.h, r, '#94a3b8', { top: 'rgba(148,163,184,0.85)', bottom: 'rgba(71,85,105,0.6)', edge: 'rgba(226,232,240,0.7)', edgeW: 1 });
+            else Gfx.slab(g, p.x, p.y, p.w, p.h, r, p.col);
           }
-          // Stars
+          // Yıldızlar: altın jeton + ince hale
           for (const s of stars) {
             if (s.got) continue;
-            const bob = Math.sin(t * 5 + s.x) * 4;
-            g.fillStyle = '#ffd166';
-            g.beginPath(); g.arc(s.x, s.y + bob, 10, 0, Math.PI * 2); g.fill();
-            g.fillStyle = '#ffffff'; g.beginPath(); g.arc(s.x - 3, s.y + bob - 3, 3, 0, Math.PI * 2); g.fill();
+            const by = s.y + Math.sin(t * 5 + s.x) * 4;
+            g.beginPath(); g.arc(s.x, by, 13, 0, Gfx.TAU); g.lineWidth = 2; g.strokeStyle = 'rgba(255, 209, 102, 0.35)'; g.stroke();
+            const cg = g.createLinearGradient(0, by - 10, 0, by + 10);
+            cg.addColorStop(0, '#fff3c4'); cg.addColorStop(1, '#f59e0b');
+            g.beginPath(); g.arc(s.x, by, 10, 0, Gfx.TAU); g.fillStyle = cg; g.fill();
+            g.lineWidth = 1.5; g.strokeStyle = '#b45309'; g.stroke();
+            g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(s.x - 3.5, by - 3.5, 2.6, 0, Gfx.TAU); g.fill();
           }
-          // Enemies
+          // Devriye düşmanları: yuvarlak gövde, gölge, oyuncuya bakan gözler
           for (const e of enemies) {
             if (!e.alive) continue;
-            g.fillStyle = '#ff2e93'; g.fillRect(e.x, e.y, 26, 24);
-            g.fillStyle = '#ffffff'; g.fillRect(e.x + 5, e.y + 6, 5, 5); g.fillRect(e.x + 16, e.y + 6, 5, 5);
+            Gfx.shadow(g, e.x + 13, e.y + 25, 12, 3);
+            Gfx.slab(g, e.x, e.y, 26, 24, 8, '#ff2e93', { top: '#ff6cb5', bottom: '#9d174d', edge: '#ffd1e8', edgeW: 1.2 });
+            const look = pl.x > e.x ? 1.5 : -1.5;
+            g.fillStyle = '#ffffff';
+            Gfx.rrect(g, e.x + 5, e.y + 6, 6, 7, 2.5); g.fill(); Gfx.rrect(g, e.x + 15, e.y + 6, 6, 7, 2.5); g.fill();
+            g.fillStyle = '#0f172a';
+            g.beginPath(); g.arc(e.x + 8 + look, e.y + 10, 1.8, 0, Gfx.TAU); g.fill();
+            g.beginPath(); g.arc(e.x + 18 + look, e.y + 10, 1.8, 0, Gfx.TAU); g.fill();
           }
-          // Portal
-          g.strokeStyle = '#00f5d4'; g.lineWidth = 4;
-          g.beginPath(); g.arc(portal.x, portal.y, portal.r + Math.sin(t * 6) * 3, 0, Math.PI * 2); g.stroke();
-          g.fillStyle = 'rgba(0,245,212,0.35)'; g.beginPath(); g.arc(portal.x, portal.y, portal.r - 4, 0, Math.PI * 2); g.fill();
+          // Portal: degrade iç, dönen çift halka
+          const pr = portal.r + Math.sin(t * 6) * 2.5;
+          const pg = g.createRadialGradient(portal.x, portal.y, 2, portal.x, portal.y, pr);
+          pg.addColorStop(0, 'rgba(255,255,255,0.75)'); pg.addColorStop(0.45, 'rgba(0,245,212,0.45)'); pg.addColorStop(1, 'rgba(139,92,246,0.15)');
+          g.beginPath(); g.arc(portal.x, portal.y, pr, 0, Gfx.TAU); g.fillStyle = pg; g.fill();
+          g.lineWidth = 3; g.strokeStyle = '#00f5d4'; g.stroke();
+          g.lineWidth = 2; g.strokeStyle = '#ff2e93';
+          g.beginPath(); g.arc(portal.x, portal.y, pr + 5, t * 2.4, t * 2.4 + Math.PI * 0.6); g.stroke();
+          g.beginPath(); g.arc(portal.x, portal.y, pr + 5, t * 2.4 + Math.PI, t * 2.4 + Math.PI * 1.6); g.stroke();
 
-          // Hero with squash & stretch
+          // Kahraman zemin gölgesi: altındaki ilk platforma düşer, yükseldikçe küçülür
+          const cx = pl.x + pl.w / 2, feet = pl.y + pl.h;
+          let groundY = null;
+          for (const p of platforms) {
+            if (cx > p.x && cx < p.x + p.w && p.y >= feet - 1 && (groundY === null || p.y < groundY)) groundY = p.y;
+          }
+          if (groundY !== null) {
+            const k = Math.max(0, 1 - (groundY - feet) / 220);
+            Gfx.shadow(g, cx, groundY + 1, pl.w * 0.42 * k * (2 - pl.squash), 3.5 * k, 0.38 * k);
+          }
+          // Kahraman (ezilme/esneme ile)
           g.save();
           g.translate(pl.x + pl.w / 2, pl.y + pl.h);
           g.scale(pl.facing * (2 - pl.squash), pl.squash);
           if (heroImg && heroImg.complete) g.drawImage(heroImg, -pl.w / 2, -pl.h, pl.w, pl.h);
-          else { g.fillStyle = '#00f5d4'; g.fillRect(-pl.w / 2, -pl.h, pl.w, pl.h); }
+          else { Gfx.slab(g, -pl.w / 2, -pl.h, pl.w, pl.h, 8, '#00f5d4'); }
           g.restore();
 
-          // Rising Storm
+          // Yükselen Neon Piksel Fırtınası
           if (document.getElementById('stormToggle').checked && stormY < h) {
-            g.fillStyle = 'rgba(255, 46, 147, 0.35)';
-            g.fillRect(0, stormY, w, h - stormY);
-            g.fillStyle = '#ff2e93'; g.fillRect(0, stormY, w, 4);
+            const sg = g.createLinearGradient(0, stormY, 0, h);
+            sg.addColorStop(0, 'rgba(255, 46, 147, 0.55)'); sg.addColorStop(1, 'rgba(139, 92, 246, 0.35)');
+            g.fillStyle = sg; g.fillRect(0, stormY, w, h - stormY);
+            g.fillStyle = '#ff2e93'; g.fillRect(0, stormY, w, 3);
+            g.fillStyle = 'rgba(255, 209, 232, 0.8)'; g.fillRect(0, stormY, w, 1);
           }
         }
       };
@@ -3285,6 +3531,7 @@
       let crate = { x: W * 0.5, y: -40, active: false, timer: 5 };
       let round = 1, maxRounds = opts.tournament ? 3 : 1, wins = 0;
       let hitstop = 0, cutInTimer = 0, speechText = hero.quote, speechTimer = 2.6;
+      let bgLayer = null; // arena arka planı + zemin, bir kez çizilir
 
       function doAttack() {
         if (p1.atkCd > 0) return;
@@ -3437,64 +3684,89 @@
           document.getElementById('hudStat2').textContent = `Tur: ${round}/${maxRounds}`;
         },
         draw(g, w, h) {
-          g.fillStyle = '#090d1f'; g.fillRect(0, 0, w, h);
-          // Arena Floor
-          g.fillStyle = '#1e1b4b'; g.fillRect(0, floorY, w, h - floorY);
-          g.fillStyle = '#ff2e93'; g.fillRect(0, floorY, w, 4);
 
-          // HP Bars
+          if (Gfx.layerStale(bgLayer)) {
+            bgLayer = Gfx.layer(w, h, (b, lw, lh) => {
+              const sky = b.createLinearGradient(0, 0, 0, floorY);
+              sky.addColorStop(0, '#070914'); sky.addColorStop(1, '#1b1446');
+              b.fillStyle = sky; b.fillRect(0, 0, lw, lh);
+              // Ufukta neon ızgara (perspektif)
+              b.strokeStyle = 'rgba(255, 46, 147, 0.16)'; b.lineWidth = 1;
+              for (let i = -8; i <= 8; i++) { b.beginPath(); b.moveTo(lw / 2 + i * 26, floorY); b.lineTo(lw / 2 + i * 120, lh); b.stroke(); }
+              const fl = b.createLinearGradient(0, floorY, 0, lh);
+              fl.addColorStop(0, '#2a1f6b'); fl.addColorStop(1, '#0b0a24');
+              b.fillStyle = fl; b.fillRect(0, floorY, lw, lh - floorY);
+              b.strokeStyle = 'rgba(255, 46, 147, 0.22)';
+              for (let i = -8; i <= 8; i++) { b.beginPath(); b.moveTo(lw / 2 + i * 26, floorY); b.lineTo(lw / 2 + i * 120, lh); b.stroke(); }
+              b.fillStyle = '#ff2e93'; b.fillRect(0, floorY, lw, 2.5);
+              b.fillStyle = 'rgba(255, 209, 232, 0.7)'; b.fillRect(0, floorY, lw, 1);
+              Gfx.vignette(b, lw, lh, 0.6);
+            });
+          }
+          g.drawImage(bgLayer, 0, 0, w, h);
+
+          // Can ve ulti çubukları
           const bw = Math.min(220, w * 0.36);
-          g.fillStyle = '#1e293b'; g.fillRect(18, 18, bw, 16);
-          g.fillStyle = '#00f5d4'; g.fillRect(18, 18, bw * Math.max(0, p1.hp / p1.maxHp), 16);
-          g.fillStyle = '#1e293b'; g.fillRect(w - bw - 18, 18, bw, 16);
-          g.fillStyle = '#ff2e93'; g.fillRect(w - bw - 18, 18, bw * Math.max(0, p2.hp / p2.maxHp), 16);
+          Gfx.bar(g, 18, 18, bw, 14, p1.hp / p1.maxHp, '#00f5d4', '#22d3ee');
+          Gfx.bar(g, w - bw - 18, 18, bw, 14, p2.hp / p2.maxHp, '#ff2e93', '#f472b6');
+          Gfx.bar(g, 18, 38, bw, 8, p1.ult / 100, p1.ult >= 100 ? '#ffd166' : '#8b5cf6', p1.ult >= 100 ? '#ff2e93' : '#a855f7');
 
-          // Ulti Bar
-          g.fillStyle = '#1e293b'; g.fillRect(18, 38, bw, 8);
-          g.fillStyle = p1.ult >= 100 ? '#ffd166' : '#a855f7';
-          g.fillRect(18, 38, bw * (p1.ult / 100), 8);
-
-          // Crate
+          // Destek sandığı
           if (crate.active) {
-            g.fillStyle = '#ffd166'; g.fillRect(crate.x - 14, crate.y - 14, 28, 28);
-            g.fillStyle = '#070914'; g.font = 'bold 16px Outfit'; g.fillText('+', crate.x - 5, crate.y + 6);
+            Gfx.shadow(g, crate.x, floorY + 1, 13, 3);
+            Gfx.slab(g, crate.x - 14, crate.y - 14, 28, 28, 6, '#ffd166', { top: '#ffe08a', bottom: '#d97706', edge: '#fff7d6', edgeW: 1.3 });
+            g.fillStyle = '#7c2d12'; g.font = '900 18px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText('+', crate.x, crate.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           }
 
-          // Fighters
+          // Dövüşçüler (zemin gölgesiyle; havadayken gölge küçülür)
+          const shade = (fx, fy) => { const k = Math.max(0.35, 1 - (floorY - (fy + 64)) / 200); Gfx.shadow(g, fx + 32, floorY + 1, 24 * k, 4.5 * k, 0.38 * k); };
+          shade(p1.x, p1.y); shade(p2.x, p2.y);
           if (heroImg && heroImg.complete) g.drawImage(heroImg, p1.x, p1.y, 64, 64);
           if (p1.parry > 0) {
-            g.strokeStyle = '#00f5d4'; g.lineWidth = 5;
-            g.beginPath(); g.arc(p1.x + 32, p1.y + 32, 42, 0, Math.PI * 2); g.stroke();
+            g.lineWidth = 3; g.strokeStyle = '#00f5d4';
+            g.beginPath(); g.arc(p1.x + 32, p1.y + 32, 42, 0, Gfx.TAU); g.stroke();
+            g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.7)';
+            g.beginPath(); g.arc(p1.x + 32, p1.y + 32, 46, 0, Gfx.TAU); g.stroke();
           }
           if (enemyImg && enemyImg.complete) g.drawImage(enemyImg, p2.x, p2.y, 64, 64);
 
-          // Telegraph ⚠️ BLOKLA!
+          // Uyarı: ⚠️ BLOKLA!
           if (p2.windup > 0) {
-            g.fillStyle = '#ffd166'; g.font = '900 16px Outfit'; g.textAlign = 'center';
-            g.fillText('⚠️ BLOKLA!', p2.x + 32, p2.y - 12);
-            g.textAlign = 'left';
+            g.font = '900 14px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            const tw = g.measureText('⚠️ BLOKLA!').width + 18;
+            Gfx.rrect(g, p2.x + 32 - tw / 2, p2.y - 30, tw, 22, 11); g.fillStyle = 'rgba(15,23,42,0.92)'; g.fill();
+            g.lineWidth = 1.5; g.strokeStyle = '#ffd166'; g.stroke();
+            g.fillStyle = '#ffd166'; g.fillText('⚠️ BLOKLA!', p2.x + 32, p2.y - 19);
+            g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           }
 
-          // Projectiles
+          // Mermiler
           for (const pr of projs) {
             if (weaponImg && weaponImg.complete) g.drawImage(weaponImg, pr.x - 16, pr.y - 16, 32, 32);
-            else { g.fillStyle = '#00f5d4'; g.beginPath(); g.arc(pr.x, pr.y, 8, 0, Math.PI * 2); g.fill(); }
+            else { g.fillStyle = '#00f5d4'; g.beginPath(); g.arc(pr.x, pr.y, 8, 0, Gfx.TAU); g.fill(); }
           }
 
-          // Speech Bubble
+          // Konuşma balonu
           if (speechTimer > 0) {
-            g.fillStyle = 'rgba(15,23,42,0.92)';
-            g.fillRect(p1.x - 10, p1.y - 34, 175, 24);
-            g.fillStyle = '#ffffff'; g.font = 'bold 11px Outfit';
-            g.fillText(speechText.slice(0, 26), p1.x - 2, p1.y - 18);
+            g.font = 'bold 11px Outfit';
+            const txt = speechText.slice(0, 26);
+            const tw = Math.min(190, g.measureText(txt).width + 18);
+            const bx = Math.max(4, Math.min(w - tw - 4, p1.x - 10));
+            Gfx.rrect(g, bx, p1.y - 36, tw, 24, 10); g.fillStyle = 'rgba(15,23,42,0.94)'; g.fill();
+            g.lineWidth = 1.2; g.strokeStyle = 'rgba(0, 245, 212, 0.7)'; g.stroke();
+            g.fillStyle = '#ffffff'; g.fillText(txt, bx + 9, p1.y - 20);
           }
 
-          // Anime Ulti Cut-In Banner
+          // Anime ULTİ kesme sahnesi
           if (cutInTimer > 0) {
-            g.fillStyle = 'rgba(255, 46, 147, 0.88)';
-            g.fillRect(0, h * 0.36, w, 72);
-            g.fillStyle = '#ffd166'; g.font = '900 28px Space Grotesk'; g.textAlign = 'center';
-            g.fillText(`💥 ULTİ: ${hero.special.toUpperCase()}!`, w / 2, h * 0.36 + 46);
+            const cy = h * 0.36;
+            const cg = g.createLinearGradient(0, cy, w, cy + 72);
+            cg.addColorStop(0, 'rgba(255, 46, 147, 0.92)'); cg.addColorStop(1, 'rgba(139, 92, 246, 0.92)');
+            g.fillStyle = cg; g.fillRect(0, cy, w, 72);
+            g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(0, cy, w, 2); g.fillRect(0, cy + 70, w, 2);
+            g.fillStyle = '#ffd166'; g.font = '900 26px Space Grotesk'; g.textAlign = 'center';
+            g.fillText(`💥 ULTİ: ${hero.special.toUpperCase()}!`, w / 2, cy + 46);
             g.textAlign = 'left';
           }
         }
@@ -3651,45 +3923,70 @@
           document.getElementById('hudStat2').textContent = fever > 0 ? `🌈 FEVER (${fever.toFixed(1)}s)` : layer;
         },
         draw(g, w, h) {
-          // 4 Evolving Sky Layers
+
+          // 4 evrilen gökyüzü katmanı
           const grad = g.createLinearGradient(0, 0, 0, h);
-          if (score < 250) { grad.addColorStop(0, '#0284c7'); grad.addColorStop(1, '#38bdf8'); }
-          else if (score < 550) { grad.addColorStop(0, '#4c1d95'); grad.addColorStop(1, '#f97316'); }
-          else if (score < 900) { grad.addColorStop(0, '#0f172a'); grad.addColorStop(1, '#312e81'); }
+          if (score < 250) { grad.addColorStop(0, '#0369a1'); grad.addColorStop(1, '#7dd3fc'); }
+          else if (score < 550) { grad.addColorStop(0, '#4c1d95'); grad.addColorStop(0.65, '#db2777'); grad.addColorStop(1, '#fb923c'); }
+          else if (score < 900) { grad.addColorStop(0, '#0b1026'); grad.addColorStop(1, '#3b2a8a'); }
           else { grad.addColorStop(0, '#030712'); grad.addColorStop(1, '#1e1b4b'); }
           g.fillStyle = grad; g.fillRect(0, 0, w, h);
 
-          // Rings
+          // Paralaks bulut/nebula şeritleri (yarı saydam, ucuz)
+          const now = performance.now() / 1000;
+          g.fillStyle = score < 550 ? 'rgba(255,255,255,0.10)' : 'rgba(168, 85, 247, 0.10)';
+          for (let i = 0; i < 4; i++) {
+            const cx = ((i * 0.31 * w) - now * (26 + i * 9)) % (w + 220);
+            const x = cx < -220 ? cx + w + 220 : cx;
+            const y = h * (0.18 + i * 0.2);
+            Gfx.rrect(g, x, y, 160 + i * 20, 26 + i * 4, 14); g.fill();
+          }
+
+          // Halkalar: çift çizgi, ince parlak iç kenar
           for (const r of rings) {
-            g.strokeStyle = '#ffd166'; g.lineWidth = 4;
-            g.beginPath(); g.arc(r.x, r.y, r.r, 0, Math.PI * 2); g.stroke();
+            g.lineWidth = 5; g.strokeStyle = 'rgba(255, 209, 102, 0.3)';
+            g.beginPath(); g.arc(r.x, r.y, r.r + 1, 0, Gfx.TAU); g.stroke();
+            g.lineWidth = 2.5; g.strokeStyle = '#ffd166';
+            g.beginPath(); g.arc(r.x, r.y, r.r, 0, Gfx.TAU); g.stroke();
+            g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,0.85)';
+            g.beginPath(); g.arc(r.x, r.y, r.r - 2.5, Math.PI * 1.1, Math.PI * 1.6); g.stroke();
           }
-          // Hazards
+          // Engeller: iki tonlu küre + ince kenar
           for (const hz of hazards) {
-            g.fillStyle = '#ff2e93'; g.beginPath(); g.arc(hz.x, hz.y, hz.r, 0, Math.PI * 2); g.fill();
-            g.fillStyle = '#ffffff'; g.beginPath(); g.arc(hz.x - 4, hz.y - 4, 4, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.arc(hz.x, hz.y, hz.r, 0, Gfx.TAU);
+            g.fillStyle = '#be185d'; g.fill();
+            g.beginPath(); g.arc(hz.x - hz.r * 0.18, hz.y - hz.r * 0.18, hz.r * 0.78, 0, Gfx.TAU);
+            g.fillStyle = '#ff2e93'; g.fill();
+            g.beginPath(); g.arc(hz.x, hz.y, hz.r, 0, Gfx.TAU);
+            g.lineWidth = 1.5; g.strokeStyle = '#ffd1e8'; g.stroke();
+            g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(hz.x - hz.r * 0.35, hz.y - hz.r * 0.35, hz.r * 0.22, 0, Gfx.TAU); g.fill();
           }
-          // Bullets
-          g.fillStyle = '#00f5d4';
-          for (const b of bullets) g.fillRect(b.x, b.y - 3, 14, 6);
+          // Mermiler: yuvarlak uçlu lazer
+          for (const b of bullets) {
+            Gfx.rrect(g, b.x, b.y - 3, 16, 6, 3); g.fillStyle = '#00f5d4'; g.fill();
+            Gfx.rrect(g, b.x + 3, b.y - 1, 10, 2, 1); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fill();
+          }
 
-          // Boss
+          // Dev Boss
           if (boss) {
-            g.fillStyle = '#ff2e93';
-            g.beginPath(); g.arc(boss.x, boss.y, 42, 0, Math.PI * 2); g.fill();
-            g.fillStyle = '#ffd166'; g.font = 'bold 26px Outfit'; g.textAlign = 'center';
-            g.fillText('👾', boss.x, boss.y + 10); g.textAlign = 'left';
-            g.fillStyle = '#0f172a'; g.fillRect(boss.x - 36, boss.y - 56, 72, 8);
-            g.fillStyle = '#00f5d4'; g.fillRect(boss.x - 36, boss.y - 56, 72 * (boss.hp / boss.maxHp), 8);
+            const bgr = g.createRadialGradient(boss.x - 12, boss.y - 14, 4, boss.x, boss.y, 44);
+            bgr.addColorStop(0, '#ff8cc6'); bgr.addColorStop(1, '#9d174d');
+            g.beginPath(); g.arc(boss.x, boss.y, 42, 0, Gfx.TAU); g.fillStyle = bgr; g.fill();
+            g.lineWidth = 2; g.strokeStyle = '#ffd1e8'; g.stroke();
+            g.fillStyle = '#ffd166'; g.font = 'bold 26px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText('👾', boss.x, boss.y + 2); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+            Gfx.bar(g, boss.x - 36, boss.y - 58, 72, 8, boss.hp / boss.maxHp, '#00f5d4', '#22d3ee');
           }
 
-          // Hero
+          // Kahraman: jetpack izi + FEVER halesi
           if (fever > 0) {
-            g.strokeStyle = '#00f5d4'; g.lineWidth = 5;
-            g.beginPath(); g.arc(pl.x, pl.y, 30, 0, Math.PI * 2); g.stroke();
+            g.lineWidth = 3; g.strokeStyle = '#00f5d4';
+            g.beginPath(); g.arc(pl.x, pl.y, 30, 0, Gfx.TAU); g.stroke();
+            g.lineWidth = 1.5; g.strokeStyle = 'rgba(255, 46, 147, 0.8)';
+            g.beginPath(); g.arc(pl.x, pl.y, 35, now * 4, now * 4 + Math.PI * 1.2); g.stroke();
           }
           if (heroImg && heroImg.complete) g.drawImage(heroImg, pl.x - 24, pl.y - 24, 48, 48);
-          else { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(pl.x, pl.y, 20, 0, Math.PI * 2); g.fill(); }
+          else { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(pl.x, pl.y, 20, 0, Gfx.TAU); g.fill(); }
         }
       };
     }
@@ -3710,6 +4007,7 @@
       let dragging = false, dragPt = { x: anchor.x, y: anchor.y };
       let balls = []; // active launched heroes
       let blocks = [], targets = [];
+      let bgLayer = null; // gökyüzü + zemin, bir kez çizilir
 
       function buildStage(st) {
         blocks = []; targets = []; balls = []; shotsLeft = 4;
@@ -3861,61 +4159,91 @@
           document.getElementById('hudStat2').textContent = `Aşama ${stage} • Atış: ${shotsLeft}`;
         },
         draw(g, w, h) {
-          const bg = g.createLinearGradient(0, 0, 0, h);
-          bg.addColorStop(0, '#0b1026'); bg.addColorStop(1, '#1e293b');
-          g.fillStyle = bg; g.fillRect(0, 0, w, h);
 
-          // Ground
-          g.fillStyle = '#10b981'; g.fillRect(0, floorY, w, h - floorY);
+          if (Gfx.layerStale(bgLayer)) {
+            bgLayer = Gfx.layer(w, h, (b, lw, lh) => {
+              const sky = b.createLinearGradient(0, 0, 0, floorY);
+              sky.addColorStop(0, '#0b1026'); sky.addColorStop(1, '#27346b');
+              b.fillStyle = sky; b.fillRect(0, 0, lw, lh);
+              // Uzak tepeler
+              b.fillStyle = 'rgba(16, 185, 129, 0.16)';
+              b.beginPath(); b.moveTo(0, floorY);
+              for (let x = 0; x <= lw; x += 40) b.lineTo(x, floorY - 26 - Math.sin(x * 0.018) * 18 - Math.sin(x * 0.051) * 8);
+              b.lineTo(lw, floorY); b.closePath(); b.fill();
+              const gr = b.createLinearGradient(0, floorY, 0, lh);
+              gr.addColorStop(0, '#10b981'); gr.addColorStop(1, '#065f46');
+              b.fillStyle = gr; b.fillRect(0, floorY, lw, lh - floorY);
+              b.fillStyle = '#6ee7b7'; b.fillRect(0, floorY, lw, 2);
+              Gfx.vignette(b, lw, lh, 0.45);
+            });
+          }
+          g.drawImage(bgLayer, 0, 0, w, h);
 
-          // Slingshot fork
-          g.strokeStyle = '#92400e'; g.lineWidth = 8;
-          g.beginPath(); g.moveTo(anchor.x, floorY); g.lineTo(anchor.x, anchor.y); g.stroke();
+          // Sapan: Y çatal, yuvarlak uçlar
+          const forkW = 6;
+          g.lineCap = 'round';
+          g.lineWidth = forkW + 2; g.strokeStyle = '#451a03';
+          g.beginPath(); g.moveTo(anchor.x, floorY); g.lineTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x - 14, anchor.y - 4); g.moveTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
+          g.lineWidth = forkW; g.strokeStyle = '#b45309';
+          g.beginPath(); g.moveTo(anchor.x, floorY); g.lineTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x - 14, anchor.y - 4); g.moveTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
+          Gfx.shadow(g, anchor.x, floorY + 1, 12, 3);
 
-          // Rubber band + trajectory dots
+          // Lastik + yörünge noktaları
           if (dragging) {
-            g.strokeStyle = '#ff2e93'; g.lineWidth = 4;
-            g.beginPath(); g.moveTo(anchor.x, anchor.y); g.lineTo(dragPt.x, dragPt.y); g.stroke();
+            g.lineWidth = 3.5; g.strokeStyle = '#ff2e93';
+            g.beginPath(); g.moveTo(anchor.x - 14, anchor.y - 4); g.lineTo(dragPt.x, dragPt.y); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
             const vx = (anchor.x - dragPt.x) * 8.4, vy = (anchor.y - dragPt.y) * 8.4;
-            g.fillStyle = 'rgba(0, 245, 212, 0.7)';
             for (let s = 1; s <= 7; s++) {
               const dt = s * 0.08;
               const px = dragPt.x + vx * dt, py = dragPt.y + vy * dt + 0.5 * 680 * dt * dt;
-              g.beginPath(); g.arc(px, py, 4, 0, Math.PI * 2); g.fill();
+              g.fillStyle = `rgba(0, 245, 212, ${0.85 - s * 0.09})`;
+              g.beginPath(); g.arc(px, py, 4 - s * 0.3, 0, Gfx.TAU); g.fill();
             }
           }
+          g.lineCap = 'butt';
 
-          // Waiting hero on slingshot
+          // Sapandaki bekleyen kahraman
           if (balls.length === 0 && shotsLeft > 0) {
             const hx = dragging ? dragPt.x : anchor.x;
             const hy = dragging ? dragPt.y : anchor.y;
             if (heroImg && heroImg.complete) g.drawImage(heroImg, hx - ballR, hy - ballR, ballR * 2, ballR * 2);
           }
 
-          // Blocks
+          // Bloklar: malzemeye göre degrade, yuvarlak köşe, ince kenar
+          const r = Math.max(2, 4 * sc);
           for (const blk of blocks) {
             if (blk.hp <= 0) continue;
-            g.fillStyle = blk.type === 'tnt' ? '#ef4444' : blk.type === 'glass' ? '#38bdf8' : '#d97706';
-            g.fillRect(blk.x, blk.y, blk.w, blk.h);
-            g.strokeStyle = '#070914'; g.lineWidth = 2; g.strokeRect(blk.x, blk.y, blk.w, blk.h);
-            if (blk.type === 'tnt') {
+            if (blk.type === 'wood') {
+              Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#d97706', { top: '#f59e0b', bottom: '#92400e', edge: '#fcd34d', edgeW: 1.2 });
+              g.strokeStyle = 'rgba(120, 53, 15, 0.55)'; g.lineWidth = 1;
+              g.beginPath(); g.moveTo(blk.x + blk.w * 0.35, blk.y + 4); g.lineTo(blk.x + blk.w * 0.35, blk.y + blk.h - 4); g.stroke();
+              if (blk.hp === 1) { g.strokeStyle = 'rgba(15,23,42,0.6)'; g.beginPath(); g.moveTo(blk.x + 2, blk.y + blk.h * 0.4); g.lineTo(blk.x + blk.w * 0.6, blk.y + blk.h * 0.55); g.stroke(); }
+            } else if (blk.type === 'glass') {
+              Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#38bdf8', { top: 'rgba(186, 230, 253, 0.85)', bottom: 'rgba(56, 189, 248, 0.45)', edge: '#e0f2fe', edgeW: 1.2 });
+            } else {
+              Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#ef4444', { top: '#f87171', bottom: '#991b1b', edge: '#fecaca', edgeW: 1.3 });
               g.fillStyle = '#ffffff'; g.font = `900 ${Math.max(6, Math.round(blk.w * 0.32))}px Outfit`; g.textAlign = 'center';
               g.fillText('TNT', blk.x + blk.w / 2, blk.y + blk.h * 0.62); g.textAlign = 'left';
             }
           }
 
-          // Targets
+          // Hedefler
           for (const tg of targets) {
             if (!tg.alive) continue;
-            g.fillStyle = '#ff2e93'; g.beginPath(); g.arc(tg.x, tg.y, tg.r, 0, Math.PI * 2); g.fill();
-            g.fillStyle = '#ffffff'; g.font = 'bold 16px Outfit'; g.textAlign = 'center';
-            g.fillText('😈', tg.x, tg.y + 6); g.textAlign = 'left';
+            const tgr = g.createRadialGradient(tg.x - tg.r * 0.3, tg.y - tg.r * 0.3, 1, tg.x, tg.y, tg.r);
+            tgr.addColorStop(0, '#ff8cc6'); tgr.addColorStop(1, '#be185d');
+            g.beginPath(); g.arc(tg.x, tg.y, tg.r, 0, Gfx.TAU); g.fillStyle = tgr; g.fill();
+            g.lineWidth = 1.5; g.strokeStyle = '#ffd1e8'; g.stroke();
+            g.font = `bold ${Math.round(tg.r * 0.95)}px Outfit`; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText('😈', tg.x, tg.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           }
 
-          // Flying balls
+          // Uçan kahramanlar: yere yansıyan gölge ile
           for (const b of balls) {
+            const k = Math.max(0.2, 1 - (floorY - (b.y + b.r)) / 260);
+            Gfx.shadow(g, b.x, floorY + 1, b.r * 0.9 * k, 3.5 * k, 0.35 * k);
             if (heroImg && heroImg.complete) g.drawImage(heroImg, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
-            else { g.fillStyle = '#00f5d4'; g.beginPath(); g.arc(b.x, b.y, b.r, 0, Math.PI * 2); g.fill(); }
+            else { g.fillStyle = '#00f5d4'; g.beginPath(); g.arc(b.x, b.y, b.r, 0, Gfx.TAU); g.fill(); }
           }
         }
       };
