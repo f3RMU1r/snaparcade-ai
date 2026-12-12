@@ -105,6 +105,9 @@
       transform: scale(0.93);
     }
 
+    /* Mobil tarayıcılarda 100vh adres çubuğunu da sayar; destekleyen yerde görünür yüksekliği kullan */
+    @supports (height: 100dvh) { #audioMixerPanel { max-height: calc(100dvh - 84px); } }
+
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
     ::-webkit-scrollbar-thumb { background: rgba(0, 245, 212, 0.45); border-radius: 999px; }
@@ -152,7 +155,7 @@
         </div>
 
         <!-- Audio Mixer Trigger with Live 4-bar Mini EQ -->
-        <button id="mixerToggleBtn" onclick="toggleAudioMixer()" class="arcade-btn flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-400/40 hover:border-cyan-300 text-xs font-bold text-white shadow-md shadow-cyan-500/10">
+        <button id="mixerToggleBtn" onclick="toggleAudioMixer()" aria-controls="audioMixerPanel" aria-expanded="false" class="arcade-btn flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-400/40 hover:border-cyan-300 text-xs font-bold text-white shadow-md shadow-cyan-500/10">
           <div id="miniEq" class="eq-bars">
             <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
           </div>
@@ -166,68 +169,6 @@
         <!-- Live FPS/ms Pill Badge -->
         <span id="topFpsBadge" class="hidden lg:inline-flex items-center px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-emerald-500/40 text-[11px] font-mono text-emerald-300">60 FPS • 16.6ms</span>
 
-        <!-- ================= FLOATING STUDIO AUDIO MIXER PANEL ================= -->
-        <div id="audioMixerPanel" class="hidden absolute right-0 top-12 w-80 sm:w-96 glass-panel rounded-3xl p-4 border-2 border-cyan-400/40 shadow-2xl z-50">
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <span class="text-lg">🎛️</span>
-              <div>
-                <div class="font-display text-sm font-bold text-white leading-none">Stüdyo Ses Mikseri</div>
-                <div class="text-[10px] text-cyan-300 mt-0.5">Prosedürel Web Audio Synthwave Motoru</div>
-              </div>
-            </div>
-            <button onclick="toggleAudioMixer()" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">✖</button>
-          </div>
-
-          <!-- Play/Pause + Reverb Toggle -->
-          <div class="grid grid-cols-2 gap-2 mb-3">
-            <button id="mixerPlayBtn" onclick="toggleMusicPlay()" class="arcade-btn py-2 px-3 rounded-xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-xs">▶ Müziği Başlat</button>
-            <button id="mixerReverbBtn" onclick="toggleReverbFx()" class="arcade-btn py-2 px-3 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/60 text-fuchsia-200 font-bold text-xs">✨ Reverb & Eko: AÇIK</button>
-          </div>
-
-          <!-- Separate Smooth Sliders -->
-          <div class="space-y-2.5 bg-slate-900/80 p-3 rounded-2xl border border-white/10 mb-3">
-            <div>
-              <div class="flex justify-between text-[11px] font-bold mb-1">
-                <span class="text-cyan-300">🎵 Müzik Sesi</span>
-                <span id="musicVolVal" class="text-slate-300">72%</span>
-              </div>
-              <input id="musicVolSlider" type="range" min="0" max="100" value="72" oninput="setMusicVolume(this.value)" class="w-full accent-[#00f5d4] cursor-pointer" />
-            </div>
-            <div>
-              <div class="flex justify-between text-[11px] font-bold mb-1">
-                <span class="text-amber-300">🔊 Efekt (SFX) Sesi</span>
-                <span id="sfxVolVal" class="text-slate-300">85%</span>
-              </div>
-              <input id="sfxVolSlider" type="range" min="0" max="100" value="85" oninput="setSfxVolume(this.value)" class="w-full accent-[#ffd166] cursor-pointer" />
-            </div>
-          </div>
-
-          <!-- Jukebox / Track Selector -->
-          <div>
-            <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">📀 Jukebox / Parça Seçici</div>
-            <div id="jukeboxList" class="grid grid-cols-1 gap-1.5">
-              <button data-track="auto" onclick="selectJukeboxTrack('auto')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-cyan-500/20 border-cyan-400 text-cyan-200 flex items-center justify-between">
-                <span>🔄 Otomatik (Moda Göre)</span><span class="text-[10px] opacity-80">AKTİF</span>
-              </button>
-              <button data-track="lobby" onclick="selectJukeboxTrack('lobby')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
-                <span>🌃 1. Neon Chillwave (Lobi)</span><span class="text-[10px] text-slate-400">104 BPM</span>
-              </button>
-              <button data-track="platformer" onclick="selectJukeboxTrack('platformer')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
-                <span>🏃 2. Pixel Odyssey (Parkur)</span><span class="text-[10px] text-slate-400">128 BPM</span>
-              </button>
-              <button data-track="arena" onclick="selectJukeboxTrack('arena')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
-                <span>⚔️ 3. Cyber Kombat (Arena)</span><span class="text-[10px] text-slate-400">142 BPM</span>
-              </button>
-              <button data-track="sky" onclick="selectJukeboxTrack('sky')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
-                <span>🚀 4. Starlight Turbo (Gökyüzü)</span><span class="text-[10px] text-slate-400">136 BPM</span>
-              </button>
-              <button data-track="smash" onclick="selectJukeboxTrack('smash')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
-                <span>💥 5. Funky Demolition (Yıkım)</span><span class="text-[10px] text-slate-400">116 BPM</span>
-              </button>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   </header>
@@ -621,6 +562,70 @@
       </div>
     </section>
   </main>
+
+  <!-- ================= FLOATING STUDIO AUDIO MIXER PANEL =================
+       <header> dışında: header'daki backdrop-filter, içindeki fixed öğeyi header'a göre konumlandırırdı. -->
+  <div id="audioMixerPanel" role="dialog" aria-label="Stüdyo Ses Mikseri" class="hidden fixed left-1/2 -translate-x-1/2 top-16 w-[calc(100vw-24px)] max-w-sm max-h-[calc(100vh-84px)] overflow-y-auto overscroll-contain sm:left-auto sm:translate-x-0 sm:right-5 sm:w-96 glass-panel rounded-3xl p-4 border-2 border-cyan-400/40 shadow-2xl z-50">
+    <div class="flex items-center justify-between mb-3">
+      <div class="flex items-center gap-2">
+        <span class="text-lg">🎛️</span>
+        <div>
+          <div class="font-display text-sm font-bold text-white leading-none">Stüdyo Ses Mikseri</div>
+          <div class="text-[10px] text-cyan-300 mt-0.5">Prosedürel Web Audio Synthwave Motoru</div>
+        </div>
+      </div>
+      <button onclick="closeAudioMixer()" aria-label="Kapat" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">✖</button>
+    </div>
+
+    <!-- Play/Pause + Reverb Toggle -->
+    <div class="grid grid-cols-2 gap-2 mb-3">
+      <button id="mixerPlayBtn" onclick="toggleMusicPlay()" class="arcade-btn py-2 px-3 rounded-xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-xs">▶ Müziği Başlat</button>
+      <button id="mixerReverbBtn" onclick="toggleReverbFx()" class="arcade-btn py-2 px-3 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/60 text-fuchsia-200 font-bold text-xs">✨ Reverb & Eko: AÇIK</button>
+    </div>
+
+    <!-- Separate Smooth Sliders -->
+    <div class="space-y-2.5 bg-slate-900/80 p-3 rounded-2xl border border-white/10 mb-3">
+      <div>
+        <div class="flex justify-between text-[11px] font-bold mb-1">
+          <span class="text-cyan-300">🎵 Müzik Sesi</span>
+          <span id="musicVolVal" class="text-slate-300">72%</span>
+        </div>
+        <input id="musicVolSlider" type="range" min="0" max="100" value="72" oninput="setMusicVolume(this.value)" class="w-full accent-[#00f5d4] cursor-pointer" />
+      </div>
+      <div>
+        <div class="flex justify-between text-[11px] font-bold mb-1">
+          <span class="text-amber-300">🔊 Efekt (SFX) Sesi</span>
+          <span id="sfxVolVal" class="text-slate-300">85%</span>
+        </div>
+        <input id="sfxVolSlider" type="range" min="0" max="100" value="85" oninput="setSfxVolume(this.value)" class="w-full accent-[#ffd166] cursor-pointer" />
+      </div>
+    </div>
+
+    <!-- Jukebox / Track Selector -->
+    <div>
+      <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">📀 Jukebox / Parça Seçici</div>
+      <div id="jukeboxList" class="grid grid-cols-1 gap-1.5">
+        <button data-track="auto" onclick="selectJukeboxTrack('auto')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-cyan-500/20 border-cyan-400 text-cyan-200 flex items-center justify-between">
+          <span>🔄 Otomatik (Moda Göre)</span><span class="text-[10px] opacity-80">AKTİF</span>
+        </button>
+        <button data-track="lobby" onclick="selectJukeboxTrack('lobby')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
+          <span>🌃 1. Neon Chillwave (Lobi)</span><span class="text-[10px] text-slate-400">104 BPM</span>
+        </button>
+        <button data-track="platformer" onclick="selectJukeboxTrack('platformer')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
+          <span>🏃 2. Pixel Odyssey (Parkur)</span><span class="text-[10px] text-slate-400">128 BPM</span>
+        </button>
+        <button data-track="arena" onclick="selectJukeboxTrack('arena')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
+          <span>⚔️ 3. Cyber Kombat (Arena)</span><span class="text-[10px] text-slate-400">142 BPM</span>
+        </button>
+        <button data-track="sky" onclick="selectJukeboxTrack('sky')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
+          <span>🚀 4. Starlight Turbo (Gökyüzü)</span><span class="text-[10px] text-slate-400">136 BPM</span>
+        </button>
+        <button data-track="smash" onclick="selectJukeboxTrack('smash')" class="jb-btn text-left px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-900/80 border-white/10 text-slate-300 flex items-center justify-between">
+          <span>💥 5. Funky Demolition (Yıkım)</span><span class="text-[10px] text-slate-400">116 BPM</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= GEMINI API KEY MODAL ================= -->
   <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
@@ -1367,11 +1372,32 @@
       window.addEventListener(ev, () => SoundEngine.init(), { once: true });
     });
 
+    function setAudioMixerOpen(open) {
+      const panel = document.getElementById('audioMixerPanel');
+      if (!panel) return;
+      panel.classList.toggle('hidden', !open);
+      document.getElementById('mixerToggleBtn')?.setAttribute('aria-expanded', String(open));
+    }
+    function isAudioMixerOpen() {
+      const panel = document.getElementById('audioMixerPanel');
+      return !!panel && !panel.classList.contains('hidden');
+    }
     function toggleAudioMixer() {
       SoundEngine.init();
       SoundEngine.sfx('click');
-      document.getElementById('audioMixerPanel').classList.toggle('hidden');
+      setAudioMixerOpen(!isAudioMixerOpen());
     }
+    function closeAudioMixer() { setAudioMixerOpen(false); }
+
+    // Panel açıkken dışına dokununca veya ESC'ye basınca kapanır
+    document.addEventListener('pointerdown', (e) => {
+      if (!isAudioMixerOpen()) return;
+      if (e.target.closest('#audioMixerPanel, #mixerToggleBtn')) return; // açma butonu kendi toggle'ını yapar
+      closeAudioMixer();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isAudioMixerOpen()) closeAudioMixer();
+    });
     function toggleMusicPlay() { SoundEngine.toggleMusic(); }
     function toggleReverbFx() { SoundEngine.toggleReverb(); SoundEngine.sfx('click'); }
     function setMusicVolume(v) {
