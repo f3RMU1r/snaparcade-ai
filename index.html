@@ -348,12 +348,13 @@
             <p class="text-xs text-slate-300 leading-relaxed mb-4">
               Seçtiğin harita fotoğrafından kenar/parlaklık analiziyle gerçek platformlar çıkarır! Çift zıplama, duvardan sekme, Air-Dash, devriye düşmanlar ve alttan yükselen Neon Piksel Fırtınası.
             </p>
-            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-4">
+            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-2">
               <span class="text-slate-400">🏆 En Yüksek Skor</span>
               <span id="hsPlatformer" class="font-black text-[#ffd166]">0</span>
             </div>
+            <div id="lvl-platformer" class="mb-4" data-level-ui="platformer"></div>
           </div>
-          <button onclick="launchGame('platformer')" class="arcade-btn w-full py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-sm">🏃 PARKURA BAŞLA</button>
+          <button id="platformerPlayBtn" onclick="launchGame('platformer')" class="arcade-btn w-full py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-sm">🏃 PARKURA BAŞLA (Sv. 1)</button>
         </div>
 
         <!-- MODE 2: SÜPER GÜÇ ARENASI -->
@@ -365,16 +366,17 @@
             </div>
             <h3 class="font-display text-xl font-bold text-white mb-1">Süper Güç Arenası</h3>
             <p class="text-xs text-slate-300 leading-relaxed mb-4">
-              Gerçek zamanlı 2D aksiyon dövüşü! Silah fırlatma, zamanlamalı <strong class="text-amber-300">⚠️ BLOKLA! Parry</strong>, hitstop efekti, düşen sandıklar, anime ULTİ Cut-In ve 3 turlu Turnuva!
+              Gerçek zamanlı 2D aksiyon dövüşü! Silah fırlatma, zamanlamalı <strong class="text-amber-300">⚠️ BLOKLA! Parry</strong>, hitstop, düşen sandıklar, anime ULTİ Cut-In ve 50 katlı <strong>Arena Kulesi</strong> (her 5 katta Boss)!
             </p>
-            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-4">
+            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-2">
               <span class="text-slate-400">🏆 Toplam Galibiyet</span>
               <span id="hsArena" class="font-black text-[#ffd166]">0</span>
             </div>
+            <div id="lvl-arena" class="mb-4" data-level-ui="arena"></div>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button onclick="launchGame('arena', { tournament: false })" class="arcade-btn py-3 rounded-2xl bg-gradient-to-r from-[#ff2e93] to-rose-500 text-white font-black text-xs sm:text-sm">⚔️ 1v1 Hızlı Maç</button>
-            <button onclick="launchGame('arena', { tournament: true })" class="arcade-btn py-3 rounded-2xl bg-gradient-to-r from-[#ffd166] to-orange-500 text-slate-950 font-black text-xs sm:text-sm">🏆 3 Tur Turnuva</button>
+            <button id="arenaTowerBtn" onclick="launchGame('arena', { tower: true })" class="arcade-btn py-3 rounded-2xl bg-gradient-to-r from-[#ffd166] to-orange-500 text-slate-950 font-black text-xs sm:text-sm">🏆 Kule (Sv. 1/50)</button>
+            <button onclick="launchGame('arena', { quick: true })" class="arcade-btn py-3 rounded-2xl bg-gradient-to-r from-[#ff2e93] to-rose-500 text-white font-black text-xs sm:text-sm">⚔️ Hızlı 1v1</button>
           </div>
         </div>
 
@@ -387,14 +389,18 @@
             </div>
             <h3 class="font-display text-xl font-bold text-white mb-1">Gökyüzü Hücumu</h3>
             <p class="text-xs text-slate-300 leading-relaxed mb-4">
-              4 evrilen gökyüzü katmanında (Gündüz → Gün Batımı → Neon Gece → Uzay) süzül! Kombo halkalarıyla <strong>FEVER MODU</strong> aç, müziği hızlandır ve her 600 puanda Dev Boss'u yen!
+              4 evrilen gökyüzü katmanında süzül! Kombo halkalarıyla <strong>FEVER MODU</strong> aç. <strong>Seferde</strong> hedef mesafeyi tamamlayıp bölüm Boss'unu yen; <strong>Sonsuz Modda</strong> her 600 puanda Dev Boss gelir!
             </p>
-            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-4">
+            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-2">
               <span class="text-slate-400">🏆 En Yüksek Skor</span>
               <span id="hsSky" class="font-black text-[#ffd166]">0</span>
             </div>
+            <div id="lvl-sky" class="mb-4" data-level-ui="sky"></div>
           </div>
-          <button onclick="launchGame('sky')" class="arcade-btn w-full py-3 rounded-2xl bg-gradient-to-r from-[#ffd166] to-orange-500 text-slate-950 font-black text-sm">🚀 UÇUŞA GEÇ</button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="skyCampaignBtn" onclick="launchGame('sky', { campaign: true })" class="arcade-btn py-3 rounded-2xl bg-gradient-to-r from-[#ffd166] to-orange-500 text-slate-950 font-black text-xs sm:text-sm">🚀 Sefer (Sv. 1/50)</button>
+            <button onclick="launchGame('sky', { endless: true })" class="arcade-btn py-3 rounded-2xl bg-slate-800 border border-amber-400/50 text-amber-200 font-black text-xs sm:text-sm">♾️ Sonsuz Mod</button>
+          </div>
         </div>
 
         <!-- MODE 4: FİZİK YIKIM — SAPAN ARENASI -->
@@ -408,12 +414,13 @@
             <p class="text-xs text-slate-300 leading-relaxed mb-4">
               Kahramanını sapanla gerip fırlat! Ahşap, cam ve taş kuleleri, zincirleme patlayan <strong>TNT sandıklarını</strong> yık! Havadayken tıkla/Space ile <strong>3'lü Bölünme</strong> gücünü patlat!
             </p>
-            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-4">
+            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-2">
               <span class="text-slate-400">🏆 En Yüksek Skor</span>
               <span id="hsSmash" class="font-black text-[#ffd166]">0</span>
             </div>
+            <div id="lvl-smash" class="mb-4" data-level-ui="smash"></div>
           </div>
-          <button onclick="launchGame('smash')" class="arcade-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm">💥 SAPANI GER VE YIK</button>
+          <button id="smashPlayBtn" onclick="launchGame('smash')" class="arcade-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm">💥 SAPANI GER VE YIK (Sv. 1)</button>
         </div>
       </div>
     </section>
@@ -499,6 +506,7 @@
         <div class="flex items-center gap-2">
           <button onclick="exitActiveGame()" class="arcade-btn px-3 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-xs font-bold text-slate-200">← Oyunlar</button>
           <span id="hudModeTitle" class="font-display text-sm sm:text-base font-bold text-white">🏃 Fotoğraf Parkuru</span>
+          <span id="hudLevel" class="hidden px-2 py-0.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/60 text-[11px] sm:text-xs font-black text-fuchsia-100 whitespace-nowrap">Sv. 1/50</span>
         </div>
 
         <div id="platformerExtras" class="hidden flex items-center gap-2">
@@ -650,7 +658,9 @@
     <div class="w-full max-w-md glass-panel rounded-3xl p-6 border-2 border-cyan-400/50 text-center shadow-2xl">
       <div id="rewEmoji" class="text-5xl mb-1">🏆</div>
       <h3 id="rewTitle" class="font-display text-2xl font-bold text-white">HARİKA OYUN!</h3>
-      <p id="rewSub" class="text-xs text-slate-300 mt-1 mb-4">Ödüllerin kahramanına aktarıldı.</p>
+      <p id="rewSub" class="text-xs text-slate-300 mt-1 mb-3">Ödüllerin kahramanına aktarıldı.</p>
+      <div id="rewStars" class="hidden text-3xl leading-none mb-3 tracking-widest" aria-label="Yıldız"></div>
+      <div id="rewChampion" class="hidden mb-3 px-3 py-2 rounded-2xl bg-gradient-to-r from-[#ffd166] via-[#ff2e93] to-[#00f5d4] text-slate-950 text-sm font-black animate-pulse">👑 50/50 USTA ŞAMPİYON!</div>
 
       <div class="grid grid-cols-3 gap-2 mb-4">
         <div class="bg-slate-900/90 rounded-2xl p-2.5 border border-white/10">
@@ -678,9 +688,10 @@
         <div id="rewLevelUpNote" class="hidden text-[11px] font-black text-[#ffd166] mt-1.5 text-center animate-bounce">🎉 SEVİYE ATLADIN! Tüm istatistikler +3 arttı!</div>
       </div>
 
-      <div class="grid grid-cols-2 gap-2.5">
-        <button onclick="replayGame()" class="arcade-btn py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-xs sm:text-sm">🔄 Tekrar Oyna</button>
-        <button onclick="closeRewardToConsole()" class="arcade-btn py-3 rounded-2xl bg-slate-800 border border-white/15 text-white font-bold text-xs sm:text-sm">🎮 Oyunlara Dön</button>
+      <button id="rewMainBtn" onclick="rewardMainAction()" class="arcade-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-sm">🔄 Tekrar Oyna</button>
+      <div class="grid grid-cols-2 gap-2 mt-2">
+        <button id="rewReplayBtn" onclick="replayGame()" class="arcade-btn py-2 rounded-xl bg-slate-800 border border-white/15 text-slate-200 font-bold text-xs">🔄 Tekrar</button>
+        <button onclick="closeRewardToConsole()" class="arcade-btn py-2 rounded-xl bg-slate-800 border border-white/15 text-slate-200 font-bold text-xs">🎮 Oyunlar</button>
       </div>
     </div>
   </div>
@@ -1721,10 +1732,109 @@
       activeWeaponId: 'starter_weapon',
       colFilter: 'all',
       highScores: { platformer: 0, arena: 0, sky: 0, smash: 0 },
+      levelProgress: { platformer: 1, arena: 1, sky: 1, smash: 1 }, // açık en yüksek seviye (1..50)
+      selectedLevel: { platformer: 1, arena: 1, sky: 1, smash: 1 }, // oynanacak seviye
+      levelStars: { platformer: {}, arena: {}, sky: {}, smash: {} }, // seviye -> 1..3 yıldız
+      champions: {},
       quests: JSON.parse(JSON.stringify(DEFAULT_QUESTS)),
       lastMode: 'platformer',
       lastOpts: {}
     };
+
+    /* ---- SEVİYE SİSTEMİ (4 mod x 50 seviye) ---- */
+    const LEVEL_MODES = ['platformer', 'arena', 'sky', 'smash'];
+    const MAX_LEVEL = 50;
+
+    // Mulberry32: küçük, hızlı, tohumlanabilir PRNG. Aynı tohum => aynı sayı dizisi.
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    // Mod + seviye numarasından deterministik üreteç: her seviye her açılışta aynı tasarımı üretir
+    function levelRng(mode, level) {
+      let h = 2166136261;
+      for (const ch of `${mode}:${level}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+      return mulberry32(h >>> 0);
+    }
+    const clampLevel = (n, max = MAX_LEVEL) => Math.max(1, Math.min(max, Math.floor(Number(n) || 1)));
+
+    // Eski kayıtlarla geriye dönük uyum: eksik/bozuk alanlar varsayılanla tamamlanır, diğer veriler korunur
+    function ensureLevelState() {
+      const lp = (state.levelProgress && typeof state.levelProgress === 'object') ? state.levelProgress : {};
+      const sl = (state.selectedLevel && typeof state.selectedLevel === 'object') ? state.selectedLevel : {};
+      const ls = (state.levelStars && typeof state.levelStars === 'object') ? state.levelStars : {};
+      state.levelProgress = {}; state.selectedLevel = {}; state.levelStars = {};
+      LEVEL_MODES.forEach((m) => {
+        state.levelProgress[m] = clampLevel(lp[m]);
+        state.selectedLevel[m] = clampLevel(sl[m], state.levelProgress[m]);
+        const stars = {};
+        const src = (ls[m] && typeof ls[m] === 'object') ? ls[m] : {};
+        Object.keys(src).forEach((k) => {
+          const lv = Number(k), st = Math.floor(Number(src[k]));
+          if (lv >= 1 && lv <= MAX_LEVEL && st >= 1) stars[lv] = Math.min(3, st);
+        });
+        state.levelStars[m] = stars;
+      });
+      if (!state.champions || typeof state.champions !== 'object') state.champions = {};
+      if (!state.highScores || typeof state.highScores !== 'object') state.highScores = {};
+      LEVEL_MODES.forEach((m) => { state.highScores[m] = Number(state.highScores[m]) || 0; });
+    }
+    function levelStarTotal(mode) {
+      return Object.values(state.levelStars[mode] || {}).reduce((a, b) => a + b, 0);
+    }
+    // Hangi oyun başlatma seçenekleri seviyeli oynanıştır
+    function isLevelRun(mode, opts = {}) {
+      if (mode === 'platformer' || mode === 'smash') return true;
+      if (mode === 'arena') return !!opts.tower || (!opts.quick && !opts.tournament);
+      if (mode === 'sky') return !!opts.campaign;
+      return false;
+    }
+    const isBossLevel = (lv) => lv % 5 === 0;
+
+    function changeLevel(mode, delta) {
+      const max = state.levelProgress[mode];
+      const next = Math.max(1, Math.min(max, state.selectedLevel[mode] + delta));
+      if (next === state.selectedLevel[mode]) return;
+      state.selectedLevel[mode] = next;
+      SoundEngine.sfx('click');
+      saveState();
+      renderLevelUI();
+    }
+
+    function renderLevelUI() {
+      LEVEL_MODES.forEach((m) => {
+        const slot = document.getElementById(`lvl-${m}`);
+        if (!slot) return;
+        const prog = state.levelProgress[m], sel = state.selectedLevel[m], stars = levelStarTotal(m);
+        const selStars = state.levelStars[m][sel] || 0;
+        const boss = (m === 'arena' || m === 'smash' || m === 'platformer') && isBossLevel(sel);
+        const btn = 'w-8 h-8 shrink-0 rounded-lg bg-slate-800 border border-white/15 text-base font-black leading-none text-slate-100 disabled:opacity-30 disabled:cursor-not-allowed';
+        slot.innerHTML = `
+          <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl text-xs">
+            <div class="min-w-0">
+              <div class="font-black text-white whitespace-nowrap">Seviye ${prog} / ${MAX_LEVEL}</div>
+              <div class="text-[11px] font-bold text-amber-300 whitespace-nowrap">⭐ ${stars}/${MAX_LEVEL * 3}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0" role="group" aria-label="Seviye seçici">
+              <button class="${btn}" onclick="changeLevel('${m}', -1)" aria-label="Önceki seviye" ${sel <= 1 ? 'disabled' : ''}>&lt;</button>
+              <div class="w-[58px] text-center leading-tight">
+                <div class="font-black text-cyan-200 whitespace-nowrap">Sv. ${sel}</div>
+                <div class="text-[10px] text-amber-300 whitespace-nowrap">${boss ? '👑 BOSS' : (selStars ? '⭐'.repeat(selStars) : '—')}</div>
+              </div>
+              <button class="${btn}" onclick="changeLevel('${m}', 1)" aria-label="Sonraki seviye" ${sel >= prog ? 'disabled' : ''}>&gt;</button>
+            </div>
+          </div>`;
+      });
+      const t = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      t('platformerPlayBtn', `🏃 PARKURA BAŞLA (Sv. ${state.selectedLevel.platformer})`);
+      t('arenaTowerBtn', `🏆 Kule (Sv. ${state.selectedLevel.arena}/${MAX_LEVEL})`);
+      t('skyCampaignBtn', `🚀 Sefer (Sv. ${state.selectedLevel.sky}/${MAX_LEVEL})`);
+      t('smashPlayBtn', `💥 SAPANI GER VE YIK (Sv. ${state.selectedLevel.smash})`);
+    }
 
     /* ---- KALICI KAYIT: hafif durum localStorage'da, kart görselleri IndexedDB'de ----
        localStorage ~5 MB ile sınırlı; base64 kart görselleri onu hızla doldurur. Görseller
@@ -1888,6 +1998,7 @@
       }
 
       state.cards.forEach((c) => { if (!c.img) c.img = makePlaceholderImg(); });
+      ensureLevelState(); // seviye alanları eski kayıtlarda yoksa varsayılanla tamamlanır
 
       const needsImgSync = idbReady && state.cards.some((c) => !(STARTER_SPRITES[c.id] && !c.custom) && persistedImgs.get(c.id) !== c.img);
       if (migratedCount === false && needsImgSync) saveState(); // eski satır içi (inline) görselleri IndexedDB'ye taşı
@@ -2035,6 +2146,7 @@
       document.getElementById('hsArena').textContent = state.highScores.arena;
       document.getElementById('hsSky').textContent = state.highScores.sky;
       document.getElementById('hsSmash').textContent = state.highScores.smash;
+      renderLevelUI();
     }
 
     function progressQuest(id, val, mode = 'add') {
@@ -2954,9 +3066,18 @@
       const myToken = ++launchToken;
       SoundEngine.init();
       SoundEngine.sfx('click');
+      document.getElementById('rewardModal').classList.add('hidden');
+      // Seviyeli oynanış: seviye 1..açık en yüksek seviye arasında sabitlenir
+      const levelRun = isLevelRun(mode, opts);
+      const level = levelRun ? clampLevel(opts.level ?? state.selectedLevel[mode], state.levelProgress[mode]) : null;
+      opts = { ...opts, level };
+      if (levelRun) state.selectedLevel[mode] = level;
       state.lastMode = mode;
       state.lastOpts = opts;
       switchTab('game');
+      const hudLevel = document.getElementById('hudLevel');
+      hudLevel.classList.toggle('hidden', !levelRun);
+      if (levelRun) hudLevel.textContent = `Sv. ${level}/${MAX_LEVEL}${isBossLevel(level) && mode !== 'sky' ? ' 👑' : ''}`;
       SoundEngine.setTrack(mode);
       SoundEngine.setIntensity(0);
 
@@ -2969,10 +3090,10 @@
         document.getElementById('hudModeTitle').textContent = '🏃 Fotoğraf Parkuru';
       } else if (mode === 'arena') {
         document.getElementById('ctrlArena').classList.remove('hidden');
-        document.getElementById('hudModeTitle').textContent = opts.tournament ? '🏆 3 Tur Turnuva' : '⚔️ Süper Güç Arenası';
+        document.getElementById('hudModeTitle').textContent = levelRun ? '🏆 Arena Kulesi' : '⚔️ Hızlı 1v1';
       } else if (mode === 'sky') {
         document.getElementById('ctrlSky').classList.remove('hidden');
-        document.getElementById('hudModeTitle').textContent = '🚀 Gökyüzü Hücumu';
+        document.getElementById('hudModeTitle').textContent = levelRun ? '🚀 Gökyüzü Seferi' : '♾️ Sonsuz Mod';
       } else if (mode === 'smash') {
         document.getElementById('ctrlSmash').classList.remove('hidden');
         document.getElementById('hudModeTitle').textContent = '💥 Fizik Yıkım — Sapan Arenası';
@@ -2989,10 +3110,10 @@
       // Oyunlar mantıksal (CSS) pikselde kurulur; piksel tamponu boyutu (dpr) fiziği etkilemez
       const LW = canvasCss.w, LH = canvasCss.h;
       let game = null;
-      if (mode === 'platformer') game = createPlatformerGame(LW, LH);
+      if (mode === 'platformer') game = createPlatformerGame(LW, LH, opts);
       if (mode === 'arena') game = createArenaGame(LW, LH, opts);
-      if (mode === 'sky') game = createSkyGame(LW, LH);
-      if (mode === 'smash') game = createSmashGame(LW, LH);
+      if (mode === 'sky') game = createSkyGame(LW, LH, opts);
+      if (mode === 'smash') game = createSmashGame(LW, LH, opts);
       game.worldW = LW;
       game.worldH = LH;
       currentGame = game;
@@ -3010,7 +3131,9 @@
       switchTab('console');
     }
 
-    function finishGame(won, score, modeName, subtitle) {
+    let rewardAction = { type: 'replay' };
+    // extra: { stars: 1..3 (seviyeli galibiyette), goldMult: Boss çarpanı }
+    function finishGame(won, score, modeName, subtitle, extra = {}) {
       stopGameLoop();
       currentGame = null;
       SoundEngine.setIntensity(0);
@@ -3024,8 +3147,28 @@
         state.highScores[mode] = score;
       }
 
-      const goldEarn = Math.max(10, Math.round(score / 18) + (won ? 25 : 8));
-      const xpEarn = Math.max(15, Math.round(score / 12) + (won ? 35 : 12));
+      // ---- Seviye ilerlemesi ----
+      const level = state.lastOpts && state.lastOpts.level;
+      const levelRun = !!level;
+      let stars = 0, unlocked = false, champion = false, championBonus = 0;
+      if (levelRun && won) {
+        stars = Math.max(1, Math.min(3, Math.round(extra.stars || 1)));
+        const prev = state.levelStars[mode][level] || 0;
+        if (stars > prev) state.levelStars[mode][level] = stars;
+        if (level === state.levelProgress[mode] && level < MAX_LEVEL) {
+          state.levelProgress[mode] = level + 1;
+          unlocked = true;
+        }
+        if (level < MAX_LEVEL) state.selectedLevel[mode] = Math.min(level + 1, state.levelProgress[mode]);
+        if (level === MAX_LEVEL) {
+          champion = true;
+          if (!state.champions[mode]) { state.champions[mode] = true; championBonus = 500; } // bonus yalnızca ilk şampiyonlukta
+        }
+      }
+
+      const goldMult = extra.goldMult || 1;
+      const goldEarn = Math.round(Math.max(10, Math.round(score / 18) + (won ? 25 : 8)) * goldMult) + championBonus;
+      const xpEarn = Math.max(15, Math.round(score / 12) + (won ? 35 : 12)) + (championBonus ? 300 : 0);
       state.gold += goldEarn;
       state.rankXp += xpEarn;
 
@@ -3059,7 +3202,50 @@
         document.getElementById('rewXpBar').style.width = `${pct}%`;
       }
       document.getElementById('rewLevelUpNote').classList.toggle('hidden', !leveledUp);
+
+      // Yıldızlar, şampiyonluk ve ana buton
+      const starsEl = document.getElementById('rewStars');
+      starsEl.classList.toggle('hidden', !(levelRun && won));
+      if (levelRun && won) { starsEl.textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars); starsEl.setAttribute('aria-label', `${stars} yıldız`); }
+      document.getElementById('rewChampion').classList.toggle('hidden', !champion);
+      if (champion) {
+        document.getElementById('rewEmoji').textContent = '👑';
+        document.getElementById('rewTitle').textContent = '50/50 USTA ŞAMPİYON!';
+        document.getElementById('rewChampion').textContent = championBonus
+          ? `👑 50/50 USTA ŞAMPİYON! Bonus: +${championBonus} 🪙 ve +300 XP`
+          : '👑 50/50 USTA ŞAMPİYON! (Bonus ilk şampiyonlukta verildi)';
+      } else if (levelRun) {
+        document.getElementById('rewTitle').textContent = won ? `SV. ${level} TAMAMLANDI!` : `SV. ${level} BAŞARISIZ`;
+        if (unlocked) document.getElementById('rewSub').textContent = `${subtitle || ''} Sv. ${level + 1} açıldı!`.trim();
+      }
+      const mainBtn = document.getElementById('rewMainBtn');
+      if (levelRun && won && level < MAX_LEVEL) {
+        rewardAction = { type: 'next', level: level + 1 };
+        mainBtn.textContent = `▶ Sonraki Seviye (Sv. ${level + 1})`;
+      } else if (levelRun && won) {
+        rewardAction = { type: 'console' };
+        mainBtn.textContent = '🏆 Oyunlara Dön';
+      } else if (levelRun) {
+        rewardAction = { type: 'replay' };
+        mainBtn.textContent = `🔄 Tekrar Dene (Sv. ${level})`;
+      } else {
+        rewardAction = { type: 'replay' };
+        mainBtn.textContent = '🔄 Tekrar Oyna';
+      }
+      document.getElementById('rewReplayBtn').classList.toggle('invisible', rewardAction.type === 'replay');
       document.getElementById('rewardModal').classList.remove('hidden');
+    }
+
+    function rewardMainAction() {
+      const a = rewardAction;
+      if (a.type === 'next') {
+        document.getElementById('rewardModal').classList.add('hidden');
+        launchGame(state.lastMode, { ...state.lastOpts, level: a.level });
+      } else if (a.type === 'console') {
+        closeRewardToConsole();
+      } else {
+        replayGame();
+      }
     }
 
     function replayGame() {
@@ -3278,8 +3464,10 @@
       return { platforms, enemyPlats: [platforms[2], platforms[4]], portalPlat: platforms[6], photoCount: 0, fillers: 0 };
     }
 
-    function createPlatformerGame(W, H) {
+    function createPlatformerGame(W, H, opts = {}) {
       progressQuest('q_play_plat', 1);
+      const L = clampLevel(opts.level || 1);
+      const rng = levelRng('platformer', L);
       const hero = getActiveHero();
       const heroImg = getCardImage(hero);
       const mapCard = getActiveMap();
@@ -3299,15 +3487,69 @@
         showToast('🗺️ Fotoğrafta yeterli kenar bulunamadı, standart parkur yüklendi.');
       }
       const platforms = layout.platforms;
-
-      const stars = platforms.slice(1).map((p) => ({ x: p.x + p.w * 0.5, y: p.y - 26, got: false }));
-      const enemies = layout.enemyPlats.map((p, i) => ({
-        x: p.x + 20, y: p.y - 24, vx: i % 2 === 0 ? 85 : -95, minX: p.x, maxX: p.x + p.w - 26, alive: true
-      }));
       const pp = layout.portalPlat;
-      const portal = { x: pp.x + pp.w * 0.7, y: pp.y - 34, r: 24 };
+      const ground = platforms[0];
 
-      const pl = { x: 46, y: H - 72, w: 38, h: 38, vx: 0, vy: 0, jumps: 0, onGround: false, dashCd: 0, dashTimer: 0, facing: 1, squash: 1 };
+      // Yıldızlar yalnızca sabit platformlarda (hareketliler aşağıda sonradan eklenir)
+      const stars = platforms.slice(1).map((p) => ({ x: p.x + p.w * 0.5, y: p.y - 26, got: false }));
+
+      // ---- Seviye: düşmanlar (sayı ve hız artar, tavanlı) ----
+      const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      const enemyCount = Math.min(4, 1 + Math.floor((L - 1) / 8));
+      const enemySpeed = Math.min(190, 80 + L * 2.4);
+      const enemyCands = shuffle(platforms.filter((p) => p !== ground && p !== pp && !p.filler && p.w >= 90));
+      const enemyPlats = enemyCands.slice(0, enemyCount);
+      const enemies = enemyPlats.map((p) => {
+        const dir = rng() < 0.5 ? -1 : 1;
+        return { x: p.x + 10 + rng() * Math.max(0, p.w - 46), y: p.y - 24, vx: dir * enemySpeed, minX: p.x, maxX: p.x + p.w - 26, alive: true };
+      });
+
+      // ---- Sv. 16+: kırılgan platformlar (1.1 sn titrer, kaybolur, 2.5 sn sonra geri gelir) ----
+      const fragileCount = L >= 16 ? (L >= 32 ? 2 : 1) : 0;
+      shuffle(platforms.filter((p) => p !== ground && p !== pp && !enemyPlats.includes(p))).slice(0, fragileCount)
+        .forEach((p) => { p.fragile = true; p.fstate = 'idle'; p.ftimer = 0; });
+
+      // ---- Sv. 6+: yatay hareketli platformlar (ek platform: mevcut yolu bozmaz) ----
+      const movingCount = L >= 6 ? (L >= 20 ? 2 : 1) : 0;
+      const topSafe = Math.max(80, H * 0.14);
+      const anchors = shuffle(platforms.filter((p) => p !== ground && p.y - 64 > topSafe));
+      let placedMoving = 0;
+      for (let i = 0; i < anchors.length && placedMoving < movingCount; i++) {
+        const a = anchors[i];
+        const mw = 92;
+        // Uygun konum arayışı: farklı yükseklik ve hareket genişliklerini sırayla dene;
+        // gidip geldiği aralıkta 36px'ten yakın başka platform olmayan ilk konumu kullan
+        let spot = null;
+        for (const off of [64, 52, 78, 92]) {
+          const my = a.y - off;
+          if (my < topSafe) continue;
+          for (const amp of [50 + rng() * 60, 40, 28]) {
+            const cx = Math.max(mw / 2 + amp, Math.min(W - mw / 2 - amp, a.x + a.w / 2 + (rng() - 0.5) * 120));
+            const sweep0 = cx - mw / 2 - amp, sweep1 = cx + mw / 2 + amp;
+            if (!platforms.some((q) => q !== a && Math.abs(q.y - my) < 36 && q.x < sweep1 && q.x + q.w > sweep0)) { spot = { cx, amp, my }; break; }
+          }
+          if (spot) break;
+        }
+        if (!spot) continue;
+        const { cx, amp } = spot;
+        placedMoving++;
+        platforms.push({
+          x: cx - mw / 2, y: spot.my, w: mw, h: 12, col: '#38bdf8', moving: true,
+          minX: cx - mw / 2 - amp, maxX: cx - mw / 2 + amp, vx: (rng() < 0.5 ? -1 : 1) * Math.min(120, 55 + L * 1.3), dx: 0
+        });
+      }
+
+      // ---- Her 5. seviye: portal kilitli, tüm yıldızlar toplanınca açılır ----
+      const portal = { x: pp.x + pp.w * 0.7, y: pp.y - 34, r: 24, locked: L % 5 === 0 };
+      let lockHintT = 0;
+
+      // ---- Fırtına hızı: seviyeyle artar ama tavanlı; ayrıca portala tırmanmak için en az
+      // 14 sn (kilitli seviyede 22 sn) bırakacak şekilde parkurun yüksekliğine göre sınırlanır ----
+      const climb = (H + 40) - portal.y;
+      const minClimbTime = portal.locked ? 22 : 14;
+      const stormSpeed = Math.min(16 + L * 0.6, 34, climb / minClimbTime);
+
+      const pl = { x: 46, y: H - 72, w: 38, h: 38, vx: 0, vy: 0, jumps: 0, onGround: false, dashCd: 0, dashTimer: 0, facing: 1, squash: 1, standOn: null };
       let stormY = H + 40;
       let score = 0;
       let t = 0;
@@ -3338,13 +3580,47 @@
       bindTouchBtn('pBtnJump', 'Space', doJump);
       bindTouchBtn('pBtnDash', 'ShiftLeft', doDash);
 
+      const starRating = () => {
+        const got = stars.filter((s) => s.got).length, frac = stars.length ? got / stars.length : 1;
+        return frac >= 1 ? 3 : frac >= 0.6 ? 2 : 1;
+      };
+
       return {
+        debug() {
+          return {
+            level: L, W, H, platforms: platforms.length, photo: layout.photoCount, fillers: layout.fillers,
+            enemies: enemies.length, moving: platforms.filter((p) => p.moving).length, fragile: platforms.filter((p) => p.fragile).length,
+            locked: portal.locked, stars: stars.length, portal: { x: portal.x, y: portal.y }, stormSpeed: +stormSpeed.toFixed(1),
+            inBounds: platforms.every((p) => p.x >= -0.5 && p.x + p.w <= W + 0.5 && (p.moving ? p.minX >= -0.5 && p.maxX + p.w <= W + 0.5 : true))
+              && portal.x - portal.r >= 0 && portal.x + portal.r <= W && portal.y - portal.r >= 0
+          };
+        },
         onKeyDown(code) {
           if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') doJump();
           if (code === 'ShiftLeft' || code === 'ShiftRight') doDash();
         },
         update(dt) {
           t += dt;
+          if (lockHintT > 0) lockHintT -= dt;
+          // Hareketli platformlar ve üstündeki oyuncu
+          for (const p of platforms) {
+            if (!p.moving) continue;
+            const ox = p.x;
+            p.x += p.vx * dt;
+            if (p.x < p.minX) { p.x = p.minX; p.vx = Math.abs(p.vx); }
+            if (p.x > p.maxX) { p.x = p.maxX; p.vx = -Math.abs(p.vx); }
+            p.dx = p.x - ox;
+          }
+          if (pl.standOn && pl.standOn.moving && pl.onGround) pl.x += pl.standOn.dx;
+          // Kırılgan platform zamanlayıcıları
+          for (const p of platforms) {
+            if (!p.fragile || p.fstate === 'idle') continue;
+            p.ftimer -= dt;
+            if (p.ftimer <= 0) {
+              if (p.fstate === 'shaking') { p.fstate = 'gone'; p.ftimer = 2.5; ParticlePool.burst(p.x + p.w / 2, p.y + 6, '#94a3b8', 10, 140, 300); }
+              else { p.fstate = 'idle'; p.ftimer = 0; }
+            }
+          }
           if (pl.dashCd > 0) pl.dashCd -= dt;
           pl.squash += (1 - pl.squash) * Math.min(1, dt * 10);
 
@@ -3366,7 +3642,9 @@
 
           const wasOnGround = pl.onGround;
           pl.onGround = false;
+          pl.standOn = null;
           for (const p of platforms) {
+            if (p.fragile && p.fstate === 'gone') continue;
             if (pl.vy >= 0 && pl.x + pl.w > p.x + 4 && pl.x < p.x + p.w - 4 &&
                 pl.y + pl.h >= p.y && pl.y + pl.h - pl.vy * dt <= p.y + 14) {
               pl.y = p.y - pl.h;
@@ -3374,6 +3652,8 @@
               if (!wasOnGround && !pl.onGround) pl.squash = 0.78; // sadece havadan yere inişte ezilme
               pl.onGround = true;
               pl.jumps = 0;
+              pl.standOn = p;
+              if (p.fragile && p.fstate === 'idle') { p.fstate = 'shaking'; p.ftimer = 1.1; }
             }
           }
 
@@ -3406,24 +3686,36 @@
             }
           }
 
-          // Rising Neon Pixel Storm
+          // Rising Neon Pixel Storm (seviyeye göre, tavanlı hız)
           if (document.getElementById('stormToggle').checked) {
-            stormY -= 22 * dt;
+            stormY -= stormSpeed * dt;
             if (pl.y + pl.h > stormY + 12) {
               finishGame(false, score, 'Fotoğraf Parkuru', 'Neon Piksel Fırtınasına yakalandın!');
               return;
             }
           }
 
+          // Kilitli portal: tüm yıldızlar toplanınca açılır
+          if (portal.locked && stars.every((s) => s.got)) {
+            portal.locked = false;
+            SoundEngine.sfx('parry');
+            ParticlePool.burst(portal.x, portal.y, '#00f5d4', 20, 220, 0);
+            showToast('🔓 Portal açıldı!');
+          }
           // Portal Win
           if (Math.hypot(pl.x + pl.w / 2 - portal.x, pl.y + pl.h / 2 - portal.y) < 36) {
-            score += 450;
-            finishGame(true, score, 'Fotoğraf Parkuru', 'Çıkış portalına ulaştın!');
-            return;
+            if (portal.locked) {
+              if (lockHintT <= 0) { showToast('🔒 Portal kilitli: önce tüm yıldızları topla!'); lockHintT = 2.5; }
+            } else {
+              score += 450 + L * 20;
+              finishGame(true, score, 'Fotoğraf Parkuru', 'Çıkış portalına ulaştın!', { stars: starRating() });
+              return;
+            }
           }
 
           document.getElementById('hudStat1').textContent = `Skor: ${score}`;
-          document.getElementById('hudStat2').textContent = `Yıldız: ${stars.filter((s) => s.got).length}/${stars.length}`;
+          const lockTxt = (L % 5 === 0) ? (portal.locked ? ' 🔒' : ' 🔓') : '';
+          document.getElementById('hudStat2').textContent = `⭐ ${stars.filter((s) => s.got).length}/${stars.length}${lockTxt}`;
         },
         draw(g, w, h) {
 
@@ -3447,8 +3739,28 @@
           // Platformlar: yuvarlak köşe, degrade, ince neon kenar
           for (const p of platforms) {
             const r = Math.min(7, p.h / 2);
+            if (p.fragile) {
+              if (p.fstate === 'gone') {
+                // Geri gelecek platformun silik hayaleti
+                g.setLineDash([5, 5]); Gfx.rrect(g, p.x, p.y, p.w, p.h, r);
+                g.lineWidth = 1.2; g.strokeStyle = 'rgba(226,232,240,0.28)'; g.stroke(); g.setLineDash([]);
+                continue;
+              }
+              const shake = p.fstate === 'shaking' ? Math.sin(t * 70) * 1.8 : 0;
+              g.save(); g.translate(shake, 0);
+              if (p.fstate === 'shaking') g.globalAlpha = 0.55 + 0.45 * Math.max(0, p.ftimer / 1.1);
+              Gfx.slab(g, p.x, p.y, p.w, p.h, r, '#f59e0b', { top: 'rgba(253, 230, 138, 0.95)', bottom: 'rgba(180, 83, 9, 0.6)', edge: '#fde68a', edgeW: 1.2 });
+              g.strokeStyle = 'rgba(120, 53, 15, 0.8)'; g.lineWidth = 1.2; g.beginPath();
+              for (let cx = p.x + 14; cx < p.x + p.w - 8; cx += 26) { g.moveTo(cx, p.y + 1); g.lineTo(cx + 5, p.y + p.h * 0.55); g.lineTo(cx - 2, p.y + p.h - 1); }
+              g.stroke(); g.restore(); g.globalAlpha = 1;
+              continue;
+            }
             if (p.filler) Gfx.slab(g, p.x, p.y, p.w, p.h, r, '#94a3b8', { top: 'rgba(148,163,184,0.85)', bottom: 'rgba(71,85,105,0.6)', edge: 'rgba(226,232,240,0.7)', edgeW: 1 });
             else Gfx.slab(g, p.x, p.y, p.w, p.h, r, p.col);
+            if (p.moving) {
+              g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '900 10px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
+              g.fillText('‹ ›', p.x + p.w / 2, p.y + p.h / 2 + 0.5); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+            }
           }
           // Yıldızlar: altın jeton + ince hale
           for (const s of stars) {
@@ -3477,8 +3789,12 @@
           const pr = portal.r + Math.sin(t * 6) * 2.5;
           const pg = g.createRadialGradient(portal.x, portal.y, 2, portal.x, portal.y, pr);
           pg.addColorStop(0, 'rgba(255,255,255,0.75)'); pg.addColorStop(0.45, 'rgba(0,245,212,0.45)'); pg.addColorStop(1, 'rgba(139,92,246,0.15)');
-          g.beginPath(); g.arc(portal.x, portal.y, pr, 0, Gfx.TAU); g.fillStyle = pg; g.fill();
-          g.lineWidth = 3; g.strokeStyle = '#00f5d4'; g.stroke();
+          g.beginPath(); g.arc(portal.x, portal.y, pr, 0, Gfx.TAU); g.fillStyle = portal.locked ? 'rgba(71, 85, 105, 0.55)' : pg; g.fill();
+          g.lineWidth = 3; g.strokeStyle = portal.locked ? '#94a3b8' : '#00f5d4'; g.stroke();
+          if (portal.locked) {
+            g.font = '900 18px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillStyle = '#ffffff'; g.fillText('🔒', portal.x, portal.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+          }
           g.lineWidth = 2; g.strokeStyle = '#ff2e93';
           g.beginPath(); g.arc(portal.x, portal.y, pr + 5, t * 2.4, t * 2.4 + Math.PI * 0.6); g.stroke();
           g.beginPath(); g.arc(portal.x, portal.y, pr + 5, t * 2.4 + Math.PI, t * 2.4 + Math.PI * 1.6); g.stroke();
@@ -3518,19 +3834,39 @@
        ========================================================================= */
     function createArenaGame(W, H, opts = {}) {
       const hero = getActiveHero();
+      const tower = !!opts.level;           // Arena Kulesi (seviyeli) mi, Hızlı 1v1 mi
+      const L = tower ? clampLevel(opts.level) : 1;
+      const rng = levelRng('arena', L);
+      const boss = tower && isBossLevel(L);
       const others = state.cards.filter((c) => c.role === 'hero' && c.id !== hero.id);
-      const enemyCard = others[Math.floor(Math.random() * others.length)] || hero;
+      const enemyCard = others[Math.floor((tower ? rng() : Math.random()) * others.length)] || hero;
+      // Seviye dengesi (tavanlı): rakip HP, hız, saldırı temposu, hasar; parry penceresi daralır
+      const T = {
+        enemyHp: tower ? Math.round((100 + L * 8) * (boss ? 1.25 : 1)) : 120,
+        playerHp: tower ? 120 + Math.round(L * 1.6) : 120,
+        approach: tower ? Math.min(270, 150 + L * 2.4) : 155,
+        attackCd: tower ? Math.max(0.85, 1.7 - L * 0.018) : 1.65,
+        windup: tower ? Math.max(0.42, 0.52 - L * 0.002) : 0.52,
+        parryWindow: tower ? Math.max(0.36, 0.62 - L * 0.005) : 0.38,
+        enemyDmg: tower ? Math.round(14 + L * 0.24) : 16,
+        shoots: tower && L >= 10,
+        shotEvery: Math.max(2.2, 4.6 - L * 0.05),
+        shotSpeed: Math.min(420, 260 + L * 3),
+        shotDmg: Math.round(8 + L * 0.12),
+        enemySize: boss ? 84 : 64
+      };
       const heroImg = getCardImage(hero);
       const enemyImg = getCardImage(enemyCard);
       const weaponImg = getCardImage(getActiveWeapon());
 
       const floorY = H - 46;
-      const p1 = { x: W * 0.22, y: floorY - 64, vx: 0, vy: 0, hp: 120, maxHp: 120, ult: 0, parry: 0, atkCd: 0, specCd: 0, facing: 1 };
-      const p2 = { x: W * 0.74, y: floorY - 64, vx: 0, vy: 0, hp: 120, maxHp: 120, windup: 0, aiCd: 1.0, facing: -1 };
+      const p1 = { x: W * 0.22, y: floorY - 64, vx: 0, vy: 0, hp: T.playerHp, maxHp: T.playerHp, ult: 0, parry: 0, atkCd: 0, specCd: 0, facing: 1 };
+      const p2 = { x: W * 0.74, y: floorY - 64, vx: 0, vy: 0, hp: T.enemyHp, maxHp: T.enemyHp, windup: 0, aiCd: 1.0, facing: -1, shotT: T.shotEvery };
       const projs = [];
       let crate = { x: W * 0.5, y: -40, active: false, timer: 5 };
-      let round = 1, maxRounds = opts.tournament ? 3 : 1, wins = 0;
+      let round = 1, maxRounds = (!tower && opts.tournament) ? 3 : 1, wins = 0;
       let hitstop = 0, cutInTimer = 0, speechText = hero.quote, speechTimer = 2.6;
+      if (boss) speechText = `👑 BOSS: ${enemyCard.name}!`;
       let bgLayer = null; // arena arka planı + zemin, bir kez çizilir
 
       function doAttack() {
@@ -3555,7 +3891,7 @@
       }
       function doParry() {
         if (p1.parry > 0) return;
-        p1.parry = 0.38;
+        p1.parry = T.parryWindow;
         SoundEngine.sfx('click');
       }
       function doUlti() {
@@ -3579,6 +3915,7 @@
       bindTouchBtn('aBtnUlt', 'KeyU', doUlti);
 
       return {
+        debug() { return { level: L, tower, boss, enemyHp: p2.maxHp, playerHp: p1.maxHp, parryWindow: T.parryWindow, shoots: T.shoots, approach: T.approach, attackCd: T.attackCd }; },
         onKeyDown(code) {
           if ((code === 'ArrowUp' || code === 'KeyW' || code === 'Space') && p1.y >= floorY - 65) { p1.vy = -500; SoundEngine.sfx('jump'); }
           if (code === 'KeyJ') doAttack();
@@ -3605,13 +3942,13 @@
           const dist = p1.x - p2.x;
           p2.facing = dist >= 0 ? 1 : -1;
           p2.vx *= 0.88;
-          if (Math.abs(dist) > 78 && p2.windup <= 0) p2.vx = p2.facing * 155;
+          if (Math.abs(dist) > 78 && p2.windup <= 0) p2.vx = p2.facing * T.approach;
           p2.x = Math.max(10, Math.min(W - 74, p2.x + p2.vx * dt));
 
           p2.aiCd -= dt;
           if (p2.aiCd <= 0 && Math.abs(dist) < 105 && p2.windup <= 0) {
-            p2.windup = 0.52; // Telegraph ⚠️ BLOKLA!
-            p2.aiCd = 1.65;
+            p2.windup = T.windup; // Telegraph ⚠️ BLOKLA!
+            p2.aiCd = T.attackCd * (0.85 + (tower ? rng() : Math.random()) * 0.3);
           }
           if (p2.windup > 0) {
             p2.windup -= dt;
@@ -3627,10 +3964,20 @@
                 speechText = '🛡️ MÜKEMMEL PARRY!';
                 speechTimer = 1.6;
               } else {
-                p1.hp -= 16;
+                p1.hp -= T.enemyDmg;
                 SoundEngine.sfx('hit');
                 ParticlePool.burst(p1.x + 32, p1.y + 32, '#ff2e93', 12, 200, 220);
               }
+            }
+          }
+
+          // Sv. 10+: rakip zaman zaman enerji mermisi atar (zıplayarak atlat ya da parry ile engelle)
+          if (T.shoots && p2.windup <= 0) {
+            p2.shotT -= dt;
+            if (p2.shotT <= 0 && Math.abs(dist) > 70) {
+              p2.shotT = T.shotEvery * (0.8 + rng() * 0.4);
+              projs.push({ x: p2.x + 32, y: floorY - 36, vx: p2.facing * T.shotSpeed, owner: 2 });
+              SoundEngine.sfx('laser');
             }
           }
 
@@ -3639,6 +3986,19 @@
             const pr = projs[i];
             pr.x += pr.vx * dt;
             if (pr.x < -30 || pr.x > W + 30) { projs.splice(i, 1); continue; }
+            if (pr.owner === 2 && Math.abs(pr.x - (p1.x + 32)) < 30 && Math.abs(pr.y - (p1.y + 32)) < 30) {
+              if (p1.parry > 0) {
+                p1.ult = Math.min(100, p1.ult + 10);
+                SoundEngine.sfx('parry');
+                ParticlePool.burst(pr.x, pr.y, '#00f5d4', 12, 200, 0);
+              } else {
+                p1.hp -= T.shotDmg;
+                SoundEngine.sfx('hit');
+                ParticlePool.burst(pr.x, pr.y, '#ff2e93', 10, 180, 120);
+              }
+              projs.splice(i, 1);
+              continue;
+            }
             if (pr.owner === 1 && Math.abs(pr.x - (p2.x + 32)) < 36 && Math.abs(pr.y - (p2.y + 32)) < 42) {
               p2.hp -= 11;
               p1.ult = Math.min(100, p1.ult + 12);
@@ -3671,17 +4031,23 @@
               round++; p2.hp = p2.maxHp + round * 15; p1.hp = Math.min(p1.maxHp, p1.hp + 35);
               SoundEngine.sfx('win');
               speechText = `🏆 TUR ${round} BAŞLIYOR!`; speechTimer = 1.8;
+            } else if (tower) {
+              const hpFrac = Math.max(0, p1.hp) / p1.maxHp;
+              const stars = hpFrac > 0.6 ? 3 : hpFrac > 0.3 ? 2 : 1;
+              finishGame(true, 300 + L * 25 + Math.round(hpFrac * 200), 'Arena Kulesi',
+                `${boss ? '👑 Boss ' : ''}${enemyCard.name} nakavt edildi!${boss ? ' (2x altın)' : ''}`, { stars, goldMult: boss ? 2 : 1 });
+              return;
             } else {
               finishGame(true, 400 + wins * 250, 'Süper Güç Arenası', `${enemyCard.name} nakavt edildi!`);
               return;
             }
           } else if (p1.hp <= 0) {
-            finishGame(false, wins * 200 + 80, 'Süper Güç Arenası', `${enemyCard.name} bu raundu kazandı!`);
+            finishGame(false, tower ? 40 + L * 5 : wins * 200 + 80, tower ? 'Arena Kulesi' : 'Süper Güç Arenası', `${enemyCard.name} bu raundu kazandı!`);
             return;
           }
 
           document.getElementById('hudStat1').textContent = `ULTİ: %${Math.round(p1.ult)}`;
-          document.getElementById('hudStat2').textContent = `Tur: ${round}/${maxRounds}`;
+          document.getElementById('hudStat2').textContent = tower ? `Rakip: ${Math.max(0, Math.ceil(p2.hp))}` : `Tur: ${round}/${maxRounds}`;
         },
         draw(g, w, h) {
 
@@ -3721,7 +4087,8 @@
 
           // Dövüşçüler (zemin gölgesiyle; havadayken gölge küçülür)
           const shade = (fx, fy) => { const k = Math.max(0.35, 1 - (floorY - (fy + 64)) / 200); Gfx.shadow(g, fx + 32, floorY + 1, 24 * k, 4.5 * k, 0.38 * k); };
-          shade(p1.x, p1.y); shade(p2.x, p2.y);
+          shade(p1.x, p1.y);
+          { const k = Math.max(0.35, 1 - (floorY - (p2.y + 64)) / 200); Gfx.shadow(g, p2.x + 32, floorY + 1, (T.enemySize * 0.38) * k, 5 * k, 0.4 * k); }
           if (heroImg && heroImg.complete) g.drawImage(heroImg, p1.x, p1.y, 64, 64);
           if (p1.parry > 0) {
             g.lineWidth = 3; g.strokeStyle = '#00f5d4';
@@ -3729,7 +4096,18 @@
             g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,0.7)';
             g.beginPath(); g.arc(p1.x + 32, p1.y + 32, 46, 0, Gfx.TAU); g.stroke();
           }
-          if (enemyImg && enemyImg.complete) g.drawImage(enemyImg, p2.x, p2.y, 64, 64);
+          const es = T.enemySize, ex = p2.x + 32 - es / 2, ey = p2.y + 64 - es;
+          if (boss) {
+            // Boss aurası: dönen çift halka (shadowBlur yok)
+            const tt = performance.now() / 1000;
+            g.lineWidth = 3; g.strokeStyle = 'rgba(255, 209, 102, 0.85)';
+            g.beginPath(); g.arc(p2.x + 32, ey + es / 2, es * 0.62, tt * 2, tt * 2 + Math.PI * 1.3); g.stroke();
+            g.lineWidth = 2; g.strokeStyle = 'rgba(255, 46, 147, 0.8)';
+            g.beginPath(); g.arc(p2.x + 32, ey + es / 2, es * 0.7, -tt * 1.6, -tt * 1.6 + Math.PI * 1.1); g.stroke();
+            g.font = '900 16px Outfit'; g.textAlign = 'center'; g.fillStyle = '#ffd166';
+            g.fillText('👑', p2.x + 32, ey - 4); g.textAlign = 'left';
+          }
+          if (enemyImg && enemyImg.complete) g.drawImage(enemyImg, ex, ey, es, es);
 
           // Uyarı: ⚠️ BLOKLA!
           if (p2.windup > 0) {
@@ -3743,6 +4121,13 @@
 
           // Mermiler
           for (const pr of projs) {
+            if (pr.owner === 2) {
+              // Rakibin enerji mermisi
+              g.beginPath(); g.arc(pr.x, pr.y, 10, 0, Gfx.TAU); g.fillStyle = 'rgba(255, 46, 147, 0.35)'; g.fill();
+              g.beginPath(); g.arc(pr.x, pr.y, 6, 0, Gfx.TAU); g.fillStyle = '#ff2e93'; g.fill();
+              g.lineWidth = 1.5; g.strokeStyle = '#ffd1e8'; g.stroke();
+              continue;
+            }
             if (weaponImg && weaponImg.complete) g.drawImage(weaponImg, pr.x - 16, pr.y - 16, 32, 32);
             else { g.fillStyle = '#00f5d4'; g.beginPath(); g.arc(pr.x, pr.y, 8, 0, Gfx.TAU); g.fill(); }
           }
@@ -3776,13 +4161,28 @@
     /* =========================================================================
        12. GAME MODE 3: GÖKYÜZÜ HÜCUMU (SKY RUSH + FEVER + DEV BOSS)
        ========================================================================= */
-    function createSkyGame(W, H) {
+    function createSkyGame(W, H, opts = {}) {
       const hero = getActiveHero();
       const heroImg = getCardImage(hero);
+      const campaign = !!opts.level;          // Sefer (seviyeli) mi, Sonsuz Mod mu
+      const L = campaign ? clampLevel(opts.level) : 1;
+      const rng = levelRng('sky', L);
+      const C = {
+        targetDist: 220 + L * 25,
+        bossHp: 8 + Math.floor(L * 0.8),
+        bossFire: Math.max(0.6, 1.1 - L * 0.01),
+        multiShot: L >= 15,
+        hazardSpeed: 260 + Math.min(160, L * 3.2),
+        spawnEvery: Math.max(0.5, 0.78 - L * 0.005)
+      };
       const pl = { x: W * 0.18, y: H * 0.45, vy: 0, r: 22, dashTimer: 0, dashCd: 0 };
       const rings = [], hazards = [], bullets = [];
-      let boss = null, nextBossScore = 600;
+      let boss = null, nextBossScore = 600, bossSpawned = false;
       let score = 0, combo = 0, fever = 0, spawnT = 0, shootT = 0, skyQuestSaved = false;
+      let dist = 0, ringsSpawned = 0, ringsGot = 0;
+      const rnd = () => (campaign ? rng() : Math.random());
+      // Gökyüzü katmanı: Seferde ilerlemeye, Sonsuz Modda skora göre evrilir
+      const phase = () => (campaign ? Math.min(1, dist / C.targetDist) * 1000 : score);
 
       function doDash() {
         if (pl.dashCd > 0) return;
@@ -3805,10 +4205,12 @@
       skyCv.onpointerup = skyCv.onpointercancel = () => { touchThrust = false; };
 
       return {
+        debug() { return { level: L, campaign, targetDist: C.targetDist, bossHp: C.bossHp, multiShot: C.multiShot, hazardSpeed: C.hazardSpeed }; },
         onBlur() { touchThrust = false; },
         onKeyDown(code) { if (code === 'ShiftLeft' || code === 'ShiftRight') doDash(); },
         update(dt) {
           score += dt * (fever > 0 ? 48 : 24);
+          if (campaign && !bossSpawned) dist = Math.min(C.targetDist, dist + dt * 24);
           // Save quest progress once when crossing 300, not every frame (each save writes the whole state to localStorage)
           if (!skyQuestSaved && score >= 300) { skyQuestSaved = true; progressQuest('q_sky_300', Math.floor(score), 'max'); }
 
@@ -3838,8 +4240,16 @@
             }
           }
 
-          // Spawn Boss every 600 points
-          if (!boss && score >= nextBossScore) {
+          // Boss: Seferde hedef mesafe dolunca bir kez; Sonsuz Modda her 600 puanda
+          if (!boss && campaign && !bossSpawned && dist >= C.targetDist) {
+            bossSpawned = true;
+            boss = { x: W - 95, y: H * 0.5, vy: 110 + Math.min(80, L * 1.5), hp: C.bossHp, maxHp: C.bossHp, fireT: 1.2 };
+            hazards.length = 0; // Boss sahnesi temiz başlasın
+            SoundEngine.setIntensity(1);
+            SoundEngine.sfx('ulti');
+            showToast(`👾 SV. ${L} BOSS'U GELDİ!`);
+          }
+          if (!boss && !campaign && score >= nextBossScore) {
             boss = { x: W - 95, y: H * 0.5, vy: 110, hp: 14, maxHp: 14, fireT: 1.0 };
             nextBossScore += 600;
             SoundEngine.setIntensity(1);
@@ -3850,9 +4260,10 @@
           // Spawn Rings & Hazards
           spawnT -= dt;
           if (spawnT <= 0) {
-            spawnT = boss ? 1.1 : 0.72;
-            rings.push({ x: W + 30, y: 50 + Math.random() * (H - 100), r: 18 });
-            if (!boss) hazards.push({ x: W + 40, y: 40 + Math.random() * (H - 80), r: 17, vx: -270 - Math.min(180, score * 0.15) });
+            spawnT = boss ? 1.1 : (campaign ? C.spawnEvery : 0.72);
+            rings.push({ x: W + 30, y: 50 + rnd() * (H - 100), r: 18 });
+            ringsSpawned++;
+            if (!boss) hazards.push({ x: W + 40, y: 40 + rnd() * (H - 80), r: 17, vx: campaign ? -C.hazardSpeed : -270 - Math.min(180, score * 0.15) });
           }
 
           for (let i = rings.length - 1; i >= 0; i--) {
@@ -3861,6 +4272,7 @@
             if (Math.hypot(pl.x - r.x, pl.y - r.y) < pl.r + r.r) {
               rings.splice(i, 1);
               combo++;
+              ringsGot++;
               score += fever > 0 ? 70 : 35;
               SoundEngine.sfx('coin');
               ParticlePool.burst(r.x, r.y, '#ffd166', 10, 160, 0);
@@ -3876,6 +4288,7 @@
           for (let i = hazards.length - 1; i >= 0; i--) {
             const hz = hazards[i];
             hz.x += hz.vx * dt;
+            if (hz.vy) { hz.y += hz.vy * dt; if (hz.y < 20 || hz.y > H - 20) hz.vy *= -1; }
             if (Math.hypot(pl.x - hz.x, pl.y - hz.y) < pl.r + hz.r - 4) {
               if (fever > 0 || pl.dashTimer > 0) {
                 hazards.splice(i, 1);
@@ -3883,10 +4296,10 @@
                 SoundEngine.sfx('hit');
                 ParticlePool.burst(hz.x, hz.y, '#00f5d4', 12, 200, 0);
               } else {
-                finishGame(false, Math.floor(score), 'Gökyüzü Hücumu', 'Gökyüzü engeline çarptın!');
+                finishGame(false, Math.floor(score), campaign ? 'Gökyüzü Seferi' : 'Gökyüzü Hücumu', 'Gökyüzü engeline çarptın!');
                 return;
               }
-            } else if (hz.x < -40) hazards.splice(i, 1);
+            } else if (hz.x < -40 || hz.x > W + 80) hazards.splice(i, 1);
           }
 
           if (boss) {
@@ -3894,8 +4307,13 @@
             if (boss.y < 60 || boss.y > H - 60) boss.vy *= -1;
             boss.fireT -= dt;
             if (boss.fireT <= 0) {
-              boss.fireT = 0.95;
-              hazards.push({ x: boss.x - 36, y: boss.y, r: 14, vx: -340 });
+              boss.fireT = campaign ? C.bossFire : 0.95;
+              if (campaign && C.multiShot) {
+                // Sv. 15+: yelpaze şeklinde 3'lü atış; aralar geçilebilir
+                [-1, 0, 1].forEach((k) => hazards.push({ x: boss.x - 36, y: boss.y, r: 12, vx: -320, vy: k * 95 }));
+              } else {
+                hazards.push({ x: boss.x - 36, y: boss.y, r: 14, vx: -340 });
+              }
             }
             for (let i = bullets.length - 1; i >= 0; i--) {
               const b = bullets[i];
@@ -3911,6 +4329,13 @@
                   SoundEngine.sfx('tnt');
                   boss = null;
                   if (fever <= 0) SoundEngine.setIntensity(0);
+                  if (campaign) {
+                    // Sefer: Boss yenilince bölüm zaferle biter
+                    const frac = ringsSpawned ? ringsGot / ringsSpawned : 1;
+                    const stars = frac >= 0.7 ? 3 : frac >= 0.4 ? 2 : 1;
+                    finishGame(true, Math.floor(score) + L * 20, 'Gökyüzü Seferi', `Sv. ${L} Boss'u yenildi!`, { stars });
+                    return;
+                  }
                   showToast('🏆 DEV BOSS YENİLDİ! +350 Puan!');
                   break;
                 }
@@ -3918,23 +4343,27 @@
             }
           }
 
-          const layer = score < 250 ? '☀️ Gündüz' : score < 550 ? '🌅 Gün Batımı' : score < 900 ? '🌃 Neon Gece' : '🌌 Uzay';
-          document.getElementById('hudStat1').textContent = `Skor: ${Math.floor(score)}`;
+          const ph = phase();
+          const layer = ph < 250 ? '☀️ Gündüz' : ph < 550 ? '🌅 Gün Batımı' : ph < 900 ? '🌃 Neon Gece' : '🌌 Uzay';
+          document.getElementById('hudStat1').textContent = campaign
+            ? (boss ? `👾 Boss: ${boss.hp}/${boss.maxHp}` : `Mesafe: ${Math.floor(dist)}/${C.targetDist} m`)
+            : `Skor: ${Math.floor(score)}`;
           document.getElementById('hudStat2').textContent = fever > 0 ? `🌈 FEVER (${fever.toFixed(1)}s)` : layer;
         },
         draw(g, w, h) {
 
           // 4 evrilen gökyüzü katmanı
           const grad = g.createLinearGradient(0, 0, 0, h);
-          if (score < 250) { grad.addColorStop(0, '#0369a1'); grad.addColorStop(1, '#7dd3fc'); }
-          else if (score < 550) { grad.addColorStop(0, '#4c1d95'); grad.addColorStop(0.65, '#db2777'); grad.addColorStop(1, '#fb923c'); }
-          else if (score < 900) { grad.addColorStop(0, '#0b1026'); grad.addColorStop(1, '#3b2a8a'); }
+          const ph = phase();
+          if (ph < 250) { grad.addColorStop(0, '#0369a1'); grad.addColorStop(1, '#7dd3fc'); }
+          else if (ph < 550) { grad.addColorStop(0, '#4c1d95'); grad.addColorStop(0.65, '#db2777'); grad.addColorStop(1, '#fb923c'); }
+          else if (ph < 900) { grad.addColorStop(0, '#0b1026'); grad.addColorStop(1, '#3b2a8a'); }
           else { grad.addColorStop(0, '#030712'); grad.addColorStop(1, '#1e1b4b'); }
           g.fillStyle = grad; g.fillRect(0, 0, w, h);
 
           // Paralaks bulut/nebula şeritleri (yarı saydam, ucuz)
           const now = performance.now() / 1000;
-          g.fillStyle = score < 550 ? 'rgba(255,255,255,0.10)' : 'rgba(168, 85, 247, 0.10)';
+          g.fillStyle = ph < 550 ? 'rgba(255,255,255,0.10)' : 'rgba(168, 85, 247, 0.10)';
           for (let i = 0; i < 4; i++) {
             const cx = ((i * 0.31 * w) - now * (26 + i * 9)) % (w + 220);
             const x = cx < -220 ? cx + w + 220 : cx;
@@ -3978,6 +4407,15 @@
             Gfx.bar(g, boss.x - 36, boss.y - 58, 72, 8, boss.hp / boss.maxHp, '#00f5d4', '#22d3ee');
           }
 
+          // Sefer ilerleme çubuğu (üstte)
+          if (campaign && !boss) {
+            const bw = Math.min(260, w - 40), bx = (w - bw) / 2;
+            Gfx.bar(g, bx, 12, bw, 10, dist / C.targetDist, '#ffd166', '#ff2e93');
+            g.font = '900 10px Outfit'; g.textAlign = 'center'; g.fillStyle = '#ffffff';
+            g.fillText(dist >= C.targetDist ? "👾 BOSS!" : `🏁 ${Math.floor(dist)} / ${C.targetDist} m`, w / 2, 36);
+            g.textAlign = 'left';
+          }
+
           // Kahraman: jetpack izi + FEVER halesi
           if (fever > 0) {
             g.lineWidth = 3; g.strokeStyle = '#00f5d4';
@@ -3994,7 +4432,7 @@
     /* =========================================================================
        13. GAME MODE 4: FİZİK YIKIM — SAPAN ARENASI (SLINGSHOT + TNT + 3x SPLIT)
        ========================================================================= */
-    function createSmashGame(W, H) {
+    function createSmashGame(W, H, opts = {}) {
       const hero = getActiveHero();
       const heroImg = getCardImage(hero);
       // Dar (dikey telefon) ekranlar için ölçek: 700px ve üstünde 1, 320px'te ~0.55
@@ -4003,35 +4441,145 @@
       const floorY = H - 32;
       const ballR = Math.round(20 * Math.max(0.75, sc));
 
-      let stage = 1, score = 0, shotsLeft = 4;
+      const L = clampLevel(opts.level || 1);
+      const rng = levelRng('smash', L);
+      const bossLevel = isBossLevel(L);
+      let score = 0, shotsLeft = 4, archName = '';
       let dragging = false, dragPt = { x: anchor.x, y: anchor.y };
       let balls = []; // active launched heroes
       let blocks = [], targets = [];
       let bgLayer = null; // gökyüzü + zemin, bir kez çizilir
 
-      function buildStage(st) {
-        blocks = []; targets = []; balls = []; shotsLeft = 4;
-        // Destructible Tower (wood, glass, TNT): tüm ölçüler sc ile küçülür
-        const cols = 3;
-        const colGap = 68 * sc;
-        const towerSpan = (2 * 68 + 66) * sc; // ilk camın solundan son camın sağına
-        // Kule sağ kenara 12px pay bırakarak sığar, sapanla da çakışmaz
-        const bx = Math.max(anchor.x + 70, Math.min(W * 0.62, W - 12 - towerSpan)) + 4 * sc;
-        const tR = Math.max(12, Math.round(17 * sc));
-        for (let c = 0; c < cols; c++) {
-          const x = bx + c * colGap;
-          blocks.push({ x, y: floorY - 56 * sc, w: 22 * sc, h: 56 * sc, hp: 2, type: 'wood' });
-          blocks.push({ x: x + 36 * sc, y: floorY - 56 * sc, w: 22 * sc, h: 56 * sc, hp: 2, type: 'wood' });
-          blocks.push({ x: x - 4 * sc, y: floorY - 74 * sc, w: 66 * sc, h: 18 * sc, hp: 1, type: 'glass' });
-          if (c === 1) {
-            blocks.push({ x: x + 12 * sc, y: floorY - 108 * sc, w: 34 * sc, h: 34 * sc, hp: 1, type: 'tnt' });
-          } else {
-            targets.push({ x: x + 29 * sc, y: floorY - 92 * sc, r: tR, alive: true });
-          }
-        }
-        if (st >= 2) targets.push({ x: bx + 97 * sc, y: floorY - 134 * sc, r: tR, alive: true });
+      /* ---- Seviye mimari üreteci ----
+         Her yapı DW x DH birimlik sabit bir tasarım kutusunda tanımlanır (y = zeminden yükseklik).
+         Kutu, sapanın sağındaki [xMin, xMax] alanına k ölçeğiyle yerleşir:
+           k = min(1.15, (xMax - xMin) / DW, (floorY - TOP) / DH)  =>  DW*k <= xMax - xMin ve DH*k <= floorY - TOP
+         Ardından her blok ve hedef ayrıca bu alana sıkıştırılır (clamp). Böylece genişlik ne olursa olsun
+         (en dar mantıksal tuval 320px) hiçbir parça ekran dışına çıkamaz. */
+      const DW = 260, DH = 190, TOP = 64;
+      const xMin = anchor.x + 60, xMax = W - 12;
+      const k = Math.min(1.15, (xMax - xMin) / DW, (floorY - TOP) / DH);
+      const bx0 = xMax - DW * k; // yapı sağa yaslanır
+      const MAT_HP = { glass: 1, wood: 2, stone: 3, steel: 4, tnt: 1 };
+      const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+      function pickMat(sturdy) {
+        const r = rng();
+        const steelP = L >= 25 ? Math.min(0.15, (L - 24) * 0.01) : 0;
+        const stoneP = Math.min(0.38, 0.04 + L * 0.011) + (sturdy ? 0.12 : 0);
+        if (r < steelP) return 'steel';
+        if (r < steelP + stoneP) return 'stone';
+        if (r < steelP + stoneP + (sturdy ? 0.1 : 0.3)) return 'glass';
+        return 'wood';
       }
-      buildStage(1);
+
+      function buildLevel() {
+        blocks = []; targets = []; balls = [];
+        const U = [];   // tasarım birimindeki bloklar {x, y, w, h, type}
+        const perches = []; // hedeflerin oturabileceği yüzeyler {x, y}
+        const add = (x, y, w, h, type) => U.push({ x, y, w, h, type });
+        const kinds = ['tower', 'pyramid', 'twin', 'bridge', 'bunker'];
+        const kind = bossLevel ? ['tower', 'twin', 'bunker'][Math.floor(rng() * 3)] : kinds[Math.floor(rng() * kinds.length)];
+
+        if (kind === 'tower') {
+          archName = 'Kule';
+          const F = Math.min(4, 2 + Math.floor(L / 15));
+          for (let f = 0; f < F; f++) {
+            const y = f * 40, m = pickMat(true);
+            add(60, y, 14, 30, m); add(186, y, 14, 30, m);
+            if (L >= 20 && f === 0) add(123, y, 14, 30, pickMat(true));
+            add(52, y + 30, 156, 10, pickMat(false));
+            perches.push({ x: 90, y: y + 40 }, { x: 170, y: y + 40 });
+          }
+          perches.push({ x: 130, y: 0 }, { x: 22, y: 0 }, { x: 240, y: 0 });
+        } else if (kind === 'pyramid') {
+          archName = 'Piramit';
+          const R = Math.min(4, 2 + Math.floor(L / 12));
+          for (let row = 0; row < R; row++) {
+            const n = R + 1 - row, bw = 24, gap = 2, total = n * bw + (n - 1) * gap;
+            const sx = (DW - total) / 2, y = row * 22;
+            for (let i = 0; i < n; i++) add(sx + i * (bw + gap), y, bw, 22, pickMat(row === 0));
+            perches.push({ x: sx + 10, y: y + 22 }, { x: sx + total - 10, y: y + 22 });
+          }
+          perches.push({ x: DW / 2, y: R * 22 }, { x: 16, y: 0 }, { x: DW - 16, y: 0 });
+        } else if (kind === 'twin') {
+          archName = 'İkiz Kale';
+          const levels = L >= 10 ? 2 : 1;
+          [[14, 96], [164, 246]].forEach(([l, r]) => {
+            for (let f = 0; f < levels; f++) {
+              const y = f * 50, m = pickMat(true);
+              add(l + 6, y, 14, 40, m); add(r - 20, y, 14, 40, m);
+              add(l, y + 40, r - l, 10, pickMat(false));
+              perches.push({ x: l + (r - l) * 0.3, y: y + 50 }, { x: l + (r - l) * 0.72, y: y + 50 });
+            }
+            perches.push({ x: (l + r) / 2, y: 0 });
+          });
+          perches.push({ x: 130, y: 0 });
+        } else if (kind === 'bridge') {
+          archName = 'Köprü';
+          const hgt = 60 + Math.min(40, L);
+          add(30, 0, 16, hgt, pickMat(true)); add(214, 0, 16, hgt, pickMat(true));
+          if (L >= 18) add(122, 0, 16, hgt, pickMat(true));
+          add(18, hgt, 224, 10, pickMat(false));
+          [56, 96, 136, 176, 216].forEach((x) => perches.push({ x, y: hgt + 10 }));
+          perches.push({ x: 84, y: 0 }, { x: 176, y: 0 });
+        } else {
+          archName = 'Zırhlı Sığınak';
+          const wallMat = L >= 25 ? 'steel' : 'stone';
+          add(40, 0, 14, 46, wallMat); add(206, 0, 14, 46, wallMat);
+          add(32, 46, 196, 12, L >= 12 ? wallMat : 'stone');
+          [86, 130, 174].forEach((x) => perches.push({ x, y: 0 }));
+          [70, 130, 190].forEach((x) => perches.push({ x, y: 58 }));
+          perches.push({ x: 16, y: 0 }, { x: DW - 16, y: 0 });
+        }
+
+        // TNT: Sv. 2+ 1-2 adet, hedeflerin kullanmadığı yüzeylere
+        const shuffled = perches.slice().sort(() => rng() - 0.5);
+        const nT = Math.min(6, 2 + Math.floor((L - 1) / 10) + (rng() < 0.5 ? 1 : 0));
+        let used = 0;
+        // Hedef yerleşimi: ekranda başka bir hedefle çakışacaksa o yüzey atlanır
+        const pxR = (boss) => Math.max(boss ? 16 : 10, (boss ? 20 : 12) * k);
+        const pxPos = (pp, boss) => ({ x: bx0 + pp.x * k, y: floorY - (pp.y * k) - pxR(boss) });
+        const placeTarget = (pp, boss) => {
+          const r = pxR(boss), c = pxPos(pp, boss);
+          if (targets.some((t) => { const o = pxPos({ x: t.ux, y: t.uy - t.ru }, t.boss); return Math.hypot(o.x - c.x, o.y - c.y) < r + pxR(t.boss) + 2; })) return false;
+          const ru = boss ? 20 : 12;
+          targets.push({ ux: pp.x, uy: pp.y + ru, ru, boss, hp: boss ? 2 : 1, alive: true, cd: 0 });
+          return true;
+        };
+        if (bossLevel) {
+          // Her 5. seviye: merkezde 2 HP'lik büyük Boss hedef
+          const center = perches.slice().sort((a, b) => Math.abs(a.x - 130) - Math.abs(b.x - 130) || b.y - a.y)[0];
+          placeTarget(center, true);
+          shuffled.splice(shuffled.indexOf(center), 1);
+        }
+        const skipped = [];
+        while (targets.length < nT && used < shuffled.length) { const pp = shuffled[used++]; if (!placeTarget(pp, false)) skipped.push(pp); }
+        // TNT için çakışma nedeniyle atlanan yüzeyler de kullanılabilir
+        shuffled.splice(used, 0, ...skipped);
+        const tntCount = L >= 2 ? Math.min(2, 1 + Math.floor(L / 20)) : 0;
+        for (let i = 0; i < tntCount && used < shuffled.length; i++) {
+          const pp = shuffled[used++];
+          add(pp.x - 10, pp.y, 20, 20, 'tnt');
+        }
+
+        // Tasarım birimi -> ekran pikseli, sonra alana sıkıştır (taşma garantisi)
+        const yTop = floorY - DH * k;
+        for (const u of U) {
+          const w = u.w * k, h = u.h * k;
+          const x = clampN(bx0 + u.x * k, bx0, xMax - w);
+          const y = clampN(floorY - (u.y + u.h) * k, yTop, floorY - h);
+          blocks.push({ x, y, w, h, hp: MAT_HP[u.type], maxHp: MAT_HP[u.type], type: u.type });
+        }
+        for (const t of targets) {
+          t.r = Math.max(t.boss ? 16 : 10, t.ru * k);
+          t.x = clampN(bx0 + t.ux * k, bx0 + t.r, xMax - t.r);
+          t.y = clampN(floorY - t.uy * k, yTop + t.r, floorY - t.r);
+        }
+        // Atış hakkı: hedef sayısına göre 4..6
+        shotsLeft = clampN(Math.ceil(targets.length * 0.6) + 2, 4, 6);
+      }
+      buildLevel();
 
       function explodeTNT(tx, ty) {
         SoundEngine.sfx('tnt');
@@ -4039,14 +4587,29 @@
         ParticlePool.burst(tx, ty, '#ffd166', 28, 320, 220);
         ParticlePool.burst(tx, ty, '#ff2e93', 20, 260, 180);
         for (const b of blocks) {
-          if (b.hp > 0 && Math.hypot(b.x + b.w / 2 - tx, b.y + b.h / 2 - ty) < 125 * Math.max(0.7, sc)) {
+          if (b.hp > 0 && b.type !== 'steel' && Math.hypot(b.x + b.w / 2 - tx, b.y + b.h / 2 - ty) < 125 * Math.max(0.6, k)) {
             b.hp = 0; score += 60;
           }
         }
         for (const tg of targets) {
-          if (tg.alive && Math.hypot(tg.x - tx, tg.y - ty) < 135 * Math.max(0.7, sc)) {
-            tg.alive = false; score += 180;
+          if (tg.alive && Math.hypot(tg.x - tx, tg.y - ty) < 135 * Math.max(0.6, k)) {
+            hitTarget(tg, 1); // Boss hedefe 1 hasar
           }
+        }
+      }
+
+      function hitTarget(tg, dmg) {
+        if (!tg.alive || tg.cd > 0) return;
+        tg.hp -= dmg;
+        tg.cd = 0.3; // aynı temasta birden fazla hasar almasın
+        if (tg.hp <= 0) {
+          tg.alive = false;
+          score += tg.boss ? 500 : 180;
+          SoundEngine.sfx(tg.boss ? 'tnt' : 'coin');
+          ParticlePool.burst(tg.x, tg.y, tg.boss ? '#ffd166' : '#ff2e93', tg.boss ? 26 : 16, 220, 180);
+        } else {
+          SoundEngine.sfx('hit');
+          ParticlePool.burst(tg.x, tg.y, '#ffd166', 12, 180, 120);
         }
       }
 
@@ -4098,6 +4661,19 @@
       cv.onpointercancel = () => { dragging = false; dragPt = { x: anchor.x, y: anchor.y }; };
 
       return {
+        debug() {
+          const inB = (x0, y0, x1, y1) => x0 >= -0.01 && x1 <= W + 0.01 && y0 >= -0.01 && y1 <= floorY + 0.01;
+          return {
+            level: L, arch: archName, boss: bossLevel, W, k: +k.toFixed(3), shots: shotsLeft,
+            targets: targets.length, bossTargets: targets.filter((t) => t.boss).length, blocks: blocks.length,
+            tnt: blocks.filter((b) => b.type === 'tnt').length,
+            minX: Math.min(...blocks.map((b) => b.x), ...targets.map((t) => t.x - t.r)),
+            maxX: Math.max(...blocks.map((b) => b.x + b.w), ...targets.map((t) => t.x + t.r)),
+            minY: Math.min(...blocks.map((b) => b.y), ...targets.map((t) => t.y - t.r)),
+            inBounds: blocks.every((b) => inB(b.x, b.y, b.x + b.w, b.y + b.h)) && targets.every((t) => inB(t.x - t.r, t.y - t.r, t.x + t.r, t.y + t.r)),
+            clearOfSling: Math.min(...blocks.map((b) => b.x), ...targets.map((t) => t.x - t.r)) > anchor.x + 20
+          };
+        },
         triggerSpecial,
         onBlur() { dragging = false; dragPt = { x: anchor.x, y: anchor.y }; },
         onKeyDown(code) { if (code === 'Space') triggerSpecial(); },
@@ -4128,35 +4704,26 @@
             }
             // Target collisions
             for (const tg of targets) {
-              if (tg.alive && Math.hypot(b.x - tg.x, b.y - tg.y) < b.r + tg.r) {
-                tg.alive = false;
-                score += 180;
-                SoundEngine.sfx('coin');
-                ParticlePool.burst(tg.x, tg.y, '#ff2e93', 16, 200, 180);
-              }
+              if (tg.alive && Math.hypot(b.x - tg.x, b.y - tg.y) < b.r + tg.r) hitTarget(tg, 1);
             }
             if (b.life <= 0 || b.x > W + 60 || b.x < -60) balls.splice(i, 1);
           }
 
+          for (const tg of targets) if (tg.cd > 0) tg.cd -= dt;
           const aliveCount = targets.filter((t) => t.alive).length;
           if (aliveCount === 0) {
-            score += shotsLeft * 120;
-            if (stage < 2) {
-              stage++; buildStage(stage); SoundEngine.sfx('win');
-              showToast(`🎉 AŞAMA ${stage} AÇILDI!`);
-            } else {
-              cv.onpointerdown = cv.onpointermove = cv.onpointerup = null;
-              finishGame(true, score, 'Fizik Yıkım', 'Tüm kuleleri yerle bir ettin!');
-              return;
-            }
+            const stars = shotsLeft >= 2 ? 3 : shotsLeft === 1 ? 2 : 1;
+            score += shotsLeft * 120 + L * 15;
+            cv.onpointerdown = cv.onpointermove = cv.onpointerup = null;
+            finishGame(true, score, 'Fizik Yıkım', `${archName} yerle bir edildi!`, { stars });
+            return;
           } else if (shotsLeft === 0 && balls.length === 0) {
             cv.onpointerdown = cv.onpointermove = cv.onpointerup = null;
             finishGame(false, score, 'Fizik Yıkım', 'Atış hakkın bitti!');
             return;
           }
-
           document.getElementById('hudStat1').textContent = `Skor: ${score}`;
-          document.getElementById('hudStat2').textContent = `Aşama ${stage} • Atış: ${shotsLeft}`;
+          document.getElementById('hudStat2').textContent = `🎯 ${aliveCount}/${targets.length} • Atış: ${shotsLeft}`;
         },
         draw(g, w, h) {
 
@@ -4220,6 +4787,12 @@
               if (blk.hp === 1) { g.strokeStyle = 'rgba(15,23,42,0.6)'; g.beginPath(); g.moveTo(blk.x + 2, blk.y + blk.h * 0.4); g.lineTo(blk.x + blk.w * 0.6, blk.y + blk.h * 0.55); g.stroke(); }
             } else if (blk.type === 'glass') {
               Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#38bdf8', { top: 'rgba(186, 230, 253, 0.85)', bottom: 'rgba(56, 189, 248, 0.45)', edge: '#e0f2fe', edgeW: 1.2 });
+            } else if (blk.type === 'stone' || blk.type === 'steel') {
+              const steel = blk.type === 'steel';
+              Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, steel ? '#94a3b8' : '#78716c',
+                { top: steel ? '#e2e8f0' : '#a8a29e', bottom: steel ? '#475569' : '#44403c', edge: steel ? '#f8fafc' : '#d6d3d1', edgeW: 1.2 });
+              if (steel) { g.fillStyle = 'rgba(15,23,42,0.55)'; [[0.25, 0.2], [0.75, 0.2], [0.25, 0.8], [0.75, 0.8]].forEach(([fx, fy]) => { g.beginPath(); g.arc(blk.x + blk.w * fx, blk.y + blk.h * fy, Math.max(0.8, Math.min(blk.w, blk.h) * 0.07), 0, Gfx.TAU); g.fill(); }); }
+              if (blk.hp < blk.maxHp) { g.strokeStyle = 'rgba(15,23,42,0.65)'; g.lineWidth = 1; g.beginPath(); g.moveTo(blk.x + blk.w * 0.2, blk.y + 2); g.lineTo(blk.x + blk.w * 0.55, blk.y + blk.h * 0.5); g.lineTo(blk.x + blk.w * 0.35, blk.y + blk.h - 2); g.stroke(); }
             } else {
               Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#ef4444', { top: '#f87171', bottom: '#991b1b', edge: '#fecaca', edgeW: 1.3 });
               g.fillStyle = '#ffffff'; g.font = `900 ${Math.max(6, Math.round(blk.w * 0.32))}px Outfit`; g.textAlign = 'center';
@@ -4233,7 +4806,12 @@
             const tgr = g.createRadialGradient(tg.x - tg.r * 0.3, tg.y - tg.r * 0.3, 1, tg.x, tg.y, tg.r);
             tgr.addColorStop(0, '#ff8cc6'); tgr.addColorStop(1, '#be185d');
             g.beginPath(); g.arc(tg.x, tg.y, tg.r, 0, Gfx.TAU); g.fillStyle = tgr; g.fill();
-            g.lineWidth = 1.5; g.strokeStyle = '#ffd1e8'; g.stroke();
+            g.lineWidth = tg.boss ? 2.5 : 1.5; g.strokeStyle = tg.boss ? '#ffd166' : '#ffd1e8'; g.stroke();
+            if (tg.boss) {
+              g.font = `900 ${Math.round(tg.r * 0.7)}px Outfit`; g.textAlign = 'center'; g.fillStyle = '#ffd166';
+              g.fillText('👑', tg.x, tg.y - tg.r - 2); g.textAlign = 'left';
+              for (let i = 0; i < 2; i++) { g.beginPath(); g.arc(tg.x - 5 + i * 10, tg.y + tg.r + 5, 3, 0, Gfx.TAU); g.fillStyle = i < tg.hp ? '#ffd166' : 'rgba(148,163,184,0.5)'; g.fill(); }
+            }
             g.font = `bold ${Math.round(tg.r * 0.95)}px Outfit`; g.textAlign = 'center'; g.textBaseline = 'middle';
             g.fillText('😈', tg.x, tg.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
           }
