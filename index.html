@@ -1610,18 +1610,230 @@
       lastOpts: {}
     };
 
-    function loadState() {
+    /* ---- KALICI KAYIT: hafif durum localStorage'da, kart görselleri IndexedDB'de ----
+       localStorage ~5 MB ile sınırlı; base64 kart görselleri onu hızla doldurur. Görseller
+       IndexedDB'de (çok daha büyük kota) kart id'siyle saklanır, localStorage'a görselsiz JSON yazılır.
+       IndexedDB yoksa (bazı gizli modlar) eski yönteme döner ve kota dolunca kullanıcı uyarılır. */
+    const LEGACY_V30_KEY = 'snaparcade_v3_ultimate';
+    const STARTER_SPRITES = { starter_cat: 'cat', starter_coffee: 'coffee', starter_slipper: 'slipper', starter_map: 'map', starter_weapon: 'laser' };
+
+    const ImageStore = (() => {
+      const DB_NAME = 'snaparcade_ai_images', STORE = 'cardImages';
+      let dbPromise = null;
+      function open() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve, reject) => {
+          if (!window.indexedDB) { reject(new Error('IndexedDB yok')); return; }
+          let req;
+          try { req = indexedDB.open(DB_NAME, 1); } catch (e) { reject(e); return; }
+          req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+          req.onblocked = () => reject(new Error('IndexedDB engellendi'));
+        });
+        dbPromise.catch(() => { dbPromise = null; });
+        return dbPromise;
+      }
+      function run(mode, fn) {
+        return open().then((db) => new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, mode);
+          const out = fn(tx.objectStore(STORE));
+          tx.oncomplete = () => resolve(out && 'result' in out ? out.result : undefined);
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+        }));
+      }
+      async function getAll() {
+        const [keys, vals] = await Promise.all([run('readonly', (s) => s.getAllKeys()), run('readonly', (s) => s.getAll())]);
+        const map = new Map();
+        keys.forEach((k, i) => map.set(k, vals[i]));
+        return map;
+      }
+      return {
+        getAll,
+        put: (id, dataUrl) => run('readwrite', (s) => { s.put(dataUrl, id); }),
+        remove: (id) => run('readwrite', (s) => { s.delete(id); })
+      };
+    })();
+
+    let idbReady = false;                 // görseller IndexedDB'den başarıyla okundu mu
+    const persistedImgs = new Map();      // id -> IndexedDB'deki görsel (gereksiz yeniden yazmayı önler)
+    let imgSyncChain = Promise.resolve();
+    let lastStorageWarn = 0;
+
+    function warnStorage(msg) {
+      const now = Date.now();
+      if (now - lastStorageWarn < 20000) return; // her karede uyarı yağmasın
+      lastStorageWarn = now;
+      showToast(msg || '⚠️ Depolama dolu! İlerleme kaydedilemedi. Eski kartları silip PNG olarak indirebilirsin.', { priority: true });
+    }
+    function isQuotaError(e) {
+      return e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
+    }
+
+    function makePlaceholderImg() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#1e293b'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#ffd166'; g.font = '900 64px Outfit'; g.textAlign = 'center'; g.fillText('?', 64, 86);
+      return c.toDataURL('image/png');
+    }
+
+    // 3.0 kart şeması (imageDataUrl, stats{}, level, skills[], battleCry) -> 3.2 şeması
+    function convertV30Card(c) {
+      const rarityMap = { 'Efsanevi': 'EFSANEVİ', 'Epik': 'EPİK', 'Nadir': 'NADİR', 'MİTİK': 'MİTİK' };
+      const elemEmoji = { 'Şimşek': '⚡', 'Ateş': '🔥', 'Buz': '❄️', 'Kozmik': '🌌', 'Zehir': '☠️', 'Su': '💧', 'Toprak': '🪨', 'Rüzgar': '🌪️', 'Fırtına': '🌪️' };
+      const st = c.stats || {};
+      const skills = Array.isArray(c.skills) ? c.skills : [];
+      const special = (skills.find((s) => s.type === 'ozel') || skills.find((s) => s.type === 'ulti') || skills[0] || {}).name;
+      const role = ['hero', 'map', 'weapon'].includes(c.role) ? c.role : 'hero';
+      const el = c.element || 'Siber';
+      return {
+        id: String(c.id || 'v30_' + Math.random().toString(36).slice(2)),
+        role,
+        name: c.name || 'Eski Kart',
+        rarity: rarityMap[c.rarity] || 'NADİR',
+        element: `${elemEmoji[el] || '✨'} ${el}`,
+        atk: role === 'map' ? 0 : Math.min(99, Number(st.atk) || 75),
+        def: role === 'map' ? 0 : Math.min(99, Number(st.def) || 70),
+        spd: role === 'map' ? 0 : Math.min(99, Number(st.spd) || 75),
+        lvl: Number(c.level) || 1,
+        xp: Number(c.xp) || 0,
+        img: c.imageDataUrl || c.img || '',
+        special: special || c.title || 'Gizli Güç',
+        quote: c.battleCry || c.lore || '3.0 sürümünden taşındı!',
+        custom: true
+      };
+    }
+
+    function migrateFromV30() {
+      const raw = localStorage.getItem(LEGACY_V30_KEY);
+      if (!raw) return false;
+      try {
+        const old = JSON.parse(raw);
+        if (!old || !Array.isArray(old.cards)) return false;
+        const starterNames = new Set(state.cards.map((c) => c.name));
+        const migrated = old.cards.filter((c) => c && !starterNames.has(c.name)).map(convertV30Card);
+        state.cards = [...migrated, ...state.cards];
+        const has = (id, role) => id && state.cards.some((c) => c.id === id && c.role === role);
+        if (has(old.activeHeroId, 'hero')) state.activeHeroId = old.activeHeroId;
+        if (has(old.activeMapId, 'map')) state.activeMapId = old.activeMapId;
+        if (has(old.activeWeaponId, 'weapon')) state.activeWeaponId = old.activeWeaponId;
+        state.gold = Math.max(state.gold, Number(old.gold) || 0);
+        state.rankXp = Math.max(state.rankXp, Number(old.rankXp) || 0);
+        if (old.highScores) {
+          for (const k of Object.keys(state.highScores)) {
+            state.highScores[k] = Math.max(state.highScores[k] || 0, Number(old.highScores[k]) || 0);
+          }
+        }
+        // Aynı id'ye sahip görevler (parry, füzyon) ilerlemesini/ödül durumunu korur
+        if (Array.isArray(old.quests)) {
+          old.quests.forEach((oq) => {
+            const q = state.quests.find((x) => x.id === oq.id);
+            if (!q) return;
+            q.prog = Math.min(q.target, Math.max(q.prog, Number(oq.cur ?? oq.prog) || 0));
+            q.claimed = q.claimed || !!oq.claimed;
+          });
+        }
+        state.migratedFromV30 = true;
+        return migrated.length;
+      } catch (e) {
+        console.warn('3.0 kaydı taşınamadı:', e);
+        return false;
+      }
+    }
+
+    async function loadState() {
+      let migratedCount = false;
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
+        const parsed = raw ? JSON.parse(raw) : null;
         if (parsed && Array.isArray(parsed.cards) && parsed.cards.length >= 3) {
           state = { ...state, ...parsed, currentTab: 'console' };
+        } else {
+          migratedCount = migrateFromV30();
         }
-      } catch (e) { /* fallback to default */ }
+      } catch (e) { /* bozuk kayıt: varsayılanlarla devam */ }
+
+      // Başlangıç kartlarının görselleri her açılışta yeniden çizilir; kaydetmeye gerek yok
+      state.cards.forEach((c) => {
+        if (STARTER_SPRITES[c.id] && !c.custom) c.img = drawStarterSprite(STARTER_SPRITES[c.id]);
+      });
+
+      try {
+        const stored = await ImageStore.getAll();
+        stored.forEach((img, id) => persistedImgs.set(id, img));
+        state.cards.forEach((c) => { if (stored.has(c.id)) c.img = stored.get(c.id); });
+        idbReady = true;
+      } catch (e) {
+        idbReady = false;
+        console.warn('IndexedDB kullanılamıyor, görseller localStorage\'da tutulacak:', e);
+      }
+
+      state.cards.forEach((c) => { if (!c.img) c.img = makePlaceholderImg(); });
+
+      const needsImgSync = idbReady && state.cards.some((c) => !(STARTER_SPRITES[c.id] && !c.custom) && persistedImgs.get(c.id) !== c.img);
+      if (migratedCount === false && needsImgSync) saveState(); // eski satır içi (inline) görselleri IndexedDB'ye taşı
+      if (migratedCount !== false) {
+        const ok = saveState();
+        await imgSyncChain;
+        // Eski anahtar yalnızca her şey yeni yere güvenle yazıldıysa silinir (5 MB kotayı boşaltır)
+        if (ok && idbReady && !state._imgSyncFailed) localStorage.removeItem(LEGACY_V30_KEY);
+        setTimeout(() => showToast(`📦 3.0 kaydın taşındı: ${migratedCount} kart, altın ve skorlar aktarıldı!`), 400);
+      }
     }
+
+    function syncImagesToIdb() {
+      const liveIds = new Set();
+      const jobs = [];
+      state.cards.forEach((c) => {
+        if (STARTER_SPRITES[c.id] && !c.custom) return;
+        liveIds.add(c.id);
+        if (c.img && persistedImgs.get(c.id) !== c.img) jobs.push(c);
+      });
+      const orphans = [...persistedImgs.keys()].filter((id) => !liveIds.has(id));
+      if (!jobs.length && !orphans.length) return;
+      imgSyncChain = imgSyncChain.then(async () => {
+        for (const c of jobs) {
+          const img = c.img;
+          try {
+            await ImageStore.put(c.id, img);
+            persistedImgs.set(c.id, img);
+          } catch (e) {
+            state._imgSyncFailed = true;
+            warnStorage(isQuotaError(e)
+              ? '⚠️ Cihaz depolaması dolu! Bazı kart görselleri kaydedilemedi. Kullanmadığın kartları sil.'
+              : '⚠️ Kart görseli kaydedilemedi, sayfayı kapatmadan PNG olarak indir.');
+          }
+        }
+        for (const id of orphans) {
+          try { await ImageStore.remove(id); persistedImgs.delete(id); } catch (e) {}
+        }
+      });
+    }
+
     function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      // Görselleri JSON'dan çıkar: IndexedDB varken hepsi, yokken sadece yeniden çizilebilen başlangıç kartları
+      const lite = {
+        ...state,
+        _imgSyncFailed: undefined,
+        cards: state.cards.map((c) => {
+          const regenerable = STARTER_SPRITES[c.id] && !c.custom;
+          return (idbReady || regenerable) ? { ...c, img: '' } : c;
+        })
+      };
+      let ok = true;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lite));
+      } catch (e) {
+        ok = false;
+        warnStorage(isQuotaError(e)
+          ? '⚠️ Tarayıcı depolaması dolu (5 MB)! İlerleme kaydedilemedi. Eski kartları sil veya PNG olarak indir.'
+          : '⚠️ İlerleme kaydedilemedi (tarayıcı depolamaya izin vermiyor).');
+      }
+      if (idbReady) syncImagesToIdb();
+      return ok;
     }
 
     const imageCache = new Map();
@@ -1642,12 +1854,16 @@
        5. UI NAVIGATION, TOAST, QUESTS & API MODAL
        ========================================================================= */
     let toastTimer = null;
-    function showToast(msg) {
+    let toastLockUntil = 0;
+    function showToast(msg, opts = {}) {
+      // Depolama uyarıları birkaç saniye ekranda kalır; ardından gelen sıradan mesajlar onu ezmez
+      if (!opts.priority && Date.now() < toastLockUntil) return;
+      if (opts.priority) toastLockUntil = Date.now() + 4500;
       const box = document.getElementById('toastBox');
       document.getElementById('toastMsg').textContent = msg;
       box.style.opacity = '1';
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { box.style.opacity = '0'; }, 2400);
+      toastTimer = setTimeout(() => { box.style.opacity = '0'; }, opts.priority ? 4500 : 2400);
     }
 
     function switchTab(tab) {
@@ -2619,13 +2835,102 @@
     /* =========================================================================
        10. GAME MODE 1: FOTOĞRAF PARKURU (SNAP-TO-PLATFORMER)
        ========================================================================= */
-    function createPlatformerGame(W, H) {
-      progressQuest('q_play_plat', 1);
-      const hero = getActiveHero();
-      const heroImg = getCardImage(hero);
-      const mapCard = getActiveMap();
-      const mapImg = getCardImage(mapCard);
+    /* 3.0'dan geri getirildi: harita fotoğrafını 96x60'a küçültüp dikey Sobel gradyanıyla
+       yatay kenarları (raf, masa kenarı, kitap sırtı...) bulur. Normalleştirilmiş (0..1) segment döndürür.
+       Parkur başlarken yalnızca BİR kez çağrılır; 96x60 = 5760 piksel, ~1 ms sürer. */
+    function extractSobelPlatforms(img) {
+      const sw = 96, sh = 60, off = document.createElement('canvas');
+      off.width = sw; off.height = sh;
+      const g = off.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, sw, sh);
+      const d = g.getImageData(0, 0, sw, sh).data;
+      const lum = (x, y) => { const i = (y * sw + x) * 4; return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
+      const segs = [];
+      for (let y = 2; y < sh - 2; y++) {
+        let start = -1;
+        for (let x = 1; x < sw - 1; x++) {
+          const gy = Math.abs((lum(x - 1, y - 1) + 2 * lum(x, y - 1) + lum(x + 1, y - 1)) - (lum(x - 1, y + 1) + 2 * lum(x, y + 1) + lum(x + 1, y + 1))) / 4;
+          const edge = gy > 22;
+          if (edge && start === -1) start = x;
+          if ((!edge || x === sw - 2) && start !== -1) {
+            const end = edge ? x + 1 : x;
+            if (end - start >= 7) {
+              // Renk kenarın hemen altından (nesnenin içinden) örneklenir
+              const mid = (Math.min(sh - 1, y + 2) * sw + Math.floor((start + end) / 2)) * 4;
+              segs.push({ x0: start / sw, x1: end / sw, y: y / sh, rgb: [d[mid], d[mid + 1], d[mid + 2]] });
+            }
+            start = -1;
+          }
+        }
+      }
+      return segs;
+    }
 
+    // Fotoğraf segmentlerini oynanabilir bir parkura çevirir; yeterli kenar yoksa null döner (yedek düzene düşülür)
+    function buildPhotoLayout(segs, W, H) {
+      const MIN_W = 70, MAX_STEP_Y = 120, MAX_GAP_X = 190;
+      const MERGE_Y = Math.max(56, H * 0.08); // aynı nesnenin üst/alt kenarı bu mesafeden yakınsa tek platform say
+      // Aynı nesne: dikeyde yakın VE yatayda en az %50 örtüşüyor (yan yana duran farklı rafları birleştirme)
+      const sameObj = (a, b) => Math.abs(a.y - b.y) < MERGE_Y &&
+        (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) >= 0.5 * Math.min(a.w, b.w);
+      const top = Math.max(80, H * 0.14), bottom = H - 70;
+      const neon = (rgb) => {
+        const [r, g, b] = rgb; const mx = Math.max(r, g, b, 1);
+        const k = 255 / mx; // fotoğraftaki rengi koru ama neon parlaklığa çek
+        return `rgb(${Math.round(r * k * 0.85 + 30)}, ${Math.round(g * k * 0.85 + 30)}, ${Math.round(b * k * 0.85 + 30)})`;
+      };
+      let cands = segs.map((s) => {
+        const w = Math.min(W * 0.3, (s.x1 - s.x0) * W + 16);
+        return { x: Math.max(0, Math.min(W - w, s.x0 * W - 8)), y: s.y * H, w, h: 14, col: neon(s.rgb), fromPhoto: true };
+      }).filter((p) => p.w >= MIN_W && p.y >= top && p.y <= bottom);
+
+      // Aynı kenarın komşu satırlardan gelen kopyalarını ele: geniş olanı tut
+      cands.sort((a, b) => b.w - a.w);
+      const picked = [];
+      for (const c of cands) {
+        const i = picked.findIndex((p) => sameObj(p, c));
+        if (i === -1) { if (picked.length < 8) picked.push(c); }
+        // Bir nesnenin hem üst hem alt kenarı bulunur: karakter üstte durmalı, yukarıdakini tercih et
+        else if (c.y < picked[i].y && c.w >= picked[i].w * 0.7) picked[i] = c;
+      }
+      // Değiştirmeler sonrası kalan çakışmaları son bir geçişte temizle (üstteki kalır)
+      picked.sort((a, b) => a.y - b.y);
+      for (let i = picked.length - 1; i > 0; i--) {
+        const c = picked[i];
+        if (picked.slice(0, i).some((p) => sameObj(p, c))) picked.splice(i, 1);
+      }
+      if (picked.length < 3) return null;
+
+      // Ulaşılabilirlik: alttan üste sırala, zıplama menzilini aşan boşluklara basamak ekle
+      picked.sort((a, b) => b.y - a.y);
+      const ground = { x: 0, y: H - 24, w: W, h: 28, col: '#00f5d4' };
+      const chain = [ground];
+      let fillers = 0;
+      for (const p of picked) {
+        let prev = chain[chain.length - 1];
+        let guard = 0;
+        while (guard++ < 6) {
+          const dy = prev.y - p.y;
+          const gapX = Math.max(0, p.x - (prev.x + prev.w), prev.x - (p.x + p.w));
+          if (dy <= MAX_STEP_Y && gapX <= MAX_GAP_X) break;
+          const fw = 100;
+          const pcx = prev === ground ? p.x + p.w / 2 : prev.x + prev.w / 2;
+          const fx = Math.max(0, Math.min(W - fw, (pcx + p.x + p.w / 2) / 2 - fw / 2));
+          const fy = dy > MAX_STEP_Y ? prev.y - Math.min(MAX_STEP_Y, dy / 2 + 10) : (prev.y + p.y) / 2;
+          const filler = { x: fx, y: fy, w: fw, h: 12, col: 'rgba(148, 163, 184, 0.9)', filler: true };
+          chain.push(filler); fillers++;
+          prev = filler;
+        }
+        chain.push(p);
+      }
+      const plats = chain.slice(1);
+      const highest = plats.reduce((a, b) => (b.y < a.y ? b : a));
+      // Devriye düşmanları: en yüksek olmayan, yeterince geniş fotoğraf platformlarına
+      const enemyPlats = plats.filter((p) => p !== highest && p.fromPhoto && p.w >= 100).slice(0, 2);
+      return { platforms: [ground, ...plats], enemyPlats, portalPlat: highest, photoCount: picked.length, fillers };
+    }
+
+    function buildFallbackLayout(W, H) {
       const platforms = [
         { x: 0, y: H - 24, w: W, h: 28, col: '#00f5d4' },
         { x: W * 0.08, y: H * 0.78, w: W * 0.24, h: 14, col: '#00f5d4' },
@@ -2635,13 +2940,37 @@
         { x: W * 0.08, y: H * 0.26, w: W * 0.22, h: 14, col: '#a855f7' },
         { x: W * 0.66, y: H * 0.20, w: W * 0.26, h: 14, col: '#00f5d4' }
       ];
+      return { platforms, enemyPlats: [platforms[2], platforms[4]], portalPlat: platforms[6], photoCount: 0, fillers: 0 };
+    }
+
+    function createPlatformerGame(W, H) {
+      progressQuest('q_play_plat', 1);
+      const hero = getActiveHero();
+      const heroImg = getCardImage(hero);
+      const mapCard = getActiveMap();
+      const mapImg = getCardImage(mapCard);
+
+      // Fotoğraf analizi burada, oyun başlarken tek sefer çalışır; update/draw döngüsüne hiç girmez
+      let layout = null;
+      try {
+        if (mapImg && mapImg.complete && mapImg.naturalWidth > 0) {
+          layout = buildPhotoLayout(extractSobelPlatforms(mapImg), W, H);
+        }
+      } catch (e) { layout = null; }
+      if (layout) {
+        showToast(`🗺️ ${mapCard.name}: fotoğraftan ${layout.photoCount} platform çıkarıldı${layout.fillers ? ` (+${layout.fillers} basamak)` : ''}!`);
+      } else {
+        layout = buildFallbackLayout(W, H);
+        showToast('🗺️ Fotoğrafta yeterli kenar bulunamadı, standart parkur yüklendi.');
+      }
+      const platforms = layout.platforms;
 
       const stars = platforms.slice(1).map((p) => ({ x: p.x + p.w * 0.5, y: p.y - 26, got: false }));
-      const enemies = [
-        { x: platforms[2].x + 20, y: platforms[2].y - 24, vx: 85, minX: platforms[2].x, maxX: platforms[2].x + platforms[2].w - 26, alive: true },
-        { x: platforms[4].x + 20, y: platforms[4].y - 24, vx: -95, minX: platforms[4].x, maxX: platforms[4].x + platforms[4].w - 26, alive: true }
-      ];
-      const portal = { x: platforms[6].x + platforms[6].w * 0.7, y: platforms[6].y - 34, r: 24 };
+      const enemies = layout.enemyPlats.map((p, i) => ({
+        x: p.x + 20, y: p.y - 24, vx: i % 2 === 0 ? 85 : -95, minX: p.x, maxX: p.x + p.w - 26, alive: true
+      }));
+      const pp = layout.portalPlat;
+      const portal = { x: pp.x + pp.w * 0.7, y: pp.y - 34, r: 24 };
 
       const pl = { x: 46, y: H - 72, w: 38, h: 38, vx: 0, vy: 0, jumps: 0, onGround: false, dashCd: 0, dashTimer: 0, facing: 1, squash: 1 };
       let stormY = H + 40;
@@ -3445,8 +3774,8 @@
     /* =========================================================================
        14. BOOTSTRAP ON LOAD
        ========================================================================= */
-    window.onload = function () {
-      loadState();
+    window.onload = async function () {
+      await loadState();
       state.cards.forEach((c) => getCardImage(c));
       switchTab('console');
       SoundEngine.updateAudioUI();
