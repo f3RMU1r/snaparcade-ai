@@ -2446,10 +2446,11 @@
       if (!el) return;
       const down = (e) => { e.preventDefault(); keys[keyCode] = true; el.classList.add('active'); if (onTap) onTap(); };
       const up = (e) => { e.preventDefault(); keys[keyCode] = false; el.classList.remove('active'); };
-      el.addEventListener('pointerdown', down);
-      el.addEventListener('pointerup', up);
-      el.addEventListener('pointerleave', up);
-      el.addEventListener('pointercancel', up);
+      // Property assignment replaces the previous game's handler instead of stacking a new one on every launch
+      el.onpointerdown = down;
+      el.onpointerup = up;
+      el.onpointerleave = up;
+      el.onpointercancel = up;
     }
 
     let rafId = null;
@@ -2484,6 +2485,7 @@
 
       while (accumulator >= FIXED_STEP) {
         currentGame.update(FIXED_STEP);
+        if (!currentGame) return; // game ended inside update (finishGame)
         ParticlePool.update(FIXED_STEP);
         accumulator -= FIXED_STEP;
       }
@@ -2560,6 +2562,7 @@
       SoundEngine.sfx(won ? 'win' : 'lose');
 
       const mode = state.lastMode;
+      if (mode === 'sky') progressQuest('q_sky_300', score, 'max');
       if (mode === 'arena') {
         if (won) state.highScores.arena++;
       } else if (score > (state.highScores[mode] || 0)) {
@@ -3046,7 +3049,7 @@
       const pl = { x: W * 0.18, y: H * 0.45, vy: 0, r: 22, dashTimer: 0, dashCd: 0 };
       const rings = [], hazards = [], bullets = [];
       let boss = null, nextBossScore = 600;
-      let score = 0, combo = 0, fever = 0, spawnT = 0, shootT = 0;
+      let score = 0, combo = 0, fever = 0, spawnT = 0, shootT = 0, skyQuestSaved = false;
 
       function doDash() {
         if (pl.dashCd > 0) return;
@@ -3062,7 +3065,8 @@
         onKeyDown(code) { if (code === 'ShiftLeft' || code === 'ShiftRight') doDash(); },
         update(dt) {
           score += dt * (fever > 0 ? 48 : 24);
-          progressQuest('q_sky_300', Math.floor(score), 'max');
+          // Save quest progress once when crossing 300, not every frame (each save writes the whole state to localStorage)
+          if (!skyQuestSaved && score >= 300) { skyQuestSaved = true; progressQuest('q_sky_300', Math.floor(score), 'max'); }
 
           if (pl.dashCd > 0) pl.dashCd -= dt;
           if (pl.dashTimer > 0) pl.dashTimer -= dt;
