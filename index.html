@@ -1839,11 +1839,26 @@
     const imageCache = new Map();
     function getCardImage(card) {
       if (!card || !card.img) return null;
-      if (imageCache.has(card.id)) return imageCache.get(card.id);
+      const cached = imageCache.get(card.id);
+      if (cached && cached._src === card.img) return cached; // görsel değiştiyse eski önbelleği kullanma
       const im = new Image();
+      im._src = card.img;
       im.src = card.img;
       imageCache.set(card.id, im);
       return im;
+    }
+    // Görsel çözülene kadar bekler (en fazla timeoutMs); hata veya zaman aşımında da devam eder
+    function whenImageReady(im, timeoutMs = 2000) {
+      if (!im) return Promise.resolve(null);
+      if (im.complete && im.naturalWidth > 0) return Promise.resolve(im);
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; resolve(im); } };
+        setTimeout(finish, timeoutMs);
+        if (im.decode) im.decode().then(finish, finish);
+        im.addEventListener('load', finish, { once: true });
+        im.addEventListener('error', finish, { once: true });
+      });
     }
 
     function getActiveHero() { return state.cards.find((c) => c.id === state.activeHeroId) || state.cards.find((c) => c.role === 'hero'); }
@@ -2193,6 +2208,24 @@
       }
     }
 
+    // Stüdyo: fotoğrafı sürükle-bırak ile yükleme
+    (function initStudioDrop() {
+      const dz = document.getElementById('dropZone');
+      if (!dz) return;
+      const on = () => dz.classList.add('border-cyan-400', 'bg-cyan-500/10');
+      const off = () => dz.classList.remove('border-cyan-400', 'bg-cyan-500/10');
+      dz.addEventListener('dragenter', (e) => { e.preventDefault(); on(); });
+      dz.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; on(); });
+      dz.addEventListener('dragleave', (e) => { if (!dz.contains(e.relatedTarget)) off(); });
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        off();
+        const file = [...(e.dataTransfer?.files || [])].find((f) => !f.type || f.type.startsWith('image/'));
+        if (file) loadStudioFile(file);
+        else showToast('⚠️ Bırakılan öğe bir görsel değil.');
+      });
+    })();
+
     // Studio Brush Events
     (function initStudioBrush() {
       const sc = document.getElementById('studioCanvas');
@@ -2295,8 +2328,13 @@
     }
 
     function handleStudioFile(e) {
-      const file = e.target.files?.[0];
+      loadStudioFile(e.target.files?.[0]);
+      e.target.value = ''; // aynı dosya tekrar seçilebilsin
+    }
+
+    function loadStudioFile(file) {
       if (!file) return;
+      if (file.type && !file.type.startsWith('image/')) { showToast('⚠️ Lütfen bir görsel dosyası bırak (PNG, JPG, WEBP...).'); return; }
       stopCamera();
       const reader = new FileReader();
       reader.onload = (ev) => {
@@ -2406,6 +2444,7 @@
       };
 
       state.cards.unshift(newCard);
+      getCardImage(newCard); // görseli hemen önbelleğe al (oyunlar açılınca hazır olsun)
       if (newCard.role === 'hero') state.activeHeroId = newCard.id;
       if (newCard.role === 'map') state.activeMapId = newCard.id;
       if (newCard.role === 'weapon') state.activeWeaponId = newCard.id;
@@ -2522,6 +2561,7 @@
 
     function deleteCard(id) {
       state.cards = state.cards.filter((c) => c.id !== id);
+      imageCache.delete(id);
       if (state.activeHeroId === id) state.activeHeroId = state.cards.find((c) => c.role === 'hero')?.id || '';
       if (state.activeMapId === id) state.activeMapId = state.cards.find((c) => c.role === 'map')?.id || '';
       if (state.activeWeaponId === id) state.activeWeaponId = state.cards.find((c) => c.role === 'weapon')?.id || '';
@@ -2531,9 +2571,10 @@
       updateTopHud();
     }
 
-    function exportCardPNG(id) {
+    async function exportCardPNG(id) {
       const c = state.cards.find((x) => x.id === id);
       if (!c) return;
+      await whenImageReady(getCardImage(c)); // görsel yüklenmeden PNG boş çıkmasın
       const cv = document.createElement('canvas');
       cv.width = 420; cv.height = 580;
       const g = cv.getContext('2d');
@@ -2599,12 +2640,14 @@
       vortex.classList.add('vortex-spin');
       SoundEngine.sfx('fusion');
 
-      setTimeout(() => {
+      const im1 = getCardImage(h1), im2 = getCardImage(h2);
+      const imagesReady = Promise.all([whenImageReady(im1), whenImageReady(im2)]);
+      setTimeout(async () => {
+        await imagesReady; // görseller hazır değilse füzyon kartı yarım çizilmesin
         vortex.classList.remove('vortex-spin');
         const cv = document.createElement('canvas');
         cv.width = 256; cv.height = 256;
         const g = cv.getContext('2d');
-        const im1 = getCardImage(h1), im2 = getCardImage(h2);
         const bg = g.createRadialGradient(128, 128, 10, 128, 128, 128);
         bg.addColorStop(0, 'rgba(0,245,212,0.55)');
         bg.addColorStop(0.6, 'rgba(255,46,147,0.45)');
@@ -2633,6 +2676,7 @@
           custom: true
         };
         state.cards.unshift(fused);
+        getCardImage(fused);
         state.activeHeroId = fused.id;
         progressQuest('q_fusion', 1);
         saveState();
@@ -2676,10 +2720,27 @@
     const FIXED_STEP = 1 / 60;
     let fpsFrames = 0, fpsTimer = 0, lastFrameMs = 16.6;
 
+    // Basılı kalmış tuşları ve dokunmatik butonların 'active' görünümünü sıfırla
+    function resetInputs() {
+      Object.keys(keys).forEach((k) => { keys[k] = false; });
+      document.querySelectorAll('.touch-pad.active').forEach((el) => el.classList.remove('active'));
+    }
+    function clearCanvasListeners() {
+      const cv = document.getElementById('gameCanvas');
+      if (!cv) return;
+      cv.onpointerdown = cv.onpointermove = cv.onpointerup = cv.onpointercancel = cv.onpointerleave = null;
+    }
+
     function stopGameLoop() {
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       ParticlePool.clear();
+      resetInputs();
+      clearCanvasListeners(); // Sapan/Gökyüzü dinleyicileri erken çıkışta kalmasın
     }
+
+    // Pencere odağı kaybolunca (bildirim, uygulama değiştirme) tuşlar "basılı" takılı kalmasın
+    window.addEventListener('blur', () => { resetInputs(); currentGame?.onBlur?.(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInputs(); currentGame?.onBlur?.(); } });
 
     function resizeGameCanvas() {
       const stage = document.getElementById('canvasStage');
@@ -2688,7 +2749,28 @@
       const r = stage.getBoundingClientRect();
       cv.width = Math.max(320, Math.floor(r.width));
       cv.height = Math.max(320, Math.floor(r.height));
+      updateGameView();
       if (currentGame?.onResize) currentGame.onResize(cv.width, cv.height);
+    }
+
+    /* Güvenli ekran sınırı: her oyunun dünyası başladığı andaki boyutta sabit kalır (worldW/H).
+       Ekran döner veya küçülürse çizim yeni tuvale oranı korunarak ölçeklenir ve ortalanır,
+       böylece hiçbir mod (Parkur, Arena, Gökyüzü, Sapan) ekran dışına taşmaz. */
+    let gameView = { s: 1, ox: 0, oy: 0 };
+    function updateGameView() {
+      const cv = document.getElementById('gameCanvas');
+      if (!cv || !currentGame || !currentGame.worldW) { gameView = { s: 1, ox: 0, oy: 0 }; return; }
+      const s = Math.min(cv.width / currentGame.worldW, cv.height / currentGame.worldH);
+      gameView = { s, ox: (cv.width - currentGame.worldW * s) / 2, oy: (cv.height - currentGame.worldH * s) / 2 };
+    }
+    // Ekrandaki (CSS) bir noktayı oyun dünyası koordinatına çevirir
+    function canvasToWorld(e) {
+      const cv = document.getElementById('gameCanvas');
+      const r = cv.getBoundingClientRect();
+      const p = e.touches ? e.touches[0] : e;
+      const px = ((p.clientX - r.left) / r.width) * cv.width;
+      const py = ((p.clientY - r.top) / r.height) * cv.height;
+      return { x: (px - gameView.ox) / gameView.s, y: (py - gameView.oy) / gameView.s };
     }
     window.addEventListener('resize', () => { if (state.currentTab === 'game') resizeGameCanvas(); });
 
@@ -2708,8 +2790,16 @@
 
       const cv = document.getElementById('gameCanvas');
       const g = cv.getContext('2d');
-      currentGame.draw(g, cv.width, cv.height);
+      const ww = currentGame.worldW || cv.width, wh = currentGame.worldH || cv.height;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      if (gameView.ox > 0.5 || gameView.oy > 0.5) { g.fillStyle = '#070914'; g.fillRect(0, 0, cv.width, cv.height); }
+      g.setTransform(gameView.s, 0, 0, gameView.s, gameView.ox, gameView.oy);
+      g.save();
+      g.beginPath(); g.rect(0, 0, ww, wh); g.clip();
+      currentGame.draw(g, ww, wh);
       ParticlePool.draw(g);
+      g.restore();
+      g.setTransform(1, 0, 0, 1, 0, 0);
 
       fpsFrames++;
       fpsTimer += frameDt;
@@ -2725,7 +2815,11 @@
       rafId = requestAnimationFrame(mainLoop);
     }
 
-    function launchGame(mode, opts = {}) {
+    let launchToken = 0;
+    async function launchGame(mode, opts = {}) {
+      stopGameLoop();
+      currentGame = null;
+      const myToken = ++launchToken;
       SoundEngine.init();
       SoundEngine.sfx('click');
       state.lastMode = mode;
@@ -2754,10 +2848,21 @@
 
       resizeGameCanvas();
       const cv = document.getElementById('gameCanvas');
-      if (mode === 'platformer') currentGame = createPlatformerGame(cv.width, cv.height);
-      if (mode === 'arena') currentGame = createArenaGame(cv.width, cv.height, opts);
-      if (mode === 'sky') currentGame = createSkyGame(cv.width, cv.height);
-      if (mode === 'smash') currentGame = createSmashGame(cv.width, cv.height);
+      // Parkur haritası fotoğrafı henüz çözülmediyse kısa süre bekle; yoksa Sobel analizi boş görüntüye bakar
+      if (mode === 'platformer') {
+        await whenImageReady(getCardImage(getActiveMap()), 1500);
+        // Beklerken oyuncu çıktıysa veya başka bir oyun başladıysa vazgeç
+        if (myToken !== launchToken || state.currentTab !== 'game' || state.lastMode !== mode) return;
+      }
+      let game = null;
+      if (mode === 'platformer') game = createPlatformerGame(cv.width, cv.height);
+      if (mode === 'arena') game = createArenaGame(cv.width, cv.height, opts);
+      if (mode === 'sky') game = createSkyGame(cv.width, cv.height);
+      if (mode === 'smash') game = createSmashGame(cv.width, cv.height);
+      game.worldW = cv.width;
+      game.worldH = cv.height;
+      currentGame = game;
+      updateGameView();
 
       lastTime = performance.now();
       accumulator = 0;
@@ -3028,13 +3133,14 @@
           if (pl.x < 0) { pl.x = 0; if (!pl.onGround && pl.jumps >= 2) pl.jumps = 1; }
           if (pl.x + pl.w > W) { pl.x = W - pl.w; if (!pl.onGround && pl.jumps >= 2) pl.jumps = 1; }
 
+          const wasOnGround = pl.onGround;
           pl.onGround = false;
           for (const p of platforms) {
             if (pl.vy >= 0 && pl.x + pl.w > p.x + 4 && pl.x < p.x + p.w - 4 &&
                 pl.y + pl.h >= p.y && pl.y + pl.h - pl.vy * dt <= p.y + 14) {
               pl.y = p.y - pl.h;
               pl.vy = 0;
-              if (!pl.onGround) pl.squash = 0.78;
+              if (!wasOnGround && !pl.onGround) pl.squash = 0.78; // sadece havadan yere inişte ezilme
               pl.onGround = true;
               pl.jumps = 0;
             }
@@ -3390,7 +3496,18 @@
       bindTouchBtn('sBtnThrust', 'Space');
       bindTouchBtn('sBtnDash', 'ShiftLeft', doDash);
 
+      // Ekrana basılı tutmak da Jetpack'i çalıştırır (açıklamadaki gibi)
+      let touchThrust = false;
+      const skyCv = document.getElementById('gameCanvas');
+      skyCv.onpointerdown = (e) => {
+        e.preventDefault();
+        touchThrust = true;
+        try { skyCv.setPointerCapture(e.pointerId); } catch (err) {}
+      };
+      skyCv.onpointerup = skyCv.onpointercancel = () => { touchThrust = false; };
+
       return {
+        onBlur() { touchThrust = false; },
         onKeyDown(code) { if (code === 'ShiftLeft' || code === 'ShiftRight') doDash(); },
         update(dt) {
           score += dt * (fever > 0 ? 48 : 24);
@@ -3404,7 +3521,7 @@
             if (fever <= 0 && !boss) SoundEngine.setIntensity(0);
           }
 
-          const thrust = keys['Space'] || keys['ArrowUp'] || keys['KeyW'];
+          const thrust = keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || touchThrust;
           pl.vy += (thrust ? -820 : 620) * dt;
           pl.vy = Math.max(-340, Math.min(340, pl.vy));
           pl.y = Math.max(28, Math.min(H - 28, pl.y + pl.vy * dt));
@@ -3557,8 +3674,11 @@
     function createSmashGame(W, H) {
       const hero = getActiveHero();
       const heroImg = getCardImage(hero);
-      const anchor = { x: W * 0.17, y: H - 115 };
+      // Dar (dikey telefon) ekranlar için ölçek: 700px ve üstünde 1, 320px'te ~0.55
+      const sc = Math.max(0.5, Math.min(1, W / 700));
+      const anchor = { x: Math.max(W * 0.17, 92), y: H - 115 };
       const floorY = H - 32;
+      const ballR = Math.round(20 * Math.max(0.75, sc));
 
       let stage = 1, score = 0, shotsLeft = 4;
       let dragging = false, dragPt = { x: anchor.x, y: anchor.y };
@@ -3567,21 +3687,25 @@
 
       function buildStage(st) {
         blocks = []; targets = []; balls = []; shotsLeft = 4;
-        const bx = W * 0.62;
-        // Destructible Tower (wood, glass, stone, TNT)
+        // Destructible Tower (wood, glass, TNT): tüm ölçüler sc ile küçülür
         const cols = 3;
+        const colGap = 68 * sc;
+        const towerSpan = (2 * 68 + 66) * sc; // ilk camın solundan son camın sağına
+        // Kule sağ kenara 12px pay bırakarak sığar, sapanla da çakışmaz
+        const bx = Math.max(anchor.x + 70, Math.min(W * 0.62, W - 12 - towerSpan)) + 4 * sc;
+        const tR = Math.max(12, Math.round(17 * sc));
         for (let c = 0; c < cols; c++) {
-          const x = bx + c * 68;
-          blocks.push({ x, y: floorY - 56, w: 22, h: 56, hp: 2, type: 'wood' });
-          blocks.push({ x: x + 36, y: floorY - 56, w: 22, h: 56, hp: 2, type: 'wood' });
-          blocks.push({ x: x - 4, y: floorY - 74, w: 66, h: 18, hp: 1, type: 'glass' });
+          const x = bx + c * colGap;
+          blocks.push({ x, y: floorY - 56 * sc, w: 22 * sc, h: 56 * sc, hp: 2, type: 'wood' });
+          blocks.push({ x: x + 36 * sc, y: floorY - 56 * sc, w: 22 * sc, h: 56 * sc, hp: 2, type: 'wood' });
+          blocks.push({ x: x - 4 * sc, y: floorY - 74 * sc, w: 66 * sc, h: 18 * sc, hp: 1, type: 'glass' });
           if (c === 1) {
-            blocks.push({ x: x + 12, y: floorY - 108, w: 34, h: 34, hp: 1, type: 'tnt' });
+            blocks.push({ x: x + 12 * sc, y: floorY - 108 * sc, w: 34 * sc, h: 34 * sc, hp: 1, type: 'tnt' });
           } else {
-            targets.push({ x: x + 29, y: floorY - 92, r: 17, alive: true });
+            targets.push({ x: x + 29 * sc, y: floorY - 92 * sc, r: tR, alive: true });
           }
         }
-        if (st >= 2) targets.push({ x: bx + 97, y: floorY - 134, r: 17, alive: true });
+        if (st >= 2) targets.push({ x: bx + 97 * sc, y: floorY - 134 * sc, r: tR, alive: true });
       }
       buildStage(1);
 
@@ -3591,12 +3715,12 @@
         ParticlePool.burst(tx, ty, '#ffd166', 28, 320, 220);
         ParticlePool.burst(tx, ty, '#ff2e93', 20, 260, 180);
         for (const b of blocks) {
-          if (b.hp > 0 && Math.hypot(b.x + b.w / 2 - tx, b.y + b.h / 2 - ty) < 125) {
+          if (b.hp > 0 && Math.hypot(b.x + b.w / 2 - tx, b.y + b.h / 2 - ty) < 125 * Math.max(0.7, sc)) {
             b.hp = 0; score += 60;
           }
         }
         for (const tg of targets) {
-          if (tg.alive && Math.hypot(tg.x - tx, tg.y - ty) < 135) {
+          if (tg.alive && Math.hypot(tg.x - tx, tg.y - ty) < 135 * Math.max(0.7, sc)) {
             tg.alive = false; score += 180;
           }
         }
@@ -3608,22 +3732,19 @@
         main.splitDone = true;
         SoundEngine.sfx('doubleJump');
         ParticlePool.burst(main.x, main.y, '#00f5d4', 14, 200, 0);
-        balls.push({ x: main.x, y: main.y, vx: main.vx * 1.05, vy: main.vy - 130, r: 18, splitDone: true, life: 4 });
-        balls.push({ x: main.x, y: main.y, vx: main.vx * 0.95, vy: main.vy + 110, r: 18, splitDone: true, life: 4 });
+        balls.push({ x: main.x, y: main.y, vx: main.vx * 1.05, vy: main.vy - 130, r: ballR - 2, splitDone: true, life: 4 });
+        balls.push({ x: main.x, y: main.y, vx: main.vx * 0.95, vy: main.vy + 110, r: ballR - 2, splitDone: true, life: 4 });
       }
 
       const cv = document.getElementById('gameCanvas');
-      const getPos = (e) => {
-        const r = cv.getBoundingClientRect();
-        const p = e.touches ? e.touches[0] : e;
-        return { x: ((p.clientX - r.left) / r.width) * cv.width, y: ((p.clientY - r.top) / r.height) * cv.height };
-      };
+      const getPos = (e) => canvasToWorld(e); // letterbox ölçeğini hesaba katar
       const onDown = (e) => {
         if (state.currentTab !== 'game' || state.lastMode !== 'smash') return;
         const p = getPos(e);
         if (balls.length > 0) { triggerSpecial(); return; }
         if (shotsLeft > 0 && Math.hypot(p.x - anchor.x, p.y - anchor.y) < 75) {
           dragging = true; dragPt = p; SoundEngine.sfx('stretch');
+          try { cv.setPointerCapture(e.pointerId); } catch (err) {} // parmak tuvalden çıksa da sapan takip etsin
         }
       };
       const onMove = (e) => {
@@ -3641,7 +3762,7 @@
         const vy = (anchor.y - dragPt.y) * 8.4;
         if (Math.hypot(vx, vy) > 90) {
           shotsLeft--;
-          balls.push({ x: dragPt.x, y: dragPt.y, vx, vy, r: 20, splitDone: false, life: 4.5 });
+          balls.push({ x: dragPt.x, y: dragPt.y, vx, vy, r: ballR, splitDone: false, life: 4.5 });
           SoundEngine.sfx('launch');
         }
         dragPt = { x: anchor.x, y: anchor.y };
@@ -3650,9 +3771,11 @@
       cv.onpointerdown = onDown;
       cv.onpointermove = onMove;
       cv.onpointerup = onUp;
+      cv.onpointercancel = () => { dragging = false; dragPt = { x: anchor.x, y: anchor.y }; };
 
       return {
         triggerSpecial,
+        onBlur() { dragging = false; dragPt = { x: anchor.x, y: anchor.y }; },
         onKeyDown(code) { if (code === 'Space') triggerSpecial(); },
         update(dt) {
           for (let i = balls.length - 1; i >= 0; i--) {
@@ -3740,7 +3863,7 @@
           if (balls.length === 0 && shotsLeft > 0) {
             const hx = dragging ? dragPt.x : anchor.x;
             const hy = dragging ? dragPt.y : anchor.y;
-            if (heroImg && heroImg.complete) g.drawImage(heroImg, hx - 20, hy - 20, 40, 40);
+            if (heroImg && heroImg.complete) g.drawImage(heroImg, hx - ballR, hy - ballR, ballR * 2, ballR * 2);
           }
 
           // Blocks
@@ -3750,7 +3873,8 @@
             g.fillRect(blk.x, blk.y, blk.w, blk.h);
             g.strokeStyle = '#070914'; g.lineWidth = 2; g.strokeRect(blk.x, blk.y, blk.w, blk.h);
             if (blk.type === 'tnt') {
-              g.fillStyle = '#ffffff'; g.font = '900 11px Outfit'; g.fillText('TNT', blk.x + 6, blk.y + 21);
+              g.fillStyle = '#ffffff'; g.font = `900 ${Math.max(6, Math.round(blk.w * 0.32))}px Outfit`; g.textAlign = 'center';
+              g.fillText('TNT', blk.x + blk.w / 2, blk.y + blk.h * 0.62); g.textAlign = 'left';
             }
           }
 
