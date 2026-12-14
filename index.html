@@ -5712,8 +5712,15 @@
         main.splitDone = true;
         SoundEngine.sfx('doubleJump');
         ParticlePool.burst(main.x, main.y, pal.a, 14, 200, 0);
-        balls.push({ x: main.x, y: main.y, vx: main.vx * 1.05, vy: main.vy - 130, r: ballR - 2, splitDone: true, child: true, life: 4, hits: new Map() });
-        balls.push({ x: main.x, y: main.y, vx: main.vx * 0.95, vy: main.vy + 110, r: ballR - 2, splitDone: true, child: true, life: 4, hits: new Map() });
+        // Kopyalar ana topun kalan süresini devralır (en fazla 2 sn): sahne hızlı boşalır
+        const life = Math.min(main.life, 2.0);
+        balls.push({ x: main.x, y: main.y, vx: main.vx * 1.05, vy: main.vy - 130, r: ballR - 2, splitDone: true, child: true, life, idle: 0, hits: new Map() });
+        balls.push({ x: main.x, y: main.y, vx: main.vx * 0.95, vy: main.vy + 110, r: ballR - 2, splitDone: true, child: true, life, idle: 0, hits: new Map() });
+      }
+      // Kalan topları efektle sil: sonraki karakter hemen sapana yerleşir
+      function clearBalls() {
+        for (const b of balls) ParticlePool.burst(b.x, b.y, pal.a, 8, 150, 0);
+        balls.length = 0;
       }
 
       // Doğrudan tuval: sapanın yakınından (veya ekranın sol kısmından) çekip bırak; top havadayken dokun = 3'lü Bölünme
@@ -5722,9 +5729,14 @@
       bindCanvasTouch({
         down(p) {
           if (state.lastMode !== 'smash') return;
-          if (balls.length > 0) { triggerSpecial(); return; }
-          if (dragId !== null || shotsLeft <= 0) return;
           const near = Math.hypot(p.x - anchor.x, p.y - anchor.y) < 75;
+          if (balls.length > 0) {
+            // Sapan alanına dokunuş veya bölünme zaten kullanıldıysa: toplar temizlenir, yeni atışa geçilir
+            if (!near && balls.some((b) => !b.splitDone)) { triggerSpecial(); return; }
+            clearBalls();
+            if (!near) return;
+          }
+          if (dragId !== null || shotsLeft <= 0) return;
           if (near || p.x < W * 0.42) {
             dragId = p.id; dragging = true; p.role = 'sling';
             dragRel = near ? null : { x: p.x, y: p.y }; // uzaktan başlarsa parmak hareketi göreli uygulanır
@@ -5747,7 +5759,7 @@
           const vx = (anchor.x - dragPt.x) * 8.4, vy = (anchor.y - dragPt.y) * 8.4;
           if (Math.hypot(vx, vy) > 90) {
             shotsLeft--;
-            balls.push({ x: dragPt.x, y: dragPt.y, vx, vy, r: ballR, splitDone: false, life: 4.5, hits: new Map() });
+            balls.push({ x: dragPt.x, y: dragPt.y, vx, vy, r: ballR, splitDone: false, life: 3.0, idle: 0, hits: new Map() });
             SoundEngine.sfx('launch');
           }
           dragPt = { x: anchor.x, y: anchor.y };
@@ -5778,7 +5790,7 @@
         triggerSpecial,
         __balls() { return balls.length; },
         onBlur() { dragging = false; dragId = null; dragPt = { x: anchor.x, y: anchor.y }; },
-        onKeyDown(code) { if (code === 'Space') triggerSpecial(); },
+        onKeyDown(code) { if (code !== 'Space' || !balls.length) return; if (balls.some((b) => !b.splitDone)) triggerSpecial(); else clearBalls(); },
         update(dt) {
           t += dt;
           if (shield) {
@@ -5834,6 +5846,11 @@
               }
             }
             for (const tg of targets) if (tg.alive && Math.hypot(b.x - tg.x, b.y - tg.y) < b.r + tg.r) hitTarget(tg, 1);
+            // Hızlı durma algılama: 0.35 sn yavaş kalan (veya yerde sürünen) top efektle silinir
+            const onFloor = b.y + b.r >= floorY - 1;
+            if (Math.hypot(b.vx, b.vy) < 45 || (onFloor && Math.abs(b.vx) < 60 && Math.abs(b.vy) < 120)) b.idle = (b.idle || 0) + dt;
+            else b.idle = 0;
+            if (b.idle >= 0.35) { ParticlePool.burst(b.x, b.y, pal.a, 10, 160, 0); balls.splice(i, 1); continue; }
             if (b.life <= 0 || b.x > W + 60 || b.x < -60) balls.splice(i, 1);
           }
           // Buz parçaları: düşer, zeminde kayar, değdiği hedefe ve bloğa hasar verir
