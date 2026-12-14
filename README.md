@@ -12,10 +12,22 @@ python3 -m http.server 8000
 
 GitHub Pages ve Capacitor klasörü doğrudan sunabilir.
 
+Oyun %100 internetsiz çalışır: Tailwind derlenmiş `css/tailwind.css` olarak, fontlar `fonts/`
+klasöründe yereldir (CDN / Google Fonts yok). Tek isteğe bağlı çevrim içi özellik, kullanıcı kendi
+Gemini API anahtarını girerse stüdyodaki AI kart analizidir; internet yoksa yerel üretim kullanılır.
+
+HTML/JS'de yeni bir Tailwind sınıfı kullanırsanız CSS'i yeniden üretin (repo kökünden):
+
+```
+npx tailwindcss@3.4 -c tools/tailwind/tailwind.config.cjs -i tools/tailwind/input.css -o css/tailwind.css --minify
+```
+
 ## Klasör yapısı
 ```
 index.html              HTML iskeleti (satır içi onclick yok: data-action delegasyonu)
 css/styles.css          özel CSS
+css/tailwind.css        derlenmiş Tailwind (tools/tailwind/ ile üretilir)
+css/fonts.css, fonts/   yerel fontlar: Outfit, Space Grotesk, Press Start 2P (OFL)
 js/main.js              giriş noktası, olay delegasyonu, açılış
 js/config/worlds.js     5 Dünya, seviye şablonları, Mulberry32 PRNG
 js/core/state.js        state, kayıt (localStorage), 3.0 taşıma, görevler
