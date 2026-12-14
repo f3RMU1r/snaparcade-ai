@@ -1,0 +1,498 @@
+/* SnapArcade AI — ui/ui.js
+ * Arayüz: sekmeler, toast, görevler, API modalı, 1-50 Bölüm Haritası, bölüm açılış kartı, oyun kartı seviye seçicileri,
+ * koleksiyon, ödül modalı (finishGame, "Sonraki Seviye") ve arka plan yıldız alanı.
+ */
+import { LEVEL_MODES, MAX_LEVEL, WORLDS, isBossLevel, worldOf } from '../config/worlds.js';
+import { SoundEngine } from '../core/audio.js';
+import { launchGame, setCurrentGame, stopGameLoop } from '../core/engine.js';
+import { getActiveHero, getActiveMap, getActiveWeapon, levelStarTotal, progressQuest, saveState, state } from '../core/state.js';
+import { imageCache } from '../core/storage.js';
+import { MODE_LAUNCH_OPTS, MODE_TITLES } from '../games/registry.js';
+import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
+
+/* =========================================================================
+   2. ANIMATED STARFIELD BACKGROUND (PAUSES DURING GAMEPLAY)
+   ========================================================================= */
+(function initStarfield() {
+  const c = document.getElementById('bgStarfield');
+  const g = c.getContext('2d');
+  let W = 0, H = 0, stars = [];
+  const resize = () => {
+    W = c.width = window.innerWidth;
+    H = c.height = window.innerHeight;
+    stars = Array.from({ length: 48 }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      r: Math.random() * 1.8 + 0.5, vy: Math.random() * 0.28 + 0.08,
+      col: ['#00f5d4', '#ff2e93', '#ffd166', '#ffffff'][Math.floor(Math.random() * 4)]
+    }));
+  };
+  window.addEventListener('resize', resize);
+  resize();
+  function tick() {
+    if ((typeof state === 'undefined' || state.currentTab !== 'game') && !document.hidden) {
+      g.clearRect(0, 0, W, H);
+      // Subtle cyber horizon grid
+      g.strokeStyle = 'rgba(0, 245, 212, 0.045)';
+      g.lineWidth = 1;
+      for (let y = H * 0.62; y < H; y += 34) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+      }
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        s.y += s.vy;
+        if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+        g.fillStyle = s.col;
+        g.beginPath(); g.arc(s.x, s.y, s.r, 0, Math.PI * 2); g.fill();
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+// ---- Bölüm haritası modalı ----
+export function openLevelMap(mode) {
+  SoundEngine.sfx('click');
+  const prog = state.levelProgress[mode];
+  state.selectedLevel[mode] = Math.min(state.selectedLevel[mode], prog);
+  document.getElementById('levelMapTitle').textContent = `🗺️ ${MODE_TITLES[mode]}`;
+  document.getElementById('levelMapSub').textContent = `Açık: ${prog}/${MAX_LEVEL} • ⭐ ${levelStarTotal(mode)}/${MAX_LEVEL * 3} • açık bölüme dokun`;
+  const body = document.getElementById('levelMapBody');
+  body.innerHTML = WORLDS.map((w) => {
+    const cells = [];
+    for (let L = w.from; L <= w.to; L++) {
+      const open = L <= prog, st = state.levelStars[mode][L] || 0, sel = L === state.selectedLevel[mode];
+      cells.push(`<button ${open ? `data-action="pickLevelFromMap" data-args='["${mode}", ${L}]'` : 'disabled'} aria-label="Bölüm ${L}${open ? '' : ' kilitli'}"
+        class="relative aspect-square min-w-0 rounded-xl border text-center flex flex-col items-center justify-center leading-none
+        ${open ? 'bg-slate-800/90 border-white/15 active:scale-95' : 'bg-slate-900/60 border-white/5 opacity-60'} ${sel ? 'ring-2 ring-cyan-300' : ''}">
+        <span class="text-[13px] font-black ${open ? 'text-white' : 'text-slate-500'}">${L}</span>
+        <span class="text-[9px] mt-0.5 whitespace-nowrap">${open ? (st ? '⭐'.repeat(st) : (isBossLevel(L) ? '👑' : '·')) : '🔒'}</span>
+      </button>`);
+    }
+    return `<section>
+      <div class="mb-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r ${w.pal.head} text-white text-xs font-black flex items-center justify-between gap-2">
+        <span class="truncate">${w.emoji} Dünya ${w.id}: ${w.name}</span><span class="shrink-0 opacity-90">Sv. ${w.from}–${w.to}</span>
+      </div>
+      <div class="grid grid-cols-5 gap-1.5">${cells.join('')}</div>
+    </section>`;
+  }).join('');
+  document.getElementById('levelMapModal').classList.remove('hidden');
+  const cur = body.querySelector('.ring-2');
+  if (cur) cur.scrollIntoView({ block: 'center' });
+}
+export function closeLevelMap() { document.getElementById('levelMapModal').classList.add('hidden'); }
+export function pickLevelFromMap(mode, L) {
+  if (L > state.levelProgress[mode]) return;
+  state.selectedLevel[mode] = L;
+  saveState();
+  closeLevelMap();
+  renderLevelUI();
+  launchGame(mode, { ...MODE_LAUNCH_OPTS[mode], level: L });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLevelMap(); });
+// ---- Bölüm açılış kartı (1.3 sn, oyun bu sürede donuk bekler) ----
+export let chapterCardTimer = null;
+export function showChapterCard(bp) {
+  const card = document.getElementById('chapterCard');
+  const box = document.getElementById('chapterCardBox');
+  const w = bp.world;
+  box.style.borderColor = w.pal.a;
+  box.style.boxShadow = `0 0 0 1px ${w.pal.b}55, 0 10px 40px rgba(0,0,0,0.6)`;
+  const worldEl = document.getElementById('chapterCardWorld');
+  worldEl.textContent = `${w.emoji} DÜNYA ${w.id} • ${w.name}`;
+  worldEl.style.color = w.pal.a;
+  document.getElementById('chapterCardTitle').textContent = `BÖLÜM ${bp.level} — ${bp.title}${bp.boss && bp.mode !== 'sky' ? ' 👑' : ''}`;
+  const rules = document.getElementById('chapterCardRules');
+  rules.replaceChildren(...bp.rules.slice(0, 3).map((r) => { const d = document.createElement('div'); d.textContent = r; return d; }));
+  card.classList.remove('hidden');
+  if (chapterCardTimer) clearTimeout(chapterCardTimer);
+  chapterCardTimer = setTimeout(() => card.classList.add('hidden'), 1300);
+}
+export function hideChapterCard() {
+  if (chapterCardTimer) clearTimeout(chapterCardTimer);
+  document.getElementById('chapterCard')?.classList.add('hidden');
+}
+export function changeLevel(mode, delta) {
+  const max = state.levelProgress[mode];
+  const next = Math.max(1, Math.min(max, state.selectedLevel[mode] + delta));
+  if (next === state.selectedLevel[mode]) return;
+  state.selectedLevel[mode] = next;
+  SoundEngine.sfx('click');
+  saveState();
+  renderLevelUI();
+}
+export function renderLevelUI() {
+  LEVEL_MODES.forEach((m) => {
+    const slot = document.getElementById(`lvl-${m}`);
+    if (!slot) return;
+    const prog = state.levelProgress[m], sel = state.selectedLevel[m], stars = levelStarTotal(m);
+    const selStars = state.levelStars[m][sel] || 0;
+    const boss = (m === 'arena' || m === 'smash' || m === 'platformer') && isBossLevel(sel);
+    const btn = 'w-8 h-8 shrink-0 rounded-lg bg-slate-800 border border-white/15 text-base font-black leading-none text-slate-100 disabled:opacity-30 disabled:cursor-not-allowed';
+    const w = worldOf(sel);
+    slot.innerHTML = `
+      <button data-action="openLevelMap" data-args='["${m}"]' class="arcade-btn w-full mb-1.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r ${w.pal.head} text-white text-[11px] font-black">
+        <span class="truncate">${w.emoji} Dünya ${w.id}: ${w.name}</span><span class="shrink-0">🗺️ Bölüm Haritası</span>
+      </button>
+      <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl text-xs">
+        <div class="min-w-0">
+          <div class="font-black text-white whitespace-nowrap">Seviye ${prog} / ${MAX_LEVEL}</div>
+          <div class="text-[11px] font-bold text-amber-300 whitespace-nowrap">⭐ ${stars}/${MAX_LEVEL * 3}</div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0" role="group" aria-label="Seviye seçici">
+          <button class="${btn}" data-action="changeLevel" data-args='["${m}", -1]' aria-label="Önceki seviye" ${sel <= 1 ? 'disabled' : ''}>&lt;</button>
+          <div class="w-[58px] text-center leading-tight">
+            <div class="font-black text-cyan-200 whitespace-nowrap">Sv. ${sel}</div>
+            <div class="text-[10px] text-amber-300 whitespace-nowrap">${boss ? '👑 BOSS' : (selStars ? '⭐'.repeat(selStars) : '—')}</div>
+          </div>
+          <button class="${btn}" data-action="changeLevel" data-args='["${m}", 1]' aria-label="Sonraki seviye" ${sel >= prog ? 'disabled' : ''}>&gt;</button>
+        </div>
+      </div>`;
+  });
+  const t = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  t('platformerPlayBtn', `🏃 PARKURA BAŞLA (Sv. ${state.selectedLevel.platformer})`);
+  t('arenaTowerBtn', `🧟 Sefer (Sv. ${state.selectedLevel.arena}/${MAX_LEVEL})`);
+  t('skyCampaignBtn', `🚀 Sefer (Sv. ${state.selectedLevel.sky}/${MAX_LEVEL})`);
+  t('smashPlayBtn', `💥 SAPANI GER VE YIK (Sv. ${state.selectedLevel.smash})`);
+}
+/* =========================================================================
+   5. UI NAVIGATION, TOAST, QUESTS & API MODAL
+   ========================================================================= */
+export let toastTimer = null;
+export let toastLockUntil = 0;
+export function showToast(msg, opts = {}) {
+  // Depolama uyarıları birkaç saniye ekranda kalır; ardından gelen sıradan mesajlar onu ezmez
+  if (!opts.priority && Date.now() < toastLockUntil) return;
+  if (opts.priority) toastLockUntil = Date.now() + 4500;
+  const box = document.getElementById('toastBox');
+  document.getElementById('toastMsg').textContent = msg;
+  box.style.opacity = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.style.opacity = '0'; }, opts.priority ? 4500 : 2400);
+}
+export function switchTab(tab) {
+  SoundEngine.sfx('click');
+  if (state.currentTab === 'game' && tab !== 'game') {
+    stopGameLoop();
+    setCurrentGame(null);
+    SoundEngine.setIntensity(0);
+  }
+  state.currentTab = tab;
+  document.body.classList.toggle('in-game', tab === 'game');
+  ['Studio', 'Console', 'Collection', 'Fusion', 'Quests', 'Game'].forEach((name) => {
+    const el = document.getElementById('view' + name);
+    if (el) el.classList.toggle('hidden', name.toLowerCase() !== tab);
+  });
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const active = b.dataset.tab === tab;
+    b.className = `tab-btn arcade-btn px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${
+      active ? 'bg-gradient-to-r from-[#00f5d4] to-cyan-400 text-slate-950 shadow-md' : 'text-slate-300 hover:text-white'
+    }`;
+  });
+  if (tab !== 'game') SoundEngine.setTrack('lobby');
+  if (tab === 'studio') renderStudioSide();
+  if (tab === 'console') renderConsoleLoadout();
+  if (tab === 'collection') renderCollection();
+  if (tab === 'fusion') renderFusionLab();
+  if (tab === 'quests') renderQuests();
+  updateTopHud();
+}
+export function updateTopHud() {
+  const rank = Math.floor(state.rankXp / 120) + 1;
+  document.getElementById('hudRank').textContent = `Sv. ${rank}`;
+  document.getElementById('hudGold').textContent = state.gold;
+  document.getElementById('navColCount').textContent = state.cards.length;
+  const hasClaimable = state.quests.some((q) => q.prog >= q.target && !q.claimed);
+  document.getElementById('navQuestDot').classList.toggle('hidden', !hasClaimable);
+  document.getElementById('hsPlatformer').textContent = state.highScores.platformer;
+  document.getElementById('hsArena').textContent = state.highScores.arena;
+  document.getElementById('hsSurvivor').textContent = state.highScores.survivor || 0;
+  document.getElementById('hsSky').textContent = state.highScores.sky;
+  document.getElementById('hsSmash').textContent = state.highScores.smash;
+  renderLevelUI();
+}
+export function claimQuest(id) {
+  const q = state.quests.find((x) => x.id === id);
+  if (!q || q.claimed || q.prog < q.target) return;
+  q.claimed = true;
+  state.gold += q.gold;
+  state.rankXp += q.xp;
+  SoundEngine.sfx('coin');
+  showToast(`🏆 +${q.gold} Altın ve +${q.xp} XP kazanıldı!`);
+  saveState();
+  renderQuests();
+  updateTopHud();
+}
+export function renderQuests() {
+  document.getElementById('questGoldDisplay').textContent = state.gold;
+  const list = document.getElementById('questsList');
+  list.innerHTML = state.quests.map((q) => {
+    const pct = Math.min(100, Math.round((q.prog / q.target) * 100));
+    const ready = q.prog >= q.target && !q.claimed;
+    return `
+      <div class="bg-slate-900/85 rounded-2xl p-4 border ${ready ? 'border-amber-400 shadow-lg shadow-amber-500/15' : 'border-white/10'} flex flex-col justify-between gap-3">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm text-white">${q.title}</span>
+            <span class="text-xs font-black text-[#ffd166]">+${q.gold} 🪙 / +${q.xp} XP</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">${q.desc}</p>
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] font-bold mb-1">
+            <span class="text-cyan-300">${q.prog} / ${q.target}</span>
+            <span class="text-slate-400">${pct}%</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-800 overflow-hidden mb-2.5">
+            <div class="h-full bg-gradient-to-r from-[#00f5d4] to-[#ffd166]" style="width:${pct}%"></div>
+          </div>
+          ${q.claimed
+            ? `<div class="text-center py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-bold">✅ Tamamlandı</div>`
+            : ready
+              ? `<button data-action="claimQuest" data-args='["${q.id}"]' class="arcade-btn w-full py-2 rounded-xl bg-gradient-to-r from-[#ffd166] to-orange-500 text-slate-950 font-black text-xs">🎁 ÖDÜLÜ AL</button>`
+              : `<div class="text-center py-1.5 rounded-xl bg-slate-800/80 text-slate-400 text-xs font-semibold">Devam Ediyor...</div>`
+          }
+        </div>
+      </div>`;
+  }).join('');
+}
+export function openApiModal() {
+  SoundEngine.sfx('click');
+  document.getElementById('apiKeyInput').value = localStorage.getItem('snaparcade_gemini_key') || '';
+  document.getElementById('apiModal').classList.remove('hidden');
+}
+export function closeApiModal() { document.getElementById('apiModal').classList.add('hidden'); }
+export function saveApiKey() {
+  const k = document.getElementById('apiKeyInput').value.trim();
+  if (k) localStorage.setItem('snaparcade_gemini_key', k);
+  else localStorage.removeItem('snaparcade_gemini_key');
+  closeApiModal();
+  showToast('✅ Gemini AI ayarı kaydedildi!');
+}
+export function clearApiKey() {
+  localStorage.removeItem('snaparcade_gemini_key');
+  document.getElementById('apiKeyInput').value = '';
+  showToast('🗑️ API anahtarı temizlendi.');
+}
+/* =========================================================================
+   7. 3D HOLOGRAFİK KOLEKSİYON & PNG EXPORT
+   ========================================================================= */
+export function rarityStyle(r) {
+  if (r === 'MİTİK') return 'from-[#00f5d4] via-[#ff2e93] to-[#ffd166] text-slate-950';
+  if (r === 'EFSANEVİ') return 'from-amber-400 to-orange-500 text-slate-950';
+  if (r === 'EPİK') return 'from-fuchsia-500 to-purple-600 text-white';
+  return 'from-cyan-500 to-blue-600 text-white';
+}
+export function renderHoloCardHTML(c, withActions = true) {
+  if (!c) return '';
+  const isSelected = c.id === state.activeHeroId || c.id === state.activeMapId || c.id === state.activeWeaponId;
+  return `
+    <div class="holo-card-wrap">
+      <div class="holo-card glass-panel rounded-3xl p-4 border-2 ${isSelected ? 'border-[#00f5d4]' : 'border-white/15'}">
+        <div class="holo-foil"></div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r ${rarityStyle(c.rarity)}">${c.rarity}</span>
+          <span class="text-[11px] font-bold text-slate-300">${c.element} • Sv.${c.lvl || 1}</span>
+        </div>
+        <div class="w-full h-36 rounded-2xl bg-slate-950/90 border border-white/10 flex items-center justify-center overflow-hidden mb-3">
+          <img src="${c.img}" class="max-h-full max-w-full object-contain" />
+        </div>
+        <div class="font-display text-base font-extrabold text-white truncate">${c.name}</div>
+        <div class="text-[11px] text-[#00f5d4] font-bold truncate">⚡ ${c.special}</div>
+        <div class="text-[10px] italic text-slate-400 truncate mt-0.5 mb-2.5">"${c.quote}"</div>
+        ${c.role !== 'map' ? `
+          <div class="grid grid-cols-3 gap-1.5 text-center text-[11px] font-black mb-3">
+            <div class="bg-slate-900/90 rounded-xl py-1 border border-white/5"><span class="text-rose-400">ATK</span> ${c.atk}</div>
+            <div class="bg-slate-900/90 rounded-xl py-1 border border-white/5"><span class="text-cyan-400">DEF</span> ${c.def}</div>
+            <div class="bg-slate-900/90 rounded-xl py-1 border border-white/5"><span class="text-amber-400">SPD</span> ${c.spd}</div>
+          </div>` : ''}
+        ${withActions ? `
+          <div class="flex items-center gap-1.5">
+            <button data-action="selectCard" data-args='["${c.id}"]' class="arcade-btn flex-1 py-2 rounded-xl ${isSelected ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/50' : 'bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950'} font-black text-xs">
+              ${isSelected ? '✓ Aktif' : 'Seç'}
+            </button>
+            <button data-action="exportCardPNG" data-args='["${c.id}"]' title="PNG İndir" class="arcade-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-white/15 text-xs">📥</button>
+            ${c.custom ? `<button data-action="deleteCard" data-args='["${c.id}"]' title="Sil" class="arcade-btn px-2.5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs text-rose-300">🗑️</button>` : ''}
+          </div>` : ''}
+      </div>
+    </div>`;
+}
+export function bindHoloTilt() {
+  document.querySelectorAll('.holo-card').forEach((card) => {
+    card.onmousemove = (e) => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      card.style.transform = `rotateY(${x * 16}deg) rotateX(${-y * 16}deg)`;
+    };
+    card.onmouseleave = () => { card.style.transform = 'rotateY(0deg) rotateX(0deg)'; };
+  });
+}
+export function setColFilter(f) {
+  state.colFilter = f;
+  SoundEngine.sfx('click');
+  document.querySelectorAll('.cf-btn').forEach((b) => {
+    const a = b.dataset.cf === f;
+    b.className = `cf-btn px-3 py-1 rounded-lg ${a ? 'bg-cyan-500/25 text-cyan-200' : 'text-slate-400'}`;
+  });
+  renderCollection();
+}
+export function renderCollection() {
+  const list = state.colFilter === 'all' ? state.cards : state.cards.filter((c) => c.role === state.colFilter);
+  document.getElementById('collectionGrid').innerHTML = list.map((c) => renderHoloCardHTML(c, true)).join('');
+  bindHoloTilt();
+}
+export function selectCard(id) {
+  const c = state.cards.find((x) => x.id === id);
+  if (!c) return;
+  if (c.role === 'hero') state.activeHeroId = c.id;
+  if (c.role === 'map') state.activeMapId = c.id;
+  if (c.role === 'weapon') state.activeWeaponId = c.id;
+  SoundEngine.sfx('click');
+  saveState();
+  showToast(`✅ ${c.name} aktif seçildi!`);
+  if (state.currentTab === 'collection') renderCollection();
+  if (state.currentTab === 'studio') renderStudioSide();
+  renderConsoleLoadout();
+}
+export function deleteCard(id) {
+  state.cards = state.cards.filter((c) => c.id !== id);
+  imageCache.delete(id);
+  if (state.activeHeroId === id) state.activeHeroId = state.cards.find((c) => c.role === 'hero')?.id || '';
+  if (state.activeMapId === id) state.activeMapId = state.cards.find((c) => c.role === 'map')?.id || '';
+  if (state.activeWeaponId === id) state.activeWeaponId = state.cards.find((c) => c.role === 'weapon')?.id || '';
+  SoundEngine.sfx('click');
+  saveState();
+  renderCollection();
+  updateTopHud();
+}
+export function renderConsoleLoadout() {
+  const h = getActiveHero(), m = getActiveMap(), w = getActiveWeapon();
+  if (h) { document.getElementById('ldHeroImg').src = h.img; document.getElementById('ldHeroName').textContent = `${h.name} (Sv.${h.lvl || 1})`; }
+  if (m) { document.getElementById('ldMapImg').src = m.img; document.getElementById('ldMapName').textContent = m.name; }
+  if (w) { document.getElementById('ldWeaponImg').src = w.img; document.getElementById('ldWeaponName').textContent = w.name; }
+}
+export let rewardAction = { type: 'replay' };
+// extra: { stars: 1..3 (seviyeli galibiyette), goldMult: Boss çarpanı }
+export function finishGame(won, score, modeName, subtitle, extra = {}) {
+  stopGameLoop();
+  setCurrentGame(null);
+  SoundEngine.setIntensity(0);
+  SoundEngine.sfx(won ? 'win' : 'lose');
+
+  const mode = state.lastMode;
+  if (mode === 'sky') progressQuest('q_sky_300', score, 'max');
+  if (mode === 'arena') {
+    const lvRun = !!(state.lastOpts && state.lastOpts.level);
+    if (lvRun && won) state.highScores.arena++;              // Sefer galibiyetleri (eski kayıtla uyumlu)
+    if (!lvRun) state.highScores.survivor = Math.max(Number(state.highScores.survivor) || 0, score); // Sonsuz rekor
+  } else if (score > (state.highScores[mode] || 0)) {
+    state.highScores[mode] = score;
+  }
+
+  // ---- Seviye ilerlemesi ----
+  const level = state.lastOpts && state.lastOpts.level;
+  const levelRun = !!level;
+  let stars = 0, unlocked = false, champion = false, championBonus = 0;
+  if (levelRun && won) {
+    stars = Math.max(1, Math.min(3, Math.round(extra.stars || 1)));
+    const prev = state.levelStars[mode][level] || 0;
+    if (stars > prev) state.levelStars[mode][level] = stars;
+    if (level === state.levelProgress[mode] && level < MAX_LEVEL) {
+      state.levelProgress[mode] = level + 1;
+      unlocked = true;
+    }
+    if (level < MAX_LEVEL) state.selectedLevel[mode] = Math.min(level + 1, state.levelProgress[mode]);
+    if (level === MAX_LEVEL) {
+      champion = true;
+      if (!state.champions[mode]) { state.champions[mode] = true; championBonus = 500; } // bonus yalnızca ilk şampiyonlukta
+    }
+  }
+
+  const goldMult = extra.goldMult || 1;
+  const goldEarn = Math.round(Math.max(10, Math.round(score / 18) + (won ? 25 : 8)) * goldMult) + championBonus;
+  const xpEarn = Math.max(15, Math.round(score / 12) + (won ? 35 : 12)) + (championBonus ? 300 : 0);
+  state.gold += goldEarn;
+  state.rankXp += xpEarn;
+
+  const hero = getActiveHero();
+  let leveledUp = false;
+  if (hero) {
+    hero.xp = (hero.xp || 0) + xpEarn;
+    const need = (hero.lvl || 1) * 100;
+    if (hero.xp >= need) {
+      hero.xp -= need;
+      hero.lvl = (hero.lvl || 1) + 1;
+      hero.atk = Math.min(99, hero.atk + 3);
+      hero.def = Math.min(99, hero.def + 3);
+      hero.spd = Math.min(99, hero.spd + 3);
+      leveledUp = true;
+    }
+  }
+  saveState();
+  updateTopHud();
+
+  document.getElementById('rewEmoji').textContent = won ? '🏆' : '💥';
+  document.getElementById('rewTitle').textContent = won ? `${modeName} ZAFERİ!` : `${modeName} BİTTİ`;
+  document.getElementById('rewSub').textContent = subtitle || 'Ödüllerin hesabına eklendi.';
+  document.getElementById('rewScore').textContent = score;
+  document.getElementById('rewGold').textContent = `+${goldEarn}`;
+  document.getElementById('rewXp').textContent = `+${xpEarn}`;
+  if (hero) {
+    document.getElementById('rewHeroName').textContent = hero.name;
+    document.getElementById('rewHeroLvl').textContent = `Seviye ${hero.lvl || 1}`;
+    const pct = Math.min(100, Math.round(((hero.xp || 0) / ((hero.lvl || 1) * 100)) * 100));
+    document.getElementById('rewXpBar').style.width = `${pct}%`;
+  }
+  document.getElementById('rewLevelUpNote').classList.toggle('hidden', !leveledUp);
+
+  // Yıldızlar, şampiyonluk ve ana buton
+  const starsEl = document.getElementById('rewStars');
+  starsEl.classList.toggle('hidden', !(levelRun && won));
+  if (levelRun && won) { starsEl.textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars); starsEl.setAttribute('aria-label', `${stars} yıldız`); }
+  document.getElementById('rewChampion').classList.toggle('hidden', !champion);
+  if (champion) {
+    document.getElementById('rewEmoji').textContent = '👑';
+    document.getElementById('rewTitle').textContent = '50/50 USTA ŞAMPİYON!';
+    document.getElementById('rewChampion').textContent = championBonus
+      ? `👑 50/50 USTA ŞAMPİYON! Bonus: +${championBonus} 🪙 ve +300 XP`
+      : '👑 50/50 USTA ŞAMPİYON! (Bonus ilk şampiyonlukta verildi)';
+  } else if (levelRun) {
+    document.getElementById('rewTitle').textContent = won ? `SV. ${level} TAMAMLANDI!` : `SV. ${level} BAŞARISIZ`;
+    if (unlocked) document.getElementById('rewSub').textContent = `${subtitle || ''} Sv. ${level + 1} açıldı!`.trim();
+  }
+  const mainBtn = document.getElementById('rewMainBtn');
+  if (levelRun && won && level < MAX_LEVEL) {
+    rewardAction = { type: 'next', level: level + 1 };
+    mainBtn.textContent = `▶ Sonraki Seviye (Sv. ${level + 1})`;
+  } else if (levelRun && won) {
+    rewardAction = { type: 'console' };
+    mainBtn.textContent = '🏆 Oyunlara Dön';
+  } else if (levelRun) {
+    rewardAction = { type: 'replay' };
+    mainBtn.textContent = `🔄 Tekrar Dene (Sv. ${level})`;
+  } else {
+    rewardAction = { type: 'replay' };
+    mainBtn.textContent = '🔄 Tekrar Oyna';
+  }
+  document.getElementById('rewReplayBtn').classList.toggle('invisible', rewardAction.type === 'replay');
+  document.getElementById('rewardModal').classList.remove('hidden');
+}
+export function rewardMainAction() {
+  const a = rewardAction;
+  if (a.type === 'next') {
+    document.getElementById('rewardModal').classList.add('hidden');
+    launchGame(state.lastMode, { ...state.lastOpts, level: a.level });
+  } else if (a.type === 'console') {
+    closeRewardToConsole();
+  } else {
+    replayGame();
+  }
+}
+export function replayGame() {
+  document.getElementById('rewardModal').classList.add('hidden');
+  launchGame(state.lastMode, state.lastOpts);
+}
+export function closeRewardToConsole() {
+  document.getElementById('rewardModal').classList.add('hidden');
+  switchTab('console');
+}

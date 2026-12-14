@@ -1,0 +1,104 @@
+:root {
+  --bg-obsidian: #070914;
+  --neon-cyan: #00f5d4;
+  --neon-pink: #ff2e93;
+  --neon-amber: #ffd166;
+  --neon-violet: #8b5cf6;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+body {
+  font-family: 'Outfit', sans-serif;
+  background-color: var(--bg-obsidian);
+  color: #f8fafc;
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+.font-display { font-family: 'Space Grotesk', 'Outfit', sans-serif; }
+.font-pixel { font-family: 'Press Start 2P', monospace; }
+
+#bgStarfield {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  z-index: -1; pointer-events: none;
+}
+
+.glass-panel {
+  background: rgba(11, 15, 32, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.arcade-btn {
+  transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.15s ease;
+}
+.arcade-btn:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+.arcade-btn:active:not(:disabled) { transform: scale(0.95); }
+
+/* Mini 4-bar Equalizer Animation */
+.eq-bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+.eq-bar {
+  width: 3px; border-radius: 2px;
+  background: linear-gradient(to top, #00f5d4, #ff2e93);
+  height: 4px; transition: height 0.15s ease;
+}
+.eq-playing .eq-bar:nth-child(1) { animation: eqBounce 0.52s ease-in-out infinite alternate; }
+.eq-playing .eq-bar:nth-child(2) { animation: eqBounce 0.38s ease-in-out 0.12s infinite alternate; }
+.eq-playing .eq-bar:nth-child(3) { animation: eqBounce 0.46s ease-in-out 0.24s infinite alternate; }
+.eq-playing .eq-bar:nth-child(4) { animation: eqBounce 0.34s ease-in-out 0.08s infinite alternate; }
+@keyframes eqBounce {
+  0% { height: 3px; }
+  100% { height: 14px; }
+}
+
+/* Radar Scan & Flash */
+.laser-bar {
+  position: absolute; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, transparent, #00f5d4, #ffffff, #ff2e93, transparent);
+  box-shadow: 0 0 22px #00f5d4, 0 0 42px #ff2e93;
+  animation: laserSweep 1.05s ease-in-out infinite alternate;
+}
+@keyframes laserSweep { 0% { top: 4%; } 100% { top: 94%; } }
+
+.flash-anim { animation: camFlash 0.35s ease-out forwards; }
+@keyframes camFlash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+
+/* Fusion Vortex */
+@keyframes spinSlow { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.12); } 100% { transform: rotate(360deg) scale(1); } }
+.vortex-spin { animation: spinSlow 1.2s linear infinite; }
+
+/* 3D Holographic Card */
+.holo-card-wrap { perspective: 950px; }
+.holo-card {
+  position: relative; transform-style: preserve-3d;
+  transition: transform 0.12s ease-out, box-shadow 0.2s ease;
+  overflow: hidden;
+}
+.holo-foil {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  transition: opacity 0.2s ease; mix-blend-mode: color-dodge;
+  background: linear-gradient(125deg, transparent 18%, rgba(0,245,212,0.48) 36%, rgba(255,46,147,0.48) 50%, rgba(255,209,102,0.48) 64%, transparent 82%);
+}
+.holo-card:hover .holo-foil { opacity: 0.85; }
+
+canvas#gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Oyun sırasında üst menü yapışkan değil: büyük oyun alanı (72vh) telefonda ekrana tam sığar */
+body.in-game > header { position: relative; }
+canvas#studioCanvas { touch-action: none; cursor: crosshair; }
+
+.touch-pad {
+  touch-action: manipulation;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid rgba(0, 245, 212, 0.55);
+  box-shadow: 0 4px 16px rgba(0, 245, 212, 0.18);
+}
+.touch-pad:active, .touch-pad.active {
+  background: rgba(0, 245, 212, 0.35);
+  transform: scale(0.93);
+}
+
+/* Mobil tarayıcılarda 100vh adres çubuğunu da sayar; destekleyen yerde görünür yüksekliği kullan */
+@supports (height: 100dvh) { #audioMixerPanel { max-height: calc(100dvh - 84px); } }
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+::-webkit-scrollbar-thumb { background: rgba(0, 245, 212, 0.45); border-radius: 999px; }

@@ -1,0 +1,397 @@
+/* SnapArcade AI — games/sky.js
+ * Oyun: Gökyüzü Hücumu (Sefer + Sonsuz Mod, 5 Boss deseni).
+ */
+import { LEVEL_BLUEPRINTS, WORLDS, clampLevel, getBlueprint, levelRng } from '../config/worlds.js';
+import { SoundEngine } from '../core/audio.js';
+import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys } from '../core/engine.js';
+import { getActiveHero, progressQuest } from '../core/state.js';
+import { getCardImage } from '../core/storage.js';
+import { finishGame, showToast } from '../ui/ui.js';
+
+/* =========================================================================
+   12. GAME MODE 3: GÖKYÜZÜ HÜCUMU (SKY RUSH + FEVER + DEV BOSS)
+   ========================================================================= */
+export function createSkyGame(W, H, opts = {}) {
+  const hero = getActiveHero();
+  const heroImg = getCardImage(hero);
+  const campaign = !!opts.level;          // Sefer (seviyeli) mi, Sonsuz Mod mu
+  const L = campaign ? clampLevel(opts.level) : 1;
+  const bp = campaign ? getBlueprint('sky', L) : null;
+  const world = campaign ? bp.world : WORLDS[0];
+  const pal = world.pal;
+  const rng = levelRng('sky', L);
+  const chapter = campaign ? bp.chapter : 1;
+  const C = {
+    targetDist: 220 + L * 25,
+    bossHp: 8 + Math.floor(L * 0.8),
+    bossFire: Math.max(0.6, 1.1 - L * 0.01),
+    hazardSpeed: Math.min(440, (260 + Math.min(160, L * 3.2)) * world.phys.tempo),
+    spawnEvery: Math.max(0.5, 0.82 - chapter * 0.02 - L * 0.003)
+  };
+  const pl = { x: W * 0.18, y: H * 0.45, vy: 0, r: 22, dashTimer: 0, dashCd: 0, hp: campaign ? 3 : 1, inv: 0 };
+  const rings = [], hazards = [], rects = [], beams = [], winds = [], bullets = [];
+  let boss = null, nextBossScore = 600, bossSpawned = false, bossPattern = 0;
+  let score = 0, combo = 0, fever = 0, spawnT = 1.0, shootT = 0, skyQuestSaved = false, t = 0, wave = 0;
+  let dist = 0, ringsSpawned = 0, ringsGot = 0, lastBeamY = -999;
+  const spawned = {};
+  const count = (k) => { spawned[k] = (spawned[k] || 0) + 1; };
+  const rnd = () => (campaign ? rng() : Math.random());
+  // Desen: Seferde dünyaya göre; Sonsuz Modda skorla döner
+  const pattern = () => (campaign ? world.id - 1 : Math.floor(score / 400) % 5);
+  const phase = () => (campaign ? Math.min(1, dist / C.targetDist) * 1000 : score);
+
+  function doDash() {
+    if (pl.dashCd > 0) return;
+    pl.dashTimer = 0.25; pl.dashCd = 1.6;
+    SoundEngine.sfx('dash');
+    ParticlePool.burst(pl.x, pl.y, pal.a, 12, 220, 0);
+  }
+  // Tuvalin herhangi bir yerine basılı tut = Jetpack • 45px+ hızlı sağa kaydırma veya <260ms çift dokunuş = Turbo Dash
+  let lastTapT = -1e9;
+  bindCanvasTouch({
+    down(p) {
+      p.role = 'thrust';
+      if (p.t0 - lastTapT < 260) { doDash(); lastTapT = -1e9; } else lastTapT = p.t0;
+    },
+    move(p) {
+      if (!p.dashed && p.x - p.sx >= 45 && performance.now() - p.t0 < 350) { p.dashed = true; doDash(); }
+    }
+  });
+  const touchThrustOn = () => { for (const p of activePointers.values()) if (p.role === 'thrust') return true; return false; };
+
+  // ---- Dünya engel koreografileri ----
+  const spd = () => C.hazardSpeed;
+  function ringArc() {
+    const y0 = 70 + rnd() * (H - 140), amp = 40 + rnd() * 30;
+    for (let i = 0; i < 5; i++) { rings.push({ x: W + 30 + i * 46, y: Math.max(40, Math.min(H - 40, y0 + Math.sin(i * 0.8) * amp)), r: 16 }); ringsSpawned++; }
+    count('ringArc');
+  }
+  function orb() { hazards.push({ x: W + 40, y: 40 + rnd() * (H - 80), r: 17, vx: -spd(), vy: 0, kind: 'orb' }); count('orb'); }
+  function drone() {
+    const y = 60 + rnd() * (H - 120);
+    hazards.push({ x: W + 40, y, r: 16, vx: -spd() * 0.8, vy: 0, kind: 'drone', baseY: y, amp: 50 + rnd() * 70, ph: rnd() * 6 }); count('drone');
+  }
+  function flame() { rects.push({ x: W + 20, w: 38, kind: 'flame', vx: -spd() * 0.75, ph: rnd() * 6, maxH: H * (0.35 + rnd() * 0.2) }); count('flame'); }
+  function gate() {
+    const gapH = 150, slot = Math.floor(rnd() * 3); // 0 üst, 1 orta, 2 alt
+    const gapY = slot === 0 ? 30 : slot === 1 ? (H - gapH) / 2 : H - gapH - 30;
+    rects.push({ x: W + 20, w: 16, kind: 'gate', vx: -spd() * 0.7, gapY, gapH });
+    rings.push({ x: W + 28, y: gapY + gapH / 2, r: 16, vx: -spd() * 0.7 }); ringsSpawned++;
+    count('gate');
+  }
+  function meteor() {
+    const vx = -(220 + rnd() * 120) * world.phys.tempo, vy = 110 + rnd() * 90;
+    hazards.push({ x: W * (0.55 + rnd() * 0.5), y: -20, r: 14, vx, vy, kind: 'meteor' }); count('meteor');
+  }
+  function wind() {
+    const up = rnd() < 0.5;
+    winds.push({ x: W + 10, w: 70, vx: -spd() * 0.55, force: up ? -620 : 620 }); count('wind');
+  }
+  function beam(y, warn = 1.0) {
+    beams.push({ y, warn, on: 0.45, phase: 'warn' }); count('beam');
+  }
+  function freeBeamY() {
+    let y = 50 + rnd() * (H - 100);
+    if (Math.abs(y - lastBeamY) < 90) y = (y + H / 2) % (H - 100) + 50;
+    lastBeamY = y;
+    return y;
+  }
+  function spawnWave() {
+    const p = pattern();
+    wave++;
+    if (p === 0) { orb(); if (wave % 2 === 0 || chapter > 5) orb(); if (wave % 2 === 1) ringArc(); }
+    else if (p === 1) { if (wave % 2) drone(); else flame(); if (chapter > 4 && wave % 3 === 0) drone(); if (wave % 3 === 0) ringArc(); }
+    else if (p === 2) { if (wave % 2 === 0) gate(); else { orb(); if (wave % 4 === 1) ringArc(); } }
+    else if (p === 3) { meteor(); if (chapter > 3) meteor(); if (wave % 3 === 0) wind(); if (wave % 4 === 1) ringArc(); }
+    else {
+      // Kozmik Çekirdek: uyarılı lazer ışını + önceki dünyalardan karışık dalgalar
+      if (wave % 2 === 0) beam(freeBeamY());
+      const mix = [orb, drone, meteor, flame][Math.floor(rnd() * 4)];
+      mix();
+      if (wave % 4 === 1) ringArc();
+    }
+  }
+  function spawnBoss() {
+    bossPattern = campaign ? world.id - 1 : (Math.floor(nextBossScore / 600) - 1) % 5;
+    // Kalkanlı çekirdek mermilerin yarısını sektirir: canı buna göre %25 düşük
+    const hp = campaign ? (bossPattern === 3 ? Math.ceil(C.bossHp * 0.75) : C.bossHp) : 14;
+    boss = { x: W - 95, y: H * 0.5, vy: 110 + Math.min(80, L * 1.5), hp, maxHp: hp, fireT: 1.2, spin: 0, shieldA: 0 };
+    hazards.length = 0; rects.length = 0; winds.length = 0;
+    SoundEngine.setIntensity(1);
+    SoundEngine.sfx('ulti');
+    showToast(campaign ? `👾 ${world.name} Boss'u: ${LEVEL_BLUEPRINTS.sky.bosses[bossPattern]}!` : '👾 DEV BOSS GELDİ!');
+  }
+  function bossFire() {
+    const b = boss;
+    const bullet = (vx, vy, r = 12) => { hazards.push({ x: b.x - 36, y: b.y, r, vx, vy, kind: 'bullet' }); count('bossShot'); };
+    if (bossPattern === 0) bullet(-340, 0, 14);
+    else if (bossPattern === 1) [-1, 0, 1].forEach((k) => bullet(-320, k * 95));
+    else if (bossPattern === 2) { beam(Math.max(40, b.y - 60), 0.8); beam(Math.min(H - 40, b.y + 60), 0.8); bullet(-300, 0); }
+    else if (bossPattern === 3) { bullet(-330, (pl.y - b.y) * 0.6); }
+    else {
+      // Mermi yağmuru: dönen halka, yavaş mermiler (aralardan geçilebilir)
+      b.spin += 0.45;
+      for (let i = 0; i < 8; i++) { const a = b.spin + (i / 8) * Math.PI * 2; if (Math.cos(a) < 0.3) bullet(Math.cos(a) * 170 - 60, Math.sin(a) * 170, 10); }
+    }
+  }
+  function hurt() {
+    if (pl.inv > 0 || pl.god) return false;
+    pl.hp--; pl.inv = 1.4;
+    SoundEngine.sfx('hit');
+    ParticlePool.burst(pl.x, pl.y, '#ef4444', 14, 200, 0);
+    if (pl.hp <= 0) { finishGame(false, Math.floor(score), campaign ? 'Gökyüzü Seferi' : 'Gökyüzü Hücumu', 'Gökyüzü engeline çarptın!'); return true; }
+    return false;
+  }
+  const shielded = () => fever > 0 || pl.dashTimer > 0;
+  const circRect = (cx, cy, r, x, y, w, h) => { const nx = Math.max(x, Math.min(cx, x + w)), ny = Math.max(y, Math.min(cy, y + h)); return Math.hypot(cx - nx, cy - ny) < r; };
+
+  return {
+    debug() {
+      return { level: L, campaign, world: world.id, pattern: pattern(), patternName: LEVEL_BLUEPRINTS.sky.patterns[pattern()], bossPattern: campaign ? world.id - 1 : null,
+        bossName: campaign ? LEVEL_BLUEPRINTS.sky.bosses[world.id - 1] : null, targetDist: C.targetDist, bossHp: C.bossHp, hazardSpeed: Math.round(C.hazardSpeed), spawnEvery: +C.spawnEvery.toFixed(3), spawned: { ...spawned }, hearts: pl.hp };
+    },
+    __testWin() { pl.god = true; dist = C.targetDist; if (!boss) { bossSpawned = true; spawnBoss(); } boss.hp = 0; },
+    __god() { pl.god = true; },
+    __player() { return { x: pl.x, y: pl.y, vy: pl.vy, dashTimer: pl.dashTimer }; },
+    __autopilot() { pl.god = true; pl.auto = true; }, // test kancası: oyuncu Boss hizasını takip eder
+    onBlur() { activePointers.clear(); },
+    onKeyDown(code) { if (code === 'ShiftLeft' || code === 'ShiftRight') doDash(); },
+    update(dt) {
+      t += dt;
+      score += dt * (fever > 0 ? 48 : 24);
+      if (campaign && !bossSpawned) dist = Math.min(C.targetDist, dist + dt * 24);
+      if (!skyQuestSaved && score >= 300) { skyQuestSaved = true; progressQuest('q_sky_300', Math.floor(score), 'max'); }
+      if (pl.dashCd > 0) pl.dashCd -= dt;
+      if (pl.dashTimer > 0) pl.dashTimer -= dt;
+      if (pl.inv > 0) pl.inv -= dt;
+      if (fever > 0) { fever -= dt; if (fever <= 0 && !boss) SoundEngine.setIntensity(0); }
+
+      const thrust = keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || touchThrustOn();
+      pl.vy += (thrust ? -820 : 620) * dt;
+      // Rüzgâr bölgeleri dikey iter
+      for (const wz of winds) if (pl.x > wz.x && pl.x < wz.x + wz.w) pl.vy += wz.force * dt;
+      pl.vy = Math.max(-340, Math.min(340, pl.vy));
+      if (pl.auto && boss) pl.vy = Math.max(-340, Math.min(340, (boss.y - pl.y) * 8));
+      pl.y = Math.max(28, Math.min(H - 28, pl.y + pl.vy * dt));
+      if (thrust && Math.random() < 0.5) ParticlePool.spawn(pl.x - 20, pl.y + 8, -160, (Math.random() - 0.5) * 60, fever > 0 ? pal.a : '#ffd166', 5, 0.25, 0);
+
+      if (boss) {
+        shootT -= dt;
+        if (shootT <= 0) { shootT = 0.22; bullets.push({ x: pl.x + 24, y: pl.y, vx: 560 }); SoundEngine.sfx('laser'); }
+      }
+      if (!boss && campaign && !bossSpawned && dist >= C.targetDist) { bossSpawned = true; spawnBoss(); }
+      if (!boss && !campaign && score >= nextBossScore) { nextBossScore += 600; spawnBoss(); }
+
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        spawnT = boss ? 1.1 : (campaign ? C.spawnEvery : 0.72) * (pattern() === 2 ? 1.25 : 1);
+        if (boss) { rings.push({ x: W + 30, y: 50 + rnd() * (H - 100), r: 16 }); ringsSpawned++; }
+        else spawnWave();
+      }
+      // Halkalar
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const r = rings[i];
+        r.x += (r.vx || -230) * dt;
+        if (Math.hypot(pl.x - r.x, pl.y - r.y) < pl.r + r.r) {
+          rings.splice(i, 1); combo++; ringsGot++;
+          score += fever > 0 ? 70 : 35;
+          SoundEngine.sfx('coin');
+          ParticlePool.burst(r.x, r.y, '#ffd166', 10, 160, 0);
+          if (combo >= 5 && fever <= 0) { fever = 6.0; combo = 0; SoundEngine.setIntensity(1); SoundEngine.sfx('ulti'); showToast('🌈 FEVER MODU! 2x SKOR & DOKUNULMAZLIK!'); }
+        } else if (r.x < -30) { rings.splice(i, 1); combo = 0; }
+      }
+      // Daire engeller (küre, dron, meteor, Boss mermisi)
+      for (let i = hazards.length - 1; i >= 0; i--) {
+        const hz = hazards[i];
+        hz.x += hz.vx * dt;
+        if (hz.kind === 'drone') hz.y = hz.baseY + Math.sin(t * 2.6 + hz.ph) * hz.amp;
+        else hz.y += hz.vy * dt;
+        if (hz.kind === 'bullet' && (hz.y < 10 || hz.y > H - 10)) hz.vy *= -1;
+        if (Math.hypot(pl.x - hz.x, pl.y - hz.y) < pl.r + hz.r - 4) {
+          if (shielded()) { hazards.splice(i, 1); score += 40; SoundEngine.sfx('hit'); ParticlePool.burst(hz.x, hz.y, pal.a, 12, 200, 0); }
+          else { hazards.splice(i, 1); if (hurt()) return; }
+          continue;
+        }
+        if (hz.x < -50 || hz.x > W + 80 || hz.y > H + 40) hazards.splice(i, 1);
+      }
+      // Dikdörtgen engeller: alev sütunu, lazer kapısı
+      for (let i = rects.length - 1; i >= 0; i--) {
+        const rc = rects[i];
+        rc.x += rc.vx * dt;
+        let hit = false;
+        if (rc.kind === 'flame') {
+          rc.h = rc.maxH * (0.55 + 0.45 * Math.abs(Math.sin(t * 2.2 + rc.ph)));
+          hit = circRect(pl.x, pl.y, pl.r - 4, rc.x, H - rc.h, rc.w, rc.h);
+        } else {
+          hit = circRect(pl.x, pl.y, pl.r - 4, rc.x, 0, rc.w, rc.gapY) || circRect(pl.x, pl.y, pl.r - 4, rc.x, rc.gapY + rc.gapH, rc.w, H);
+        }
+        if (hit && !shielded()) { if (hurt()) return; }
+        if (rc.x < -60) rects.splice(i, 1);
+      }
+      for (let i = winds.length - 1; i >= 0; i--) { winds[i].x += winds[i].vx * dt; if (winds[i].x < -100) winds.splice(i, 1); }
+      // Uyarılı ışınlar
+      for (let i = beams.length - 1; i >= 0; i--) {
+        const bm = beams[i];
+        if (bm.phase === 'warn') { bm.warn -= dt; if (bm.warn <= 0) { bm.phase = 'on'; SoundEngine.sfx('laser'); } }
+        else {
+          bm.on -= dt;
+          if (Math.abs(pl.y - bm.y) < pl.r + 5 && !shielded()) { if (hurt()) return; }
+          if (bm.on <= 0) beams.splice(i, 1);
+        }
+      }
+      // Boss
+      if (boss) {
+        boss.y += boss.vy * dt;
+        if (boss.y < 60 || boss.y > H - 60) boss.vy *= -1;
+        boss.shieldA += dt * 1.6;
+        boss.fireT -= dt;
+        if (boss.fireT <= 0) {
+          boss.fireT = campaign ? C.bossFire * (bossPattern === 2 ? 1.6 : bossPattern === 4 ? 0.55 : 1) : 0.95;
+          bossFire();
+        }
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.x += b.vx * dt;
+          if (Math.hypot(b.x - boss.x, b.y - boss.y) < 46) {
+            bullets.splice(i, 1);
+            // Kalkanlı çekirdek: kalkan yayına gelen mermi seker
+            if (bossPattern === 3) {
+              const a = Math.atan2(b.y - boss.y, b.x - boss.x);
+              const rel = ((a - boss.shieldA) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+              if (rel < Math.PI) { SoundEngine.sfx('parry'); ParticlePool.burst(b.x, b.y, pal.c, 6, 140, 0); continue; }
+            }
+            boss.hp--;
+            SoundEngine.sfx('hit');
+            ParticlePool.burst(b.x, b.y, pal.b, 8, 180, 0);
+          } else if (b.x > W + 20) bullets.splice(i, 1);
+        }
+        if (boss.hp <= 0) {
+          score += 350;
+          ParticlePool.burst(boss.x, boss.y, '#ffd166', 30, 320, 0);
+          SoundEngine.sfx('tnt');
+          boss = null;
+          if (fever <= 0) SoundEngine.setIntensity(0);
+          if (campaign) {
+            const frac = ringsSpawned ? ringsGot / ringsSpawned : 1;
+            let stars = frac >= 0.6 ? 3 : frac >= 0.35 ? 2 : 1;
+            if (pl.hp < 3) stars = Math.max(1, stars - (pl.hp === 1 ? 1 : 0));
+            finishGame(true, Math.floor(score) + L * 20 + pl.hp * 40, 'Gökyüzü Seferi', `${world.name} Boss'u yenildi!`, { stars });
+            return;
+          }
+          showToast('🏆 DEV BOSS YENİLDİ! +350 Puan!');
+        }
+      }
+      const ph = phase();
+      const layer = campaign ? `${world.emoji} ${world.name}` : (ph < 250 ? '☀️ Gündüz' : ph < 550 ? '🌅 Gün Batımı' : ph < 900 ? '🌃 Neon Gece' : '🌌 Uzay');
+      document.getElementById('hudStat1').textContent = campaign
+        ? `${'❤️'.repeat(Math.max(0, pl.hp))} ${boss ? `👾 ${boss.hp}/${boss.maxHp}` : `${Math.floor(dist)}/${C.targetDist} m`}`
+        : `Skor: ${Math.floor(score)}`;
+      document.getElementById('hudStat2').textContent = fever > 0 ? `🌈 FEVER (${fever.toFixed(1)}s)` : layer;
+    },
+    draw(g, w, h) {
+      const grad = g.createLinearGradient(0, 0, 0, h);
+      if (campaign) {
+        const k = Math.min(1, dist / C.targetDist);
+        grad.addColorStop(0, pal.bg0); grad.addColorStop(1, k < 0.5 ? pal.bg1 : Gfx.withAlpha(pal.b, 0.55));
+      } else {
+        const ph = phase();
+        if (ph < 250) { grad.addColorStop(0, '#0369a1'); grad.addColorStop(1, '#7dd3fc'); }
+        else if (ph < 550) { grad.addColorStop(0, '#4c1d95'); grad.addColorStop(0.65, '#db2777'); grad.addColorStop(1, '#fb923c'); }
+        else if (ph < 900) { grad.addColorStop(0, '#0b1026'); grad.addColorStop(1, '#3b2a8a'); }
+        else { grad.addColorStop(0, '#030712'); grad.addColorStop(1, '#1e1b4b'); }
+      }
+      g.fillStyle = grad; g.fillRect(0, 0, w, h);
+      const now = t;
+      g.fillStyle = Gfx.withAlpha(campaign ? pal.c : '#ffffff', 0.1);
+      for (let i = 0; i < 4; i++) {
+        const cx = ((i * 0.31 * w) - now * (26 + i * 9)) % (w + 220);
+        const x = cx < -220 ? cx + w + 220 : cx;
+        Gfx.rrect(g, x, h * (0.18 + i * 0.2), 160 + i * 20, 26 + i * 4, 14); g.fill();
+      }
+      Gfx.ambient(g, w, h, campaign ? world.fx : null, t);
+
+      // Rüzgâr bölgeleri
+      for (const wz of winds) {
+        g.fillStyle = Gfx.withAlpha(wz.force < 0 ? pal.a : pal.b, 0.12); g.fillRect(wz.x, 0, wz.w, h);
+        g.fillStyle = Gfx.withAlpha('#ffffff', 0.6); g.font = '900 14px Outfit'; g.textAlign = 'center';
+        for (let y = 40; y < h; y += 70) g.fillText(wz.force < 0 ? '⇧' : '⇩', wz.x + wz.w / 2, (y + (wz.force < 0 ? -t * 60 : t * 60) % 70 + h) % h);
+        g.textAlign = 'left';
+      }
+      // Halkalar
+      for (const r of rings) {
+        g.lineWidth = 5; g.strokeStyle = 'rgba(255, 209, 102, 0.3)'; g.beginPath(); g.arc(r.x, r.y, r.r + 1, 0, Gfx.TAU); g.stroke();
+        g.lineWidth = 2.5; g.strokeStyle = '#ffd166'; g.beginPath(); g.arc(r.x, r.y, r.r, 0, Gfx.TAU); g.stroke();
+      }
+      // Alev sütunları ve lazer kapıları
+      for (const rc of rects) {
+        if (rc.kind === 'flame') {
+          const fg = g.createLinearGradient(0, h - rc.h, 0, h);
+          fg.addColorStop(0, 'rgba(255, 209, 102, 0.9)'); fg.addColorStop(0.4, 'rgba(255, 107, 26, 0.9)'); fg.addColorStop(1, 'rgba(239, 68, 68, 0.9)');
+          Gfx.rrect(g, rc.x, h - rc.h, rc.w, rc.h + 10, rc.w / 2); g.fillStyle = fg; g.fill();
+        } else {
+          const seg = (y0, y1) => { g.fillStyle = Gfx.withAlpha(pal.c, 0.3); g.fillRect(rc.x - 3, y0, rc.w + 6, y1 - y0); g.fillStyle = '#e0f2fe'; g.fillRect(rc.x + rc.w / 2 - 1.5, y0, 3, y1 - y0); };
+          seg(0, rc.gapY); seg(rc.gapY + rc.gapH, h);
+          Gfx.rrect(g, rc.x - 5, rc.gapY - 8, rc.w + 10, 8, 3); g.fillStyle = '#334155'; g.fill();
+          Gfx.rrect(g, rc.x - 5, rc.gapY + rc.gapH, rc.w + 10, 8, 3); g.fill();
+        }
+      }
+      // Daire engeller
+      for (const hz of hazards) {
+        if (hz.kind === 'meteor') {
+          g.strokeStyle = 'rgba(255, 209, 102, 0.45)'; g.lineWidth = hz.r * 0.9; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(hz.x, hz.y); g.lineTo(hz.x - hz.vx * 0.12, hz.y - hz.vy * 0.12); g.stroke(); g.lineCap = 'butt';
+        }
+        const base = hz.kind === 'drone' ? '#64748b' : hz.kind === 'bullet' ? pal.b : hz.kind === 'meteor' ? '#a16207' : '#be185d';
+        const top = hz.kind === 'drone' ? '#e2e8f0' : hz.kind === 'meteor' ? '#fbbf24' : pal.b;
+        g.beginPath(); g.arc(hz.x, hz.y, hz.r, 0, Gfx.TAU); g.fillStyle = base; g.fill();
+        g.beginPath(); g.arc(hz.x - hz.r * 0.18, hz.y - hz.r * 0.18, hz.r * 0.75, 0, Gfx.TAU); g.fillStyle = top; g.fill();
+        g.beginPath(); g.arc(hz.x, hz.y, hz.r, 0, Gfx.TAU); g.lineWidth = 1.5; g.strokeStyle = '#ffffffcc'; g.stroke();
+        if (hz.kind === 'drone') { g.fillStyle = '#ef4444'; g.beginPath(); g.arc(hz.x - 4, hz.y, 3, 0, Gfx.TAU); g.fill(); g.fillStyle = '#94a3b8'; g.fillRect(hz.x - hz.r - 6, hz.y - hz.r - 3, hz.r * 2 + 12, 3); }
+      }
+      // Uyarılı ışınlar
+      for (const bm of beams) {
+        if (bm.phase === 'warn') {
+          g.setLineDash([8, 6]); g.lineWidth = 1.5; g.strokeStyle = (Math.floor(t * 12) % 2) ? 'rgba(239,68,68,0.95)' : 'rgba(239,68,68,0.35)';
+          g.beginPath(); g.moveTo(0, bm.y); g.lineTo(w, bm.y); g.stroke(); g.setLineDash([]);
+        } else {
+          g.fillStyle = 'rgba(239,68,68,0.35)'; g.fillRect(0, bm.y - 9, w, 18);
+          g.fillStyle = '#fecaca'; g.fillRect(0, bm.y - 2, w, 4);
+        }
+      }
+      // Mermiler
+      for (const b of bullets) { Gfx.rrect(g, b.x, b.y - 3, 16, 6, 3); g.fillStyle = pal.a; g.fill(); }
+      // Boss
+      if (boss) {
+        const bgr = g.createRadialGradient(boss.x - 12, boss.y - 14, 4, boss.x, boss.y, 44);
+        bgr.addColorStop(0, '#ffffff'); bgr.addColorStop(0.25, pal.b); bgr.addColorStop(1, pal.bg1);
+        g.beginPath(); g.arc(boss.x, boss.y, 42, 0, Gfx.TAU); g.fillStyle = bgr; g.fill();
+        g.lineWidth = 2; g.strokeStyle = '#ffffffcc'; g.stroke();
+        if (bossPattern === 3) {
+          g.lineWidth = 6; g.strokeStyle = Gfx.withAlpha(pal.c, 0.85);
+          g.beginPath(); g.arc(boss.x, boss.y, 54, boss.shieldA, boss.shieldA + Math.PI); g.stroke();
+        }
+        g.fillStyle = '#ffd166'; g.font = 'bold 26px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('👾', boss.x, boss.y + 2); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        Gfx.bar(g, boss.x - 36, boss.y - 62, 72, 8, boss.hp / boss.maxHp, pal.a, pal.c);
+      }
+      // Mesafe / Boss ilerleme çubuğu
+      if (campaign) {
+        const bw = Math.min(260, w - 40), bx = (w - bw) / 2;
+        const prog = boss ? boss.hp / boss.maxHp : dist / C.targetDist;
+        Gfx.bar(g, bx, 12, bw, 10, prog, boss ? '#ef4444' : '#ffd166', boss ? '#f97316' : pal.b);
+        g.font = '900 10px Outfit'; g.textAlign = 'center'; g.fillStyle = '#ffffff';
+        g.fillText(boss ? `👾 BOSS: ${boss.hp}/${boss.maxHp}` : `🏁 ${Math.floor(dist)} / ${C.targetDist} m`, w / 2, 36);
+        g.textAlign = 'left';
+      }
+      // Kahraman
+      if (fever > 0) {
+        g.lineWidth = 3; g.strokeStyle = pal.a; g.beginPath(); g.arc(pl.x, pl.y, 30, 0, Gfx.TAU); g.stroke();
+        g.lineWidth = 1.5; g.strokeStyle = Gfx.withAlpha(pal.b, 0.8); g.beginPath(); g.arc(pl.x, pl.y, 35, now * 4, now * 4 + Math.PI * 1.2); g.stroke();
+      }
+      if (!(pl.inv > 0 && Math.floor(t * 14) % 2)) {
+        if (heroImg && heroImg.complete) g.drawImage(heroImg, pl.x - 24, pl.y - 24, 48, 48);
+        else { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(pl.x, pl.y, 20, 0, Gfx.TAU); g.fill(); }
+      }
+    }
+  };
+}
