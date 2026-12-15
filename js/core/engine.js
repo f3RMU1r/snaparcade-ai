@@ -3,7 +3,7 @@
  * sabit adımlı ana döngü (mainLoop), launchGame / exitActiveGame ve Gfx çizim yardımcıları.
  */
 import { MAX_LEVEL, clampLevel, getBlueprint, isBossLevel } from '../config/worlds.js';
-import { SoundEngine } from './audio.js';
+import { AudioManager } from './audio-manager.js';
 import { getActiveMap, state } from './state.js';
 import { getCardImage, whenImageReady } from './storage.js';
 import { GAMES, isLevelRun } from '../games/registry.js';
@@ -180,7 +180,7 @@ export function resizeGameCanvas() {
 /* Güvenli ekran sınırı: her oyunun dünyası başladığı andaki boyutta sabit kalır (worldW/H).
    Ekran döner veya küçülürse çizim yeni tuvale oranı korunarak ölçeklenir ve ortalanır,
    böylece hiçbir mod (Parkur, Arena, Gökyüzü, Sapan) ekran dışına taşmaz. */
-export const MAX_DPR = 2.5; // 3x ekranlarda bile 2.5'te sınırla: netlik farkı küçük, piksel maliyeti %30 daha az
+export const MAX_DPR = 1.5; // Android WebView'de 60 FPS için: 3x ekranda piksel sayısı 4 kat azalır, netlik farkı küçük
 export function currentDpr() { return Math.min(window.devicePixelRatio || 1, MAX_DPR); }
 export let canvasCss = { w: 320, h: 320, dpr: 1 };
 // gameView: dünya -> CSS pikseli dönüşümü (letterbox). dpr ayrıca çizimde uygulanır.
@@ -249,21 +249,27 @@ export function mainLoop(now) {
   if (fpsTimer >= 0.4) {
     const fps = Math.round(fpsFrames / fpsTimer);
     const txt = `${fps} FPS • ${lastFrameMs.toFixed(1)}ms`;
-    const el1 = document.getElementById('hudFps');
-    const el2 = document.getElementById('topFpsBadge');
-    if (el1) el1.textContent = txt;
-    if (el2) el2.textContent = txt;
+    setHudText('hudFps', txt);
+    setHudText('topFpsBadge', txt);
     fpsFrames = 0; fpsTimer = 0;
   }
   rafId = requestAnimationFrame(mainLoop);
+}
+// HUD yazıları: öğe bir kez bulunur, DOM yalnızca değer DEĞİŞTİĞİNDE güncellenir (her karede yazım yok)
+const hudEls = new Map();
+export function setHudText(id, text) {
+  let el = hudEls.get(id);
+  if (!el || !el.isConnected) { el = document.getElementById(id); if (!el) return; hudEls.set(id, el); }
+  const v = String(text);
+  if (el.textContent !== v) el.textContent = v;
 }
 export let launchToken = 0;
 export async function launchGame(mode, opts = {}) {
   stopGameLoop();
   currentGame = null;
   const myToken = ++launchToken;
-  SoundEngine.init();
-  SoundEngine.sfx('click');
+  AudioManager.unlock();
+  AudioManager.sfx('click');
   document.getElementById('rewardModal').classList.add('hidden');
   // Seviyeli oynanış: seviye 1..açık en yüksek seviye arasında sabitlenir
   const levelRun = isLevelRun(mode, opts);
@@ -276,8 +282,8 @@ export async function launchGame(mode, opts = {}) {
   const hudLevel = document.getElementById('hudLevel');
   hudLevel.classList.toggle('hidden', !levelRun);
   if (levelRun) hudLevel.textContent = `Sv. ${level}/${MAX_LEVEL}${isBossLevel(level) && mode !== 'sky' ? ' 👑' : ''}`;
-  SoundEngine.setTrack(mode);
-  SoundEngine.setIntensity(0);
+  AudioManager.playMusic(mode);
+  AudioManager.setIntensity(0);
 
   document.getElementById('platformerExtras').classList.toggle('hidden', mode !== 'platformer');
   document.getElementById('hudModeTitle').textContent = GAMES[mode].hudTitle(levelRun);
@@ -313,7 +319,7 @@ export async function launchGame(mode, opts = {}) {
 export function exitActiveGame() {
   stopGameLoop();
   currentGame = null;
-  SoundEngine.setIntensity(0);
+  AudioManager.setIntensity(0);
   switchTab('console');
 }
 /* =========================================================================

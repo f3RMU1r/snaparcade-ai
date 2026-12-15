@@ -2,8 +2,8 @@
  * Oyun: Fizik Yıkım — Sapan (12 şablon, malzemeler, zincir TNT, 3'lü Bölünme).
  */
 import { clampLevel, getBlueprint, levelRng, rngShuffle } from '../config/worlds.js';
-import { SoundEngine } from '../core/audio.js';
-import { Gfx, ParticlePool, bindCanvasTouch } from '../core/engine.js';
+import { AudioManager } from '../core/audio-manager.js';
+import { Gfx, ParticlePool, bindCanvasTouch, setHudText } from '../core/engine.js';
 import { getActiveHero, progressQuest, state } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { finishGame } from '../ui/ui.js';
@@ -231,7 +231,7 @@ export function createSmashGame(W, H, opts = {}) {
   buildLevel();
 
   function explodeTNT(tx, ty) {
-    SoundEngine.sfx('tnt');
+    AudioManager.sfx('tnt');
     progressQuest('q_smash', 1);
     ParticlePool.burst(tx, ty, '#ffd166', 28, 320, 220);
     ParticlePool.burst(tx, ty, pal.b, 20, 260, 180);
@@ -262,10 +262,10 @@ export function createSmashGame(W, H, opts = {}) {
     if (tg.hp <= 0) {
       tg.alive = false;
       score += tg.boss ? 500 : 180;
-      SoundEngine.sfx(tg.boss ? 'tnt' : 'coin');
+      AudioManager.sfx(tg.boss ? 'tnt' : 'coin');
       ParticlePool.burst(tg.x, tg.y, tg.boss ? '#ffd166' : pal.b, tg.boss ? 26 : 16, 220, 180);
     } else {
-      SoundEngine.sfx('hit');
+      AudioManager.sfx('hit');
       ParticlePool.burst(tg.x, tg.y, '#ffd166', 12, 180, 120);
     }
   }
@@ -287,7 +287,7 @@ export function createSmashGame(W, H, opts = {}) {
     const main = balls.find((b) => !b.splitDone);
     if (!main) return;
     main.splitDone = true;
-    SoundEngine.sfx('doubleJump');
+    AudioManager.sfx('doubleJump');
     ParticlePool.burst(main.x, main.y, pal.a, 14, 200, 0);
     // Kopyalar ana topun kalan süresini devralır (en fazla 2 sn): sahne hızlı boşalır
     const life = Math.min(main.life, 2.0);
@@ -318,7 +318,7 @@ export function createSmashGame(W, H, opts = {}) {
         dragId = p.id; dragging = true; p.role = 'sling';
         dragRel = near ? null : { x: p.x, y: p.y }; // uzaktan başlarsa parmak hareketi göreli uygulanır
         dragPt = near ? { x: p.x, y: p.y } : { x: anchor.x, y: anchor.y };
-        SoundEngine.sfx('stretch');
+        AudioManager.sfx('stretch');
       }
     },
     move(p) {
@@ -337,7 +337,7 @@ export function createSmashGame(W, H, opts = {}) {
       if (Math.hypot(vx, vy) > 90) {
         shotsLeft--;
         balls.push({ x: dragPt.x, y: dragPt.y, vx, vy, r: ballR, splitDone: false, life: 3.0, idle: 0, hits: new Map() });
-        SoundEngine.sfx('launch');
+        AudioManager.sfx('launch');
       }
       dragPt = { x: anchor.x, y: anchor.y };
     }
@@ -389,9 +389,9 @@ export function createSmashGame(W, H, opts = {}) {
         // Katı engeller: çelik ve kalkan sektirir
         for (const blk of blocks) {
           if (blk.hp <= 0 || blk.type !== 'steel') continue;
-          if (bounceRect(b, blk.x, blk.y, blk.w, blk.h, 0.55)) SoundEngine.sfx('parry');
+          if (bounceRect(b, blk.x, blk.y, blk.w, blk.h, 0.55)) AudioManager.sfx('parry');
         }
-        if (shield && bounceRect(b, shield.x, shield.y, shield.w, shield.h, 0.6)) SoundEngine.sfx('parry');
+        if (shield && bounceRect(b, shield.x, shield.y, shield.w, shield.h, 0.6)) AudioManager.sfx('parry');
         // Sekme tamponu: yansıtır ve hızlandırır
         for (const bm of bumpers) {
           const dx = b.x - bm.x, dy = b.y - bm.y, d = Math.hypot(dx, dy);
@@ -402,7 +402,7 @@ export function createSmashGame(W, H, opts = {}) {
             const sp = Math.hypot(b.vx, b.vy), want = Math.max(650, sp * 1.25);
             b.vx *= want / sp; b.vy *= want / sp;
             bm.pulse = 1;
-            SoundEngine.sfx('jump');
+            AudioManager.sfx('jump');
           }
         }
         // Kırılabilir bloklar: her temas bir hasar (aynı bloğa 0.25 sn'de bir)
@@ -416,7 +416,7 @@ export function createSmashGame(W, H, opts = {}) {
             blk.hp -= dmg;
             if (!(b.child && blk.type === 'glass')) { b.vx *= SLOW[blk.type] || 0.7; b.vy *= SLOW[blk.type] || 0.7; }
             score += 45;
-            SoundEngine.sfx('hit');
+            AudioManager.sfx('hit');
             const colr = { glass: pal.a, wood: '#f59e0b', stone: '#a8a29e', ice: '#e0f2fe' }[blk.type] || '#f59e0b';
             ParticlePool.burst(blk.x + blk.w / 2, blk.y + blk.h / 2, colr, 10, 160, 220);
             if (blk.hp <= 0 && blk.type === 'ice') spawnShard(blk);
@@ -459,8 +459,8 @@ export function createSmashGame(W, H, opts = {}) {
         finishGame(false, score, 'Fizik Yıkım', 'Atış hakkın bitti!');
         return;
       }
-      document.getElementById('hudStat1').textContent = `Skor: ${score}`;
-      document.getElementById('hudStat2').textContent = `🎯 ${aliveCount}/${targets.length} • Atış: ${shotsLeft}`;
+      setHudText('hudStat1', `Skor: ${score}`);
+      setHudText('hudStat2', `🎯 ${aliveCount}/${targets.length} • Atış: ${shotsLeft}`);
     },
     draw(g, w, h) {
       if (Gfx.layerStale(bgLayer)) {

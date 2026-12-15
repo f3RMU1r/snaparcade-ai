@@ -102,3 +102,27 @@ canvas#studioCanvas { touch-action: none; cursor: crosshair; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
 ::-webkit-scrollbar-thumb { background: rgba(0, 245, 212, 0.45); border-radius: 999px; }
+
+/* ---- Oyun sırasında Android WebView GPU'sunu yoran efektler kapalı (60 FPS) ----
+   Yalnızca body.in-game iken (oyun ekranı açıkken) geçerlidir; ana menü tasarımı değişmez. */
+body.in-game *,
+body.in-game *::before,
+body.in-game *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.in-game header *,
+body.in-game #viewGame,
+body.in-game #viewGame *,
+body.in-game #rewardModal *,
+body.in-game #levelMapModal * {
+  box-shadow: none !important;
+  filter: none !important;
+  text-shadow: none !important;
+}
+/* Bulanıklık kalkınca paneller okunaklı kalsın diye zemin biraz daha koyu */
+body.in-game .glass-panel { background: rgba(11, 15, 32, 0.94); }
+body.in-game #rewardModal,
+body.in-game #levelMapModal { background-color: rgba(2, 6, 23, 0.93); }
+/* Oyun sırasında arka plan yıldız alanı zaten durur; katmanı da çizilmesin */
+body.in-game #bgStarfield { visibility: hidden; }

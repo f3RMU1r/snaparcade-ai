@@ -2,8 +2,8 @@
  * Oyun: Fotoğraf Parkuru (fotoğraftan platformlar + 8 yerleşim, 50 seviye).
  */
 import { clampLevel, getBlueprint, levelRng, rngShuffle } from '../config/worlds.js';
-import { SoundEngine } from '../core/audio.js';
-import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, stickVector } from '../core/engine.js';
+import { AudioManager } from '../core/audio-manager.js';
+import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, stickVector } from '../core/engine.js';
 import { getActiveHero, getActiveMap, progressQuest } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { extractSobelPlatforms } from '../studio/studio.js';
@@ -97,6 +97,7 @@ export function buildFallbackLayout(W, H) {
 }
 export function createPlatformerGame(W, H, opts = {}) {
   progressQuest('q_play_plat', 1);
+  const stormToggle = document.getElementById('stormToggle'); // her karede DOM araması yok
   const L = clampLevel(opts.level || 1);
   const bp = getBlueprint('platformer', L);
   const world = bp.world, pal = world.pal;
@@ -338,7 +339,7 @@ export function createPlatformerGame(W, H, opts = {}) {
   function hurt(reason) {
     if (pl.inv > 0) return false;
     pl.hp--; pl.inv = 1.2; pl.vy = -320;
-    SoundEngine.sfx('hit');
+    AudioManager.sfx('hit');
     ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h / 2, '#ef4444', 14, 200, 200);
     if (pl.hp <= 0) { finishGame(false, score, 'Fotoğraf Parkuru', reason); return true; }
     return false;
@@ -349,14 +350,14 @@ export function createPlatformerGame(W, H, opts = {}) {
       pl.jumps++;
       pl.onGround = false;
       pl.squash = 1.32;
-      SoundEngine.sfx(pl.jumps === 1 ? 'jump' : 'doubleJump');
+      AudioManager.sfx(pl.jumps === 1 ? 'jump' : 'doubleJump');
       ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h, pal.a, 8, 120, 200);
     }
   }
   function doDash() {
     if (pl.dashCd > 0) return;
     pl.dashTimer = 0.16; pl.dashCd = 0.75; pl.vy = 0; pl.vx = pl.facing * 640;
-    SoundEngine.sfx('dash');
+    AudioManager.sfx('dash');
     ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h / 2, pal.b, 10, 180, 0);
   }
   // Sol yarı: yüzen joystick (yürü) • Sağ yarı: dokun = zıpla, 35px+ hızlı yatay kaydırma = Air-Dash
@@ -484,7 +485,7 @@ export function createPlatformerGame(W, H, opts = {}) {
         for (const tr of tramps) {
           if (pl.standOn === tr.plat && pl.x + pl.w > tr.x + 4 && pl.x < tr.x + tr.w - 4) {
             pl.vy = -TRAMP_V; pl.onGround = false; pl.jumps = 1; pl.squash = 1.4; tr.squash = 1;
-            SoundEngine.sfx('launch');
+            AudioManager.sfx('launch');
             ParticlePool.burst(tr.x + tr.w / 2, tr.y, '#22c55e', 12, 180, 200);
           }
         }
@@ -509,7 +510,7 @@ export function createPlatformerGame(W, H, opts = {}) {
           const a = teleports[i], b = teleports[1 - i];
           if (Math.hypot(pl.x + pl.w / 2 - a.x, pl.y + pl.h / 2 - a.y) < 24) {
             pl.x = clampX(b.x - pl.w / 2, pl.w); pl.y = b.y + 22 - pl.h - 1; pl.vy = 0; pl.tpCd = 1.0;
-            SoundEngine.sfx('parry');
+            AudioManager.sfx('parry');
             ParticlePool.burst(b.x, b.y, b.col, 16, 200, 0);
             break;
           }
@@ -519,7 +520,7 @@ export function createPlatformerGame(W, H, opts = {}) {
       for (const s of stars) {
         if (!s.got && Math.hypot(pl.x + pl.w / 2 - s.x, pl.y + pl.h / 2 - s.y) < 30) {
           s.got = true; score += 120;
-          SoundEngine.sfx('coin');
+          AudioManager.sfx('coin');
           ParticlePool.burst(s.x, s.y, '#ffd166', 12, 160, 150);
         }
       }
@@ -531,20 +532,20 @@ export function createPlatformerGame(W, H, opts = {}) {
         if (Math.abs(pl.x + 19 - (e.x + 13)) < 28 && Math.abs(pl.y + 19 - (e.y + 12)) < 26) {
           if (pl.vy > 40) {
             e.alive = false; pl.vy = -380; score += 200;
-            SoundEngine.sfx('hit');
+            AudioManager.sfx('hit');
             ParticlePool.burst(e.x + 13, e.y + 12, pal.b, 16, 220, 260);
           } else if (hurt('Devriye düşmana çarptın!')) return;
         }
       }
       // Yükselen fırtına
-      if (document.getElementById('stormToggle').checked) {
+      if (stormToggle.checked) {
         stormY -= stormSpeed * dt;
         if (pl.y + pl.h > stormY + 12) { finishGame(false, score, 'Fotoğraf Parkuru', 'Neon Piksel Fırtınasına yakalandın!'); return; }
       }
       // Kilitli portal
       if (portal.locked && stars.every((s) => s.got)) {
         portal.locked = false;
-        SoundEngine.sfx('parry');
+        AudioManager.sfx('parry');
         ParticlePool.burst(portal.x, portal.y, pal.a, 20, 220, 0);
         showToast('🔓 Portal açıldı!');
       }
@@ -557,9 +558,9 @@ export function createPlatformerGame(W, H, opts = {}) {
           return;
         }
       }
-      document.getElementById('hudStat1').textContent = `${'❤️'.repeat(Math.max(0, pl.hp))} ${score}`;
+      setHudText('hudStat1', `${'❤️'.repeat(Math.max(0, pl.hp))} ${score}`);
       const lockTxt = bp.boss ? (portal.locked ? ' 🔒' : ' 🔓') : '';
-      document.getElementById('hudStat2').textContent = `⭐ ${stars.filter((s) => s.got).length}/${stars.length}${lockTxt}`;
+      setHudText('hudStat2', `⭐ ${stars.filter((s) => s.got).length}/${stars.length}${lockTxt}`);
     },
     draw(g, w, h) {
       // Arka plan: harita (cover, gerekirse aynalı) + dünya rengi + vinyet; bir kez hazırlanır
@@ -701,7 +702,7 @@ export function createPlatformerGame(W, H, opts = {}) {
         g.restore();
       }
       // Yükselen fırtına (dünya renginde)
-      if (document.getElementById('stormToggle').checked && stormY < h) {
+      if (stormToggle.checked && stormY < h) {
         const sg = g.createLinearGradient(0, stormY, 0, h);
         sg.addColorStop(0, Gfx.withAlpha(pal.b, 0.55)); sg.addColorStop(1, Gfx.withAlpha(pal.bg1, 0.6));
         g.fillStyle = sg; g.fillRect(0, stormY, w, h - stormY);

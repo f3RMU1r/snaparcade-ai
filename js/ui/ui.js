@@ -3,7 +3,7 @@
  * koleksiyon, ödül modalı (finishGame, "Sonraki Seviye") ve arka plan yıldız alanı.
  */
 import { LEVEL_MODES, MAX_LEVEL, WORLDS, isBossLevel, worldOf } from '../config/worlds.js';
-import { SoundEngine } from '../core/audio.js';
+import { AudioManager } from '../core/audio-manager.js';
 import { launchGame, setCurrentGame, stopGameLoop } from '../core/engine.js';
 import { getActiveHero, getActiveMap, getActiveWeapon, levelStarTotal, progressQuest, saveState, state } from '../core/state.js';
 import { imageCache } from '../core/storage.js';
@@ -51,7 +51,7 @@ import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
 })();
 // ---- Bölüm haritası modalı ----
 export function openLevelMap(mode) {
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   const prog = state.levelProgress[mode];
   state.selectedLevel[mode] = Math.min(state.selectedLevel[mode], prog);
   document.getElementById('levelMapTitle').textContent = `🗺️ ${MODE_TITLES[mode]}`;
@@ -116,7 +116,7 @@ export function changeLevel(mode, delta) {
   const next = Math.max(1, Math.min(max, state.selectedLevel[mode] + delta));
   if (next === state.selectedLevel[mode]) return;
   state.selectedLevel[mode] = next;
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   saveState();
   renderLevelUI();
 }
@@ -170,11 +170,11 @@ export function showToast(msg, opts = {}) {
   toastTimer = setTimeout(() => { box.style.opacity = '0'; }, opts.priority ? 4500 : 2400);
 }
 export function switchTab(tab) {
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   if (state.currentTab === 'game' && tab !== 'game') {
     stopGameLoop();
     setCurrentGame(null);
-    SoundEngine.setIntensity(0);
+    AudioManager.setIntensity(0);
   }
   state.currentTab = tab;
   document.body.classList.toggle('in-game', tab === 'game');
@@ -188,7 +188,7 @@ export function switchTab(tab) {
       active ? 'bg-gradient-to-r from-[#00f5d4] to-cyan-400 text-slate-950 shadow-md' : 'text-slate-300 hover:text-white'
     }`;
   });
-  if (tab !== 'game') SoundEngine.setTrack('lobby');
+  if (tab !== 'game') AudioManager.playMusic('lobby');
   if (tab === 'studio') renderStudioSide();
   if (tab === 'console') renderConsoleLoadout();
   if (tab === 'collection') renderCollection();
@@ -216,7 +216,7 @@ export function claimQuest(id) {
   q.claimed = true;
   state.gold += q.gold;
   state.rankXp += q.xp;
-  SoundEngine.sfx('coin');
+  AudioManager.sfx('coin');
   showToast(`🏆 +${q.gold} Altın ve +${q.xp} XP kazanıldı!`);
   saveState();
   renderQuests();
@@ -256,7 +256,7 @@ export function renderQuests() {
   }).join('');
 }
 export function openApiModal() {
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   document.getElementById('apiKeyInput').value = localStorage.getItem('snaparcade_gemini_key') || '';
   document.getElementById('apiModal').classList.remove('hidden');
 }
@@ -329,7 +329,7 @@ export function bindHoloTilt() {
 }
 export function setColFilter(f) {
   state.colFilter = f;
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   document.querySelectorAll('.cf-btn').forEach((b) => {
     const a = b.dataset.cf === f;
     b.className = `cf-btn px-3 py-1 rounded-lg ${a ? 'bg-cyan-500/25 text-cyan-200' : 'text-slate-400'}`;
@@ -347,7 +347,7 @@ export function selectCard(id) {
   if (c.role === 'hero') state.activeHeroId = c.id;
   if (c.role === 'map') state.activeMapId = c.id;
   if (c.role === 'weapon') state.activeWeaponId = c.id;
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   saveState();
   showToast(`✅ ${c.name} aktif seçildi!`);
   if (state.currentTab === 'collection') renderCollection();
@@ -360,7 +360,7 @@ export function deleteCard(id) {
   if (state.activeHeroId === id) state.activeHeroId = state.cards.find((c) => c.role === 'hero')?.id || '';
   if (state.activeMapId === id) state.activeMapId = state.cards.find((c) => c.role === 'map')?.id || '';
   if (state.activeWeaponId === id) state.activeWeaponId = state.cards.find((c) => c.role === 'weapon')?.id || '';
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   saveState();
   renderCollection();
   updateTopHud();
@@ -376,8 +376,8 @@ export let rewardAction = { type: 'replay' };
 export function finishGame(won, score, modeName, subtitle, extra = {}) {
   stopGameLoop();
   setCurrentGame(null);
-  SoundEngine.setIntensity(0);
-  SoundEngine.sfx(won ? 'win' : 'lose');
+  AudioManager.setIntensity(0);
+  AudioManager.sfx(won ? 'win' : 'lose');
 
   const mode = state.lastMode;
   if (mode === 'sky') progressQuest('q_sky_300', score, 'max');

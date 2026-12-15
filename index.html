@@ -463,10 +463,11 @@
       <button data-action="closeAudioMixer" aria-label="Kapat" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">✖</button>
     </div>
 
-    <!-- Play/Pause + Reverb Toggle -->
+    <!-- Müzik ve Efekt aç/kapa (tercih kaydedilir) + Reverb -->
     <div class="grid grid-cols-2 gap-2 mb-3">
-      <button id="mixerPlayBtn" data-action="toggleMusicPlay" class="arcade-btn py-2 px-3 rounded-xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-xs">▶ Müziği Başlat</button>
-      <button id="mixerReverbBtn" data-action="toggleReverbFx" class="arcade-btn py-2 px-3 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/60 text-fuchsia-200 font-bold text-xs">✨ Reverb & Eko: AÇIK</button>
+      <button id="mixerPlayBtn" data-action="toggleMusicPlay" aria-pressed="true" class="arcade-btn py-2 px-3 rounded-xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-xs">🎵 Müzik: AÇIK</button>
+      <button id="mixerSfxBtn" data-action="toggleSfxPlay" aria-pressed="true" class="arcade-btn py-2 px-3 rounded-xl bg-gradient-to-r from-[#ffd166] to-amber-500 text-slate-950 font-black text-xs">🔊 Efektler: AÇIK</button>
+      <button id="mixerReverbBtn" data-action="toggleReverbFx" class="col-span-2 arcade-btn py-2 px-3 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/60 text-fuchsia-200 font-bold text-xs">✨ Reverb & Eko: AÇIK</button>
     </div>
 
     <!-- Separate Smooth Sliders -->

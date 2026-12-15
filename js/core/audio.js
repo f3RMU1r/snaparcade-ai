@@ -18,6 +18,13 @@ export const SoundEngine = (() => {
   let reverbNode = null, reverbSend = null;
   let delayNode = null, delayFeedback = null, delayFilter = null, delaySend = null;
   let noiseBuffer = null;
+  // Müzik oturumu: çalan parçanın TÜM sesleri (reverb/eko kuyrukları dahil) tek bir oturum veriyolundan geçer.
+  // Parça değişince eski oturum 30 ms'de susturulup bağlantısı koparılır: iki müzik asla üst üste binmez.
+  let irBuffer = null;
+  let session = null;
+  let trackOut = null;
+  let sfxEnabled = true;
+  let lifecyclePaused = false; // uygulama arka planda / ekran kilitli
 
   let initialized = false;
   let musicEnabled = true;
@@ -235,33 +242,9 @@ export const SoundEngine = (() => {
     duckGain = ctx.createGain();
     duckGain.gain.value = 1.0;
 
-    // Procedural Stereo Hall Reverb
-    reverbNode = ctx.createConvolver();
-    reverbNode.buffer = createReverbIR(ctx, 1.25, 2.5);
-    reverbSend = ctx.createGain();
-    reverbSend.gain.value = reverbEnabled ? 0.34 : 0;
-
-    // Filtered Feedback Delay Bus
-    delayNode = ctx.createDelay(1.5);
-    delayNode.delayTime.value = (60 / TRACKS[currentTrackKey].bpm) * 0.75;
-    delayFeedback = ctx.createGain();
-    delayFeedback.gain.value = 0.34;
-    delayFilter = ctx.createBiquadFilter();
-    delayFilter.type = 'lowpass';
-    delayFilter.frequency.value = 2200;
-    delaySend = ctx.createGain();
-    delaySend.gain.value = reverbEnabled ? 0.28 : 0;
-
-    // Routing
-    duckGain.connect(musicGain);
-    reverbSend.connect(reverbNode);
-    reverbNode.connect(musicGain);
-
-    delaySend.connect(delayNode);
-    delayNode.connect(delayFilter);
-    delayFilter.connect(delayFeedback);
-    delayFeedback.connect(delayNode);
-    delayFilter.connect(musicGain);
+    // Procedural Stereo Hall Reverb (IR bir kez üretilir, her müzik oturumu aynı tamponu kullanır)
+    irBuffer = createReverbIR(ctx, 1.25, 2.5);
+    buildSession();
 
     musicGain.connect(compressor);
     sfxGain.connect(compressor);
@@ -275,6 +258,43 @@ export const SoundEngine = (() => {
     updateAudioUI();
   }
 
+  // ---- MÜZİK OTURUMU (sidechain + reverb + eko zinciri, parça başına bir tane) ----
+  function buildSession() {
+    const out = ctx.createGain(); out.gain.value = 1; out.connect(musicGain);
+    const duck = ctx.createGain(); duck.gain.value = 1.0; duck.connect(out);
+    const rNode = ctx.createConvolver(); rNode.buffer = irBuffer;
+    const rSend = ctx.createGain(); rSend.gain.value = reverbEnabled ? 0.34 : 0;
+    rSend.connect(rNode); rNode.connect(out);
+    const dNode = ctx.createDelay(1.5); dNode.delayTime.value = (60 / TRACKS[currentTrackKey].bpm) * 0.75;
+    const dFb = ctx.createGain(); dFb.gain.value = 0.34;
+    const dFilt = ctx.createBiquadFilter(); dFilt.type = 'lowpass'; dFilt.frequency.value = 2200;
+    const dSend = ctx.createGain(); dSend.gain.value = reverbEnabled ? 0.28 : 0;
+    dSend.connect(dNode); dNode.connect(dFilt); dFilt.connect(dFb); dFb.connect(dNode); dFilt.connect(out);
+    trackOut = out; duckGain = duck; reverbNode = rNode; reverbSend = rSend;
+    delayNode = dNode; delayFeedback = dFb; delayFilter = dFilt; delaySend = dSend;
+    session = { out, nodes: [out, duck, rNode, rSend, dNode, dFb, dFilt, dSend] };
+  }
+  // Çalan müziği kesin durdur (HTMLAudio'daki pause + currentTime = 0 karşılığı): planlanmış notalar,
+  // akorlar ve reverb/eko kuyrukları dahil her şey susar.
+  function killSession() {
+    if (!session || !ctx) return;
+    const s = session; session = null;
+    const t = ctx.currentTime;
+    s.out.gain.cancelScheduledValues(t);
+    s.out.gain.setValueAtTime(s.out.gain.value, t);
+    s.out.gain.linearRampToValueAtTime(0, t + 0.03);
+    setTimeout(() => s.nodes.forEach((n) => { try { n.disconnect(); } catch (e) { /* zaten kopuk */ } }), 120);
+  }
+  // Aktif parçayı baştan başlat; önceki oturum kesin susar
+  function restartMusic() {
+    if (!ctx) return;
+    stopScheduler();
+    killSession();
+    buildSession();
+    currentStep = 0;
+    if (musicEnabled) startScheduler();
+  }
+
   // ---- INSTRUMENTS ----
   function playKick(t) {
     const osc = ctx.createOscillator();
@@ -286,7 +306,7 @@ export const SoundEngine = (() => {
     g.gain.linearRampToValueAtTime(0.75, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
     osc.connect(g);
-    g.connect(musicGain);
+    g.connect(trackOut);
     osc.start(t);
     osc.stop(t + 0.26);
 
@@ -299,7 +319,7 @@ export const SoundEngine = (() => {
     cg.gain.setValueAtTime(0.18, t);
     cg.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
     click.connect(cg);
-    cg.connect(musicGain);
+    cg.connect(trackOut);
     click.start(t);
     click.stop(t + 0.02);
 
@@ -319,7 +339,7 @@ export const SoundEngine = (() => {
     og.gain.setValueAtTime(0.28, t);
     og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
     osc.connect(og);
-    og.connect(musicGain);
+    og.connect(trackOut);
     osc.start(t);
     osc.stop(t + 0.12);
 
@@ -335,7 +355,7 @@ export const SoundEngine = (() => {
     ng.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
     src.connect(bp);
     bp.connect(ng);
-    ng.connect(musicGain);
+    ng.connect(trackOut);
     ng.connect(reverbSend);
     src.start(t);
     src.stop(t + 0.2);
@@ -353,7 +373,7 @@ export const SoundEngine = (() => {
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     src.connect(hp);
     hp.connect(g);
-    g.connect(musicGain);
+    g.connect(trackOut);
     src.start(t);
     src.stop(t + dur + 0.01);
   }
@@ -439,7 +459,7 @@ export const SoundEngine = (() => {
 
     o1.connect(flt); o2.connect(flt);
     flt.connect(g);
-    g.connect(musicGain);
+    g.connect(trackOut);
     g.connect(delaySend);
     g.connect(reverbSend);
 
@@ -456,7 +476,7 @@ export const SoundEngine = (() => {
     g.gain.linearRampToValueAtTime(intensity > 0 ? 0.085 : 0.055, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     osc.connect(g);
-    g.connect(musicGain);
+    g.connect(trackOut);
     g.connect(delaySend);
     osc.start(t);
     osc.stop(t + dur + 0.02);
@@ -500,7 +520,7 @@ export const SoundEngine = (() => {
   }
 
   function schedulerTick() {
-    if (!ctx || !musicEnabled || document.hidden) return;
+    if (!ctx || !musicEnabled || document.hidden || lifecyclePaused) return;
     const tr = TRACKS[currentTrackKey] || TRACKS.lobby;
     const stepDur = (60 / tr.bpm) / 4;
     while (nextNoteTime < ctx.currentTime + 0.10) {
@@ -521,25 +541,12 @@ export const SoundEngine = (() => {
     if (schedTimer) { clearInterval(schedTimer); schedTimer = null; }
   }
 
-  // Clean visibilitychange handling
-  document.addEventListener('visibilitychange', () => {
-    if (!ctx) return;
-    if (document.hidden) {
-      ctx.suspend();
-    } else if (musicEnabled) {
-      ctx.resume().then(() => { nextNoteTime = ctx.currentTime + 0.06; });
-    }
-  });
-
   function setTrack(key, force = false) {
     if (!TRACKS[key]) key = 'lobby';
     if (!force && jukeboxLock !== 'auto') key = jukeboxLock;
     if (currentTrackKey !== key) {
       currentTrackKey = key;
-      currentStep = 0;
-      if (ctx && delayNode) {
-        delayNode.delayTime.setTargetAtTime((60 / TRACKS[key].bpm) * 0.75, ctx.currentTime, 0.08);
-      }
+      restartMusic(); // eski parça kesin durur, yenisi baştan başlar
     }
     updateAudioUI();
   }
@@ -552,7 +559,6 @@ export const SoundEngine = (() => {
     } else {
       setTrack(mode, true);
     }
-    if (initialized && !musicEnabled) toggleMusic(true);
     updateAudioUI();
   }
 
@@ -567,10 +573,12 @@ export const SoundEngine = (() => {
       musicGain.gain.setTargetAtTime(musicEnabled ? musicVol * 0.68 : 0, ctx.currentTime, 0.05);
     }
     if (musicEnabled) {
-      if (ctx && ctx.state === 'suspended') ctx.resume();
-      startScheduler();
+      if (ctx && ctx.state === 'suspended' && !lifecyclePaused) ctx.resume();
+      restartMusic();
     } else {
       stopScheduler();
+      killSession();   // kapatınca akor/reverb kuyrukları da hemen susar
+      if (ctx) buildSession();
     }
     updateAudioUI();
   }
@@ -601,8 +609,9 @@ export const SoundEngine = (() => {
 
   // ---- CRISP SYNTHESIZED SFX ----
   function sfx(name) {
+    if (!sfxEnabled) return;
     if (!initialized) init();
-    if (!ctx || sfxVol <= 0.01) return;
+    if (!ctx || sfxVol <= 0.01 || lifecyclePaused) return;
     const t = ctx.currentTime;
     const tone = (type, f1, f2, dur, gain = 0.28, delay = 0) => {
       const o = ctx.createOscillator();
@@ -662,7 +671,15 @@ export const SoundEngine = (() => {
     if (badge) badge.textContent = tr.name;
     if (eq) eq.classList.toggle('eq-playing', initialized && musicEnabled);
     if (playBtn) {
-      playBtn.textContent = (initialized && musicEnabled) ? '⏸ Müziği Duraklat' : '▶ Müziği Başlat';
+      playBtn.textContent = musicEnabled ? '🎵 Müzik: AÇIK' : '🎵 Müzik: KAPALI';
+      playBtn.classList.toggle('opacity-50', !musicEnabled);
+      playBtn.setAttribute('aria-pressed', String(musicEnabled));
+    }
+    const sfxBtn = document.getElementById('mixerSfxBtn');
+    if (sfxBtn) {
+      sfxBtn.textContent = sfxEnabled ? '🔊 Efektler: AÇIK' : '🔇 Efektler: KAPALI';
+      sfxBtn.classList.toggle('opacity-50', !sfxEnabled);
+      sfxBtn.setAttribute('aria-pressed', String(sfxEnabled));
     }
     if (revBtn) {
       revBtn.textContent = reverbEnabled ? '✨ Reverb & Eko: AÇIK' : '✨ Reverb & Eko: KAPALI';
@@ -676,12 +693,34 @@ export const SoundEngine = (() => {
     });
   }
 
-  return { init, setTrack, setJukebox, setIntensity, toggleMusic, toggleReverb, setMusicVol, setSfxVol, sfx, updateAudioUI };
+  // Tercihler (AudioManager localStorage'dan verir): ses bağlamı oluşturmadan uygulanır
+  function configure(opts = {}) {
+    if (typeof opts.music === 'boolean' && !initialized) musicEnabled = opts.music;
+    if (typeof opts.sfx === 'boolean') sfxEnabled = opts.sfx;
+    updateAudioUI();
+  }
+  // Uygulama arka plana gidince / ekran kilitlenince: tüm ses saati dondurulur (müzik + SFX)
+  function suspendAll() {
+    lifecyclePaused = true;
+    if (ctx && ctx.state === 'running') ctx.suspend();
+  }
+  // Geri dönünce: saat kaldığı yerden devam eder; planlanmış notalar aynı noktadan çalar
+  function resumeAll() {
+    if (!lifecyclePaused) return;
+    lifecyclePaused = false;
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().then(() => { if (nextNoteTime < ctx.currentTime) nextNoteTime = ctx.currentTime + 0.05; });
+    }
+  }
+  function getState() {
+    return { initialized, musicEnabled, sfxEnabled, track: currentTrackKey, ctxState: ctx ? ctx.state : 'none',
+      scheduling: !!schedTimer, sessionCount: session ? 1 : 0, lifecyclePaused };
+  }
+
+  return { init, setTrack, setJukebox, setIntensity, toggleMusic, toggleReverb, setMusicVol, setSfxVol, sfx, updateAudioUI,
+    configure, suspendAll, resumeAll, getState };
 })();
-// Auto-unlock Web Audio cleanly on first user interaction
-['pointerdown', 'keydown'].forEach((ev) => {
-  window.addEventListener(ev, () => SoundEngine.init(), { once: true });
-});
+// İlk etkileşimde ses bağlamının açılması core/audio-manager.js içindedir (tercihler önce uygulanır).
 export function setAudioMixerOpen(open) {
   const panel = document.getElementById('audioMixerPanel');
   if (!panel) return;
@@ -691,11 +730,6 @@ export function setAudioMixerOpen(open) {
 export function isAudioMixerOpen() {
   const panel = document.getElementById('audioMixerPanel');
   return !!panel && !panel.classList.contains('hidden');
-}
-export function toggleAudioMixer() {
-  SoundEngine.init();
-  SoundEngine.sfx('click');
-  setAudioMixerOpen(!isAudioMixerOpen());
 }
 export function closeAudioMixer() { setAudioMixerOpen(false); }
 // Panel açıkken dışına dokununca veya ESC'ye basınca kapanır
@@ -707,18 +741,3 @@ document.addEventListener('pointerdown', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && isAudioMixerOpen()) closeAudioMixer();
 });
-export function toggleMusicPlay() { SoundEngine.toggleMusic(); }
-export function toggleReverbFx() { SoundEngine.toggleReverb(); SoundEngine.sfx('click'); }
-export function setMusicVolume(v) {
-  document.getElementById('musicVolVal').textContent = `${v}%`;
-  SoundEngine.setMusicVol(v / 100);
-}
-export function setSfxVolume(v) {
-  document.getElementById('sfxVolVal').textContent = `${v}%`;
-  SoundEngine.setSfxVol(v / 100);
-}
-export function selectJukeboxTrack(mode) {
-  SoundEngine.init();
-  SoundEngine.setJukebox(mode);
-  SoundEngine.sfx('click');
-}

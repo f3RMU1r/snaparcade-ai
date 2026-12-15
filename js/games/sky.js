@@ -2,8 +2,8 @@
  * Oyun: Gökyüzü Hücumu (Sefer + Sonsuz Mod, 5 Boss deseni).
  */
 import { LEVEL_BLUEPRINTS, WORLDS, clampLevel, getBlueprint, levelRng } from '../config/worlds.js';
-import { SoundEngine } from '../core/audio.js';
-import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys } from '../core/engine.js';
+import { AudioManager } from '../core/audio-manager.js';
+import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText } from '../core/engine.js';
 import { getActiveHero, progressQuest } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { finishGame, showToast } from '../ui/ui.js';
@@ -43,7 +43,7 @@ export function createSkyGame(W, H, opts = {}) {
   function doDash() {
     if (pl.dashCd > 0) return;
     pl.dashTimer = 0.25; pl.dashCd = 1.6;
-    SoundEngine.sfx('dash');
+    AudioManager.sfx('dash');
     ParticlePool.burst(pl.x, pl.y, pal.a, 12, 220, 0);
   }
   // Tuvalin herhangi bir yerine basılı tut = Jetpack • 45px+ hızlı sağa kaydırma veya <260ms çift dokunuş = Turbo Dash
@@ -117,8 +117,8 @@ export function createSkyGame(W, H, opts = {}) {
     const hp = campaign ? (bossPattern === 3 ? Math.ceil(C.bossHp * 0.75) : C.bossHp) : 14;
     boss = { x: W - 95, y: H * 0.5, vy: 110 + Math.min(80, L * 1.5), hp, maxHp: hp, fireT: 1.2, spin: 0, shieldA: 0 };
     hazards.length = 0; rects.length = 0; winds.length = 0;
-    SoundEngine.setIntensity(1);
-    SoundEngine.sfx('ulti');
+    AudioManager.setIntensity(1);
+    AudioManager.sfx('ulti');
     showToast(campaign ? `👾 ${world.name} Boss'u: ${LEVEL_BLUEPRINTS.sky.bosses[bossPattern]}!` : '👾 DEV BOSS GELDİ!');
   }
   function bossFire() {
@@ -137,7 +137,7 @@ export function createSkyGame(W, H, opts = {}) {
   function hurt() {
     if (pl.inv > 0 || pl.god) return false;
     pl.hp--; pl.inv = 1.4;
-    SoundEngine.sfx('hit');
+    AudioManager.sfx('hit');
     ParticlePool.burst(pl.x, pl.y, '#ef4444', 14, 200, 0);
     if (pl.hp <= 0) { finishGame(false, Math.floor(score), campaign ? 'Gökyüzü Seferi' : 'Gökyüzü Hücumu', 'Gökyüzü engeline çarptın!'); return true; }
     return false;
@@ -164,7 +164,7 @@ export function createSkyGame(W, H, opts = {}) {
       if (pl.dashCd > 0) pl.dashCd -= dt;
       if (pl.dashTimer > 0) pl.dashTimer -= dt;
       if (pl.inv > 0) pl.inv -= dt;
-      if (fever > 0) { fever -= dt; if (fever <= 0 && !boss) SoundEngine.setIntensity(0); }
+      if (fever > 0) { fever -= dt; if (fever <= 0 && !boss) AudioManager.setIntensity(0); }
 
       const thrust = keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || touchThrustOn();
       pl.vy += (thrust ? -820 : 620) * dt;
@@ -177,7 +177,7 @@ export function createSkyGame(W, H, opts = {}) {
 
       if (boss) {
         shootT -= dt;
-        if (shootT <= 0) { shootT = 0.22; bullets.push({ x: pl.x + 24, y: pl.y, vx: 560 }); SoundEngine.sfx('laser'); }
+        if (shootT <= 0) { shootT = 0.22; bullets.push({ x: pl.x + 24, y: pl.y, vx: 560 }); AudioManager.sfx('laser'); }
       }
       if (!boss && campaign && !bossSpawned && dist >= C.targetDist) { bossSpawned = true; spawnBoss(); }
       if (!boss && !campaign && score >= nextBossScore) { nextBossScore += 600; spawnBoss(); }
@@ -195,9 +195,9 @@ export function createSkyGame(W, H, opts = {}) {
         if (Math.hypot(pl.x - r.x, pl.y - r.y) < pl.r + r.r) {
           rings.splice(i, 1); combo++; ringsGot++;
           score += fever > 0 ? 70 : 35;
-          SoundEngine.sfx('coin');
+          AudioManager.sfx('coin');
           ParticlePool.burst(r.x, r.y, '#ffd166', 10, 160, 0);
-          if (combo >= 5 && fever <= 0) { fever = 6.0; combo = 0; SoundEngine.setIntensity(1); SoundEngine.sfx('ulti'); showToast('🌈 FEVER MODU! 2x SKOR & DOKUNULMAZLIK!'); }
+          if (combo >= 5 && fever <= 0) { fever = 6.0; combo = 0; AudioManager.setIntensity(1); AudioManager.sfx('ulti'); showToast('🌈 FEVER MODU! 2x SKOR & DOKUNULMAZLIK!'); }
         } else if (r.x < -30) { rings.splice(i, 1); combo = 0; }
       }
       // Daire engeller (küre, dron, meteor, Boss mermisi)
@@ -208,7 +208,7 @@ export function createSkyGame(W, H, opts = {}) {
         else hz.y += hz.vy * dt;
         if (hz.kind === 'bullet' && (hz.y < 10 || hz.y > H - 10)) hz.vy *= -1;
         if (Math.hypot(pl.x - hz.x, pl.y - hz.y) < pl.r + hz.r - 4) {
-          if (shielded()) { hazards.splice(i, 1); score += 40; SoundEngine.sfx('hit'); ParticlePool.burst(hz.x, hz.y, pal.a, 12, 200, 0); }
+          if (shielded()) { hazards.splice(i, 1); score += 40; AudioManager.sfx('hit'); ParticlePool.burst(hz.x, hz.y, pal.a, 12, 200, 0); }
           else { hazards.splice(i, 1); if (hurt()) return; }
           continue;
         }
@@ -232,7 +232,7 @@ export function createSkyGame(W, H, opts = {}) {
       // Uyarılı ışınlar
       for (let i = beams.length - 1; i >= 0; i--) {
         const bm = beams[i];
-        if (bm.phase === 'warn') { bm.warn -= dt; if (bm.warn <= 0) { bm.phase = 'on'; SoundEngine.sfx('laser'); } }
+        if (bm.phase === 'warn') { bm.warn -= dt; if (bm.warn <= 0) { bm.phase = 'on'; AudioManager.sfx('laser'); } }
         else {
           bm.on -= dt;
           if (Math.abs(pl.y - bm.y) < pl.r + 5 && !shielded()) { if (hurt()) return; }
@@ -258,19 +258,19 @@ export function createSkyGame(W, H, opts = {}) {
             if (bossPattern === 3) {
               const a = Math.atan2(b.y - boss.y, b.x - boss.x);
               const rel = ((a - boss.shieldA) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-              if (rel < Math.PI) { SoundEngine.sfx('parry'); ParticlePool.burst(b.x, b.y, pal.c, 6, 140, 0); continue; }
+              if (rel < Math.PI) { AudioManager.sfx('parry'); ParticlePool.burst(b.x, b.y, pal.c, 6, 140, 0); continue; }
             }
             boss.hp--;
-            SoundEngine.sfx('hit');
+            AudioManager.sfx('hit');
             ParticlePool.burst(b.x, b.y, pal.b, 8, 180, 0);
           } else if (b.x > W + 20) bullets.splice(i, 1);
         }
         if (boss.hp <= 0) {
           score += 350;
           ParticlePool.burst(boss.x, boss.y, '#ffd166', 30, 320, 0);
-          SoundEngine.sfx('tnt');
+          AudioManager.sfx('tnt');
           boss = null;
-          if (fever <= 0) SoundEngine.setIntensity(0);
+          if (fever <= 0) AudioManager.setIntensity(0);
           if (campaign) {
             const frac = ringsSpawned ? ringsGot / ringsSpawned : 1;
             let stars = frac >= 0.6 ? 3 : frac >= 0.35 ? 2 : 1;
@@ -283,10 +283,10 @@ export function createSkyGame(W, H, opts = {}) {
       }
       const ph = phase();
       const layer = campaign ? `${world.emoji} ${world.name}` : (ph < 250 ? '☀️ Gündüz' : ph < 550 ? '🌅 Gün Batımı' : ph < 900 ? '🌃 Neon Gece' : '🌌 Uzay');
-      document.getElementById('hudStat1').textContent = campaign
+      setHudText('hudStat1', campaign
         ? `${'❤️'.repeat(Math.max(0, pl.hp))} ${boss ? `👾 ${boss.hp}/${boss.maxHp}` : `${Math.floor(dist)}/${C.targetDist} m`}`
-        : `Skor: ${Math.floor(score)}`;
-      document.getElementById('hudStat2').textContent = fever > 0 ? `🌈 FEVER (${fever.toFixed(1)}s)` : layer;
+        : `Skor: ${Math.floor(score)}`);
+      setHudText('hudStat2', fever > 0 ? `🌈 FEVER (${fever.toFixed(1)}s)` : layer);
     },
     draw(g, w, h) {
       const grad = g.createLinearGradient(0, 0, 0, h);

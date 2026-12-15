@@ -2,7 +2,7 @@
  * Snap Stüdyo: kamera/dosya yükleme, sürükle-bırak, fırça, filtre/aksesuar, extractSobelPlatforms, başlangıç sprite çizimleri,
  * kart oluşturma, PNG indirme ve AI Füzyon Lab.
  */
-import { SoundEngine } from '../core/audio.js';
+import { AudioManager } from '../core/audio-manager.js';
 import { getActiveHero, progressQuest, saveState, state } from '../core/state.js';
 import { getCardImage, whenImageReady } from '../core/storage.js';
 import { bindHoloTilt, renderHoloCardHTML, showToast, updateTopHud } from '../ui/ui.js';
@@ -181,7 +181,7 @@ export const studio = {
 };
 export function setStudioRole(r) {
   studio.role = r;
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   document.querySelectorAll('.role-btn').forEach((b) => {
     const a = b.dataset.role === r;
     b.className = `role-btn px-2.5 py-1 rounded-lg ${a ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/50' : 'text-slate-400'}`;
@@ -189,7 +189,7 @@ export function setStudioRole(r) {
 }
 export function setStudioFilter(f) {
   studio.filter = f;
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   document.querySelectorAll('.filter-btn').forEach((b) => {
     const a = b.dataset.filter === f;
     b.className = `filter-btn py-1 rounded-xl text-[11px] font-bold border ${a ? 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-200' : 'bg-slate-800/80 border-white/10 text-slate-300'}`;
@@ -198,7 +198,7 @@ export function setStudioFilter(f) {
 }
 export function setAccessory(acc) {
   studio.accessory = acc;
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   document.querySelectorAll('.acc-btn').forEach((b) => {
     const a = b.dataset.acc === acc;
     b.className = `acc-btn px-2.5 py-1 rounded-xl text-[11px] font-bold border ${a ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200' : 'bg-slate-800/80 border-white/10 text-slate-300'}`;
@@ -207,7 +207,7 @@ export function setAccessory(acc) {
 }
 export function setBrushMode(m) {
   studio.brush = m;
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   document.querySelectorAll('.brush-btn').forEach((b) => {
     const a = b.dataset.brush === m;
     b.className = `brush-btn px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 border ${a ? 'border-cyan-400 text-cyan-200' : 'border-white/10 text-slate-300'}`;
@@ -222,7 +222,7 @@ export function undoStudioMask() {
   if (!studio.hasImage || studio.undoStack.length === 0) return;
   const snap = studio.undoStack.pop();
   studio.maskCanvas.getContext('2d').putImageData(snap, 0, 0);
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   renderStudioCanvas();
 }
 export function loadImageToStudio(imgEl) {
@@ -270,7 +270,7 @@ export function smartRemoveBackground() {
     }
   }
   mg.putImageData(maskData, 0, 0);
-  SoundEngine.sfx('dash');
+  AudioManager.sfx('dash');
   renderStudioCanvas();
   showToast('🪄 Arka plan temizlendi!');
 }
@@ -446,7 +446,7 @@ export function triggerCapture() {
   let cnt = 3;
   td.classList.remove('hidden');
   sp.textContent = cnt;
-  SoundEngine.sfx('click');
+  AudioManager.sfx('click');
   const iv = setInterval(() => {
     cnt--;
     if (cnt <= 0) {
@@ -455,7 +455,7 @@ export function triggerCapture() {
       captureCameraFrame();
     } else {
       sp.textContent = cnt;
-      SoundEngine.sfx('click');
+      AudioManager.sfx('click');
     }
   }, 750);
 }
@@ -466,7 +466,7 @@ export function captureCameraFrame() {
   fl.classList.remove('hidden', 'flash-anim');
   void fl.offsetWidth;
   fl.classList.add('flash-anim');
-  SoundEngine.sfx('laser');
+  AudioManager.sfx('laser');
 
   const c = document.createElement('canvas');
   c.width = v.videoWidth; c.height = v.videoHeight;
@@ -492,7 +492,7 @@ export function loadStudioFile(file) {
   reader.readAsDataURL(file);
 }
 export function generateQuickPreset() {
-  SoundEngine.sfx('coin');
+  AudioManager.sfx('coin');
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const g = c.getContext('2d');
@@ -514,7 +514,7 @@ export function generateQuickPreset() {
 export async function analyzeAndCreateCard() {
   if (!studio.hasImage) return;
   document.getElementById('scanOverlay').classList.remove('hidden');
-  SoundEngine.sfx('ulti');
+  AudioManager.sfx('ulti');
   const dataUrl = document.getElementById('studioCanvas').toDataURL('image/png');
 
   let aiData = null;
@@ -597,7 +597,7 @@ export async function analyzeAndCreateCard() {
   progressQuest('q_studio', 1);
   saveState();
   document.getElementById('scanOverlay').classList.add('hidden');
-  SoundEngine.sfx('win');
+  AudioManager.sfx('win');
   showToast(`✨ ${newCard.name} (${newCard.rarity}) koleksiyona eklendi!`);
   renderStudioSide();
   updateTopHud();
@@ -637,7 +637,7 @@ export async function exportCardPNG(id) {
   a.download = `${c.name.replace(/\s+/g, '_')}_Kart.png`;
   a.href = cv.toDataURL('image/png');
   a.click();
-  SoundEngine.sfx('coin');
+  AudioManager.sfx('coin');
   showToast('📥 Kart PNG olarak indirildi!');
 }
 /* =========================================================================
@@ -672,7 +672,7 @@ export function runFusion() {
 
   const vortex = document.getElementById('fusionVortex');
   vortex.classList.add('vortex-spin');
-  SoundEngine.sfx('fusion');
+  AudioManager.sfx('fusion');
 
   const im1 = getCardImage(h1), im2 = getCardImage(h2);
   const imagesReady = Promise.all([whenImageReady(im1), whenImageReady(im2)]);

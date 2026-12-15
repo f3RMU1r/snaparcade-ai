@@ -2,7 +2,8 @@
  * Giriş noktası: modülleri yükler, data-action olay delegasyonunu kurar ve sayfa yüklenince durumu başlatır.
  */
 import './core/polyfills.js'; // en önce: eski Safari roundRect yedeği
-import { SoundEngine, closeAudioMixer, selectJukeboxTrack, setMusicVolume, setSfxVolume, toggleAudioMixer, toggleMusicPlay, toggleReverbFx } from './core/audio.js';
+import { closeAudioMixer } from './core/audio.js';
+import { AudioManager, selectJukeboxTrack, setMusicVolume, setSfxVolume, toggleAudioMixer, toggleMusicPlay, toggleReverbFx, toggleSfxPlay } from './core/audio-manager.js';
 import { exitActiveGame, launchGame } from './core/engine.js';
 import { loadState, state } from './core/state.js';
 import { getCardImage } from './core/storage.js';
@@ -16,7 +17,7 @@ window.onload = async function () {
   await loadState();
   state.cards.forEach((c) => getCardImage(c));
   switchTab('console');
-  SoundEngine.updateAudioUI();
+  AudioManager.refreshUI();
 };
 /* =========================================================================
    OLAY DELEGASYONU: ES Modules global kapsamı izole ettiği için HTML'de satır içi
@@ -65,6 +66,7 @@ const ACTIONS = {
   toggleCamTimer,
   toggleMusicPlay,
   toggleReverbFx,
+  toggleSfxPlay,
   triggerCapture,
   undoStudioMask,
   updateFusionPreview

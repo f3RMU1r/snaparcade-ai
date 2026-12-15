@@ -23,6 +23,8 @@ param(
   [string]$KeysDir = "C:\Users\mert\redcake-keys",
   [string]$KeyAlias = "redcake",
   [int]$TargetSdk = 36,
+  [int]$VersionCode = 1,       # Play'e her yeni yüklemede 1 artır (2, 3, ...)
+  [string]$VersionName = "1.0.0",
   [double]$IconScale = 0.80,   # adaptive ikonda görselin oranı (maske kenarları kırpar): 0.70 - 0.95
   [switch]$SkipBuild,
   [switch]$HidePassword        # şifreyi ekrana yazma (keystore.properties içinde durur)
@@ -172,8 +174,8 @@ if ($compile -ne 36) { Info "compileSdk $compile kaldı (Capacitor şablonu); ta
 $bg = 'android\app\build.gradle'
 $t = Read-Utf8 $bg
 $t = $t -replace 'applicationId\s+"[^"]*"', "applicationId `"$AppId`""
-$t = $t -replace 'versionCode\s+\d+', 'versionCode 1'
-$t = $t -replace 'versionName\s+"[^"]*"', 'versionName "1.0.0"'
+$t = $t -replace 'versionCode\s+\d+', "versionCode $VersionCode"
+$t = $t -replace 'versionName\s+"[^"]*"', "versionName `"$VersionName`""
 # Önceki betik sürümünün eklediği eski yol varsa yeni klasöre çevir
 $t = $t.Replace("'/redcake-keystore.properties'", "'/redcake-keys/keystore.properties'")
 if ($t -notmatch 'signingConfigs\s*\{') {
@@ -207,10 +209,10 @@ if ($t -notmatch 'signingConfig\s*=?\s*signingConfigs\.release') {
   $t = $t.Insert($m.Index + $m.Length, "`n" + $m.Groups[1].Value + "    signingConfig = signingConfigs.release")
 }
 Write-Utf8 $bg $t
-foreach ($chk in @("applicationId `"$AppId`"", 'versionCode 1', 'versionName "1.0.0"', 'signingConfigs.release', 'redcake-keys/keystore.properties')) {
+foreach ($chk in @("applicationId `"$AppId`"", "versionCode $VersionCode", "versionName `"$VersionName`"", 'signingConfigs.release', 'redcake-keys/keystore.properties')) {
   if (-not $t.Contains($chk)) { Fail "app\build.gradle doğrulanamadı: '$chk' yok" }
 }
-Ok "app\build.gradle: applicationId $AppId, versionCode 1, versionName 1.0.0, release signingConfig bağlı"
+Ok "app\build.gradle: applicationId $AppId, versionCode $VersionCode, versionName $VersionName, release signingConfig bağlı"
 
 if (-not (Test-Path 'android\local.properties')) {
   Write-Utf8 'android\local.properties' ("sdk.dir=" + ($sdkDir -replace '\\', '\\') + "`n")
@@ -243,10 +245,15 @@ $t = Read-Utf8 $mf
 $add = @()
 if ($t -notmatch 'android\.permission\.CAMERA"') { $add += '    <uses-permission android:name="android.permission.CAMERA" />' }
 if ($t -notmatch 'android\.hardware\.camera"') { $add += '    <uses-feature android:name="android.hardware.camera" android:required="false" />' }
-if ($add.Count) { $pos = $t.LastIndexOf('</manifest>'); $t = $t.Insert($pos, ($add -join "`n") + "`n"); Write-Utf8 $mf $t }
+if ($add.Count) { $pos = $t.LastIndexOf('</manifest>'); $t = $t.Insert($pos, ($add -join "`n") + "`n") }
+# Donanım hızlandırma (WebView canvas için): <application> üzerinde açıkça true
+if ($t -match 'android:hardwareAccelerated="false"') { $t = $t -replace 'android:hardwareAccelerated="false"', 'android:hardwareAccelerated="true"' }
+elseif ($t -notmatch 'android:hardwareAccelerated="true"') { $t = ([regex]'<application\b').Replace($t, '<application' + "`n        android:hardwareAccelerated=`"true`"", 1) }
+Write-Utf8 $mf $t
 if ($t -match 'READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE') { Warn "Manifest'te galeri okuma izni var; gerekmiyor, silmen önerilir" }
 if (($t -notmatch 'android\.permission\.CAMERA"') -or ($t -notmatch 'android\.hardware\.camera" android:required="false"')) { Fail "Manifest doğrulanamadı" }
-Ok "CAMERA izni + <uses-feature camera required=false> var; READ_MEDIA_IMAGES yok"
+if ($t -notmatch '<application[^>]*android:hardwareAccelerated="true"') { Fail "Manifest: <application> üzerinde hardwareAccelerated=true doğrulanamadı" }
+Ok "CAMERA izni + <uses-feature camera required=false> var; READ_MEDIA_IMAGES yok; hardwareAccelerated=true"
 # getUserMedia: Capacitor'ın WebChromeClient'i kamera isteğinde Android çalışma zamanı iznini kendisi sorar
 $wcc = Get-ChildItem 'node_modules\@capacitor\android' -Recurse -Filter 'BridgeWebChromeClient.java' -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($wcc -and (Select-String -Path $wcc.FullName -Pattern 'VIDEO_CAPTURE' -Quiet)) {
@@ -394,7 +401,7 @@ $vn = Dump '/manifest/@android:versionName'
 $perms = Dump '/manifest/uses-permission/@android:name'
 if ($pkg -ne $AppId) { Fail "Paket adı '$pkg' (beklenen $AppId)" }
 if ($tsdk -ne "$TargetSdk") { Fail "targetSdk '$tsdk' (beklenen $TargetSdk)" }
-if ($vc -ne '1' -or $vn -ne '1.0.0') { Fail "Sürüm '$vc' / '$vn' (beklenen 1 / 1.0.0)" }
+if ($vc -ne "$VersionCode" -or $vn -ne $VersionName) { Fail "Sürüm '$vc' / '$vn' (beklenen $VersionCode / $VersionName)" }
 if ($perms -notmatch 'android\.permission\.CAMERA') { Fail "CAMERA izni paket manifestinde yok" }
 if ($perms -match 'READ_MEDIA_IMAGES') { Warn "Pakette READ_MEDIA_IMAGES var (bir eklentiden geliyor olabilir)" }
 Ok "Paket: $pkg | targetSdk: $tsdk | minSdk: $msdk | versionCode: $vc | versionName: $vn"
