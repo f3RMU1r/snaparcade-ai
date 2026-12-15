@@ -392,13 +392,33 @@ if (-not (Test-Path $bt)) {
   $url = ($rel.assets | Where-Object { $_.name -like 'bundletool-all-*.jar' } | Select-Object -First 1).browser_download_url
   Invoke-WebRequest -UseBasicParsing $url -OutFile $bt
 }
-function Dump([string]$xp) { return (Run-Capture { & $java -jar $bt dump manifest --bundle $aab --xpath $xp }).Trim() }
+# bundletool: yalnızca stdout okunur. Yeni JDK'ların stderr'e bastığı "WARNING: sun.misc.Unsafe ..." gibi satırlar
+# değeri bozmasın diye stderr ayrı tutulur (hata ayıklama için $btErr'de saklanır) ve kalan WARNING: satırları da atılır.
+$script:btErr = @()
+function Dump-Lines([string]$xp) {
+  $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  $errFile = [IO.Path]::GetTempFileName()
+  try {
+    $out = & $java -jar $bt dump manifest --bundle $aab --xpath $xp 2> $errFile
+    $code = $LASTEXITCODE
+  } finally { $ErrorActionPreference = $old }
+  $err = @(Get-Content $errFile -ErrorAction SilentlyContinue); Remove-Item $errFile -ErrorAction SilentlyContinue
+  $script:btErr += $err
+  $lines = @($out | ForEach-Object { "$_".Trim() } | Where-Object { $_ -and $_ -notmatch '^(WARNING|Warning):' })
+  if ($code -ne 0 -or -not $lines.Count) {
+    Fail ("bundletool '$xp' okunamadı (çıkış kodu $code). stderr:`n" + (($err | Where-Object { $_ -notmatch 'WARNING:' }) -join "`n"))
+  }
+  return ,$lines
+}
+function Dump([string]$xp) { $l = Dump-Lines $xp; return $l[$l.Count - 1] }   # tek değerli alanlar: son geçerli satır
 $pkg = Dump '/manifest/@package'
 $tsdk = Dump '/manifest/uses-sdk/@android:targetSdkVersion'
 $msdk = Dump '/manifest/uses-sdk/@android:minSdkVersion'
 $vc = Dump '/manifest/@android:versionCode'
 $vn = Dump '/manifest/@android:versionName'
-$perms = Dump '/manifest/uses-permission/@android:name'
+$perms = (Dump-Lines '/manifest/uses-permission/@android:name') -join "`n"
+$warnCount = @($script:btErr | Where-Object { $_ -match 'WARNING:' }).Count
+if ($warnCount) { Info "bundletool/JDK $warnCount WARNING satırı bastı (stderr; doğrulamayı etkilemez)" }
 if ($pkg -ne $AppId) { Fail "Paket adı '$pkg' (beklenen $AppId)" }
 if ($tsdk -ne "$TargetSdk") { Fail "targetSdk '$tsdk' (beklenen $TargetSdk)" }
 if ($vc -ne "$VersionCode" -or $vn -ne $VersionName) { Fail "Sürüm '$vc' / '$vn' (beklenen $VersionCode / $VersionName)" }
