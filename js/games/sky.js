@@ -4,6 +4,8 @@
 import { LEVEL_BLUEPRINTS, WORLDS, clampLevel, getBlueprint, levelRng } from '../config/worlds.js';
 import { AudioManager } from '../core/audio-manager.js';
 import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText } from '../core/engine.js';
+import { Juice } from '../core/juice.js';
+import { Run } from '../core/run.js';
 import { getActiveHero, progressQuest } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { finishGame, showToast } from '../ui/ui.js';
@@ -96,9 +98,18 @@ export function createSkyGame(W, H, opts = {}) {
     lastBeamY = y;
     return y;
   }
+  // Faz 3 yeni desen (20. sn'den sonra): iki küre arasında halka koridoru
+  function sandwich() {
+    const y = 90 + rnd() * (H - 180);
+    rings.push({ x: W + 40, y, r: 16 }); ringsSpawned++;
+    hazards.push({ x: W + 40, y: y - 62, r: 15, vx: -spd(), vy: 0, kind: 'orb' });
+    hazards.push({ x: W + 40, y: y + 62, r: 15, vx: -spd(), vy: 0, kind: 'orb' });
+    count('sandwich');
+  }
   function spawnWave() {
     const p = pattern();
     wave++;
+    if (Run.phase >= 1 && wave % 5 === 0) { sandwich(); return; }
     if (p === 0) { orb(); if (wave % 2 === 0 || chapter > 5) orb(); if (wave % 2 === 1) ringArc(); }
     else if (p === 1) { if (wave % 2) drone(); else flame(); if (chapter > 4 && wave % 3 === 0) drone(); if (wave % 3 === 0) ringArc(); }
     else if (p === 2) { if (wave % 2 === 0) gate(); else { orb(); if (wave % 4 === 1) ringArc(); } }
@@ -136,13 +147,22 @@ export function createSkyGame(W, H, opts = {}) {
   }
   function hurt() {
     if (pl.inv > 0 || pl.god) return false;
+    if (Run.absorb(pl.x, pl.y)) { pl.inv = 1.0; return false; } // ekipman kalkanı
+    Run.breakCombo(true);
+    Juice.shake(4, 0.18);
     pl.hp--; pl.inv = 1.4;
     AudioManager.sfx('hit');
     ParticlePool.burst(pl.x, pl.y, '#ef4444', 14, 200, 0);
     if (pl.hp <= 0) { finishGame(false, Math.floor(score), campaign ? 'Gökyüzü Seferi' : 'Gökyüzü Hücumu', 'Gökyüzü engeline çarptın!'); return true; }
     return false;
   }
-  const shielded = () => fever > 0 || pl.dashTimer > 0;
+  const shielded = () => fever > 0 || pl.dashTimer > 0 || Run.has('shield');
+  // Faz 3: kayan güçlendirmeler + ateş dalgasında bonus halka yağmuru
+  const SKY_POWERS = ['shield', 'magnet', 'slow'];
+  let powerT = 8, powerIdx = 0;
+  Run.onFever = () => { if (!boss) { ringArc(); sandwich(); } };
+  // Tempo: seferde dengeyi korumak için üst sınır x1.2; sonsuz modda tam eğri (yavaş çekim her zaman etkili)
+  const tempoK = () => (campaign ? Math.min(1.2, Run.tempo) : Run.tempo);
   const circRect = (cx, cy, r, x, y, w, h) => { const nx = Math.max(x, Math.min(cx, x + w)), ny = Math.max(y, Math.min(cy, y + h)); return Math.hypot(cx - nx, cy - ny) < r; };
 
   return {
@@ -154,11 +174,19 @@ export function createSkyGame(W, H, opts = {}) {
     __god() { pl.god = true; },
     __player() { return { x: pl.x, y: pl.y, vy: pl.vy, dashTimer: pl.dashTimer }; },
     __autopilot() { pl.god = true; pl.auto = true; }, // test kancası: oyuncu Boss hizasını takip eder
+    __hurt() { return hurt(); },
+    __hp() { return pl.hp; },
+    __score() { return Math.floor(score); },
+    __nearMissTest() { pl.vy = 0; hazards.push({ x: pl.x + 2, y: pl.y + pl.r + 20, r: 12, vx: -600, vy: 0, kind: 'orb' }); },
+    __ringTest(n = 1) { for (let i = 0; i < n; i++) { rings.push({ x: pl.x, y: pl.y, r: 16 }); ringsSpawned++; } },
+    __spawnPower(kind) { return !!Run.spawnPickup(pl.x + 4, pl.y, kind, 5, 0); },
     onBlur() { activePointers.clear(); },
     onKeyDown(code) { if (code === 'ShiftLeft' || code === 'ShiftRight') doDash(); },
     update(dt) {
       t += dt;
-      score += dt * (fever > 0 ? 48 : 24);
+      const k = tempoK();
+      // Süre puanı: halka ateşi x2, ateş dalgası x2, 2x güçlendirme x2, silah kartı çarpanı
+      score += dt * 24 * (fever > 0 ? 2 : 1) * (Run.fever ? 2 : 1) * (Run.has('x2') ? 2 : 1) * Run.loadout.scoreMul;
       if (campaign && !bossSpawned) dist = Math.min(C.targetDist, dist + dt * 24);
       if (!skyQuestSaved && score >= 300) { skyQuestSaved = true; progressQuest('q_sky_300', Math.floor(score), 'max'); }
       if (pl.dashCd > 0) pl.dashCd -= dt;
@@ -182,7 +210,13 @@ export function createSkyGame(W, H, opts = {}) {
       if (!boss && campaign && !bossSpawned && dist >= C.targetDist) { bossSpawned = true; spawnBoss(); }
       if (!boss && !campaign && score >= nextBossScore) { nextBossScore += 600; spawnBoss(); }
 
-      spawnT -= dt;
+      spawnT -= dt * k;
+      powerT -= dt;
+      if (powerT <= 0 && !Run.activePickups()) {
+        Run.spawnPickup(W + 20, 70 + rnd() * (H - 140), SKY_POWERS[powerIdx++ % SKY_POWERS.length], 12, -190);
+        powerT = 11;
+      }
+      Run.collectPickups(pl.x, pl.y, pl.r, dt);
       if (spawnT <= 0) {
         spawnT = boss ? 1.1 : (campaign ? C.spawnEvery : 0.72) * (pattern() === 2 ? 1.25 : 1);
         if (boss) { rings.push({ x: W + 30, y: 50 + rnd() * (H - 100), r: 16 }); ringsSpawned++; }
@@ -191,24 +225,38 @@ export function createSkyGame(W, H, opts = {}) {
       // Halkalar
       for (let i = rings.length - 1; i >= 0; i--) {
         const r = rings[i];
-        r.x += (r.vx || -230) * dt;
-        if (Math.hypot(pl.x - r.x, pl.y - r.y) < pl.r + r.r) {
+        r.x += (r.vx || -230) * dt * k;
+        const rd = Math.hypot(pl.x - r.x, pl.y - r.y);
+        if (Run.has('magnet') && rd < 150 * Run.loadout.magnetMul) { const m = Math.min(1, dt * 5); r.x += (pl.x - r.x) * m; r.y += (pl.y - r.y) * m; }
+        if (rd < (pl.r + r.r) * Run.loadout.magnetMul) {
           rings.splice(i, 1); combo++; ringsGot++;
-          score += fever > 0 ? 70 : 35;
+          Run.hit(r.x, r.y);
+          score += Run.award(fever > 0 ? 70 : 35, r.x, r.y - 8);
           AudioManager.sfx('coin');
           ParticlePool.burst(r.x, r.y, '#ffd166', 10, 160, 0);
           if (combo >= 5 && fever <= 0) { fever = 6.0; combo = 0; AudioManager.setIntensity(1); AudioManager.sfx('ulti'); showToast('🌈 FEVER MODU! 2x SKOR & DOKUNULMAZLIK!'); }
-        } else if (r.x < -30) { rings.splice(i, 1); combo = 0; }
+        } else if (r.x < -30) { rings.splice(i, 1); combo = 0; Run.breakCombo(); }
       }
       // Daire engeller (küre, dron, meteor, Boss mermisi)
       for (let i = hazards.length - 1; i >= 0; i--) {
         const hz = hazards[i];
-        hz.x += hz.vx * dt;
+        const px0 = hz.x;
+        hz.x += hz.vx * dt * k;
         if (hz.kind === 'drone') hz.y = hz.baseY + Math.sin(t * 2.6 + hz.ph) * hz.amp;
-        else hz.y += hz.vy * dt;
+        else hz.y += hz.vy * dt * k;
+        // Yakın geçiş: engel oyuncunun hizasından kıl payı geçerse bonus
+        if (!hz.nm && px0 >= pl.x && hz.x < pl.x) {
+          hz.nm = true;
+          const gap = Math.abs(pl.y - hz.y) - (pl.r + hz.r - 4);
+          if (gap > 0 && gap < 22 && !shielded()) score += Run.nearMiss(pl.x, pl.y - pl.r);
+        }
         if (hz.kind === 'bullet' && (hz.y < 10 || hz.y > H - 10)) hz.vy *= -1;
         if (Math.hypot(pl.x - hz.x, pl.y - hz.y) < pl.r + hz.r - 4) {
-          if (shielded()) { hazards.splice(i, 1); score += 40; AudioManager.sfx('hit'); ParticlePool.burst(hz.x, hz.y, pal.a, 12, 200, 0); }
+          if (shielded()) {
+            hazards.splice(i, 1); score += Run.award(40, hz.x, hz.y);
+            Juice.hitstop(30); Juice.burst(hz.x, hz.y, pal.a, 8, 180);
+            AudioManager.sfx('hit'); ParticlePool.burst(hz.x, hz.y, pal.a, 12, 200, 0);
+          }
           else { hazards.splice(i, 1); if (hurt()) return; }
           continue;
         }
@@ -217,7 +265,7 @@ export function createSkyGame(W, H, opts = {}) {
       // Dikdörtgen engeller: alev sütunu, lazer kapısı
       for (let i = rects.length - 1; i >= 0; i--) {
         const rc = rects[i];
-        rc.x += rc.vx * dt;
+        rc.x += rc.vx * dt * k;
         let hit = false;
         if (rc.kind === 'flame') {
           rc.h = rc.maxH * (0.55 + 0.45 * Math.abs(Math.sin(t * 2.2 + rc.ph)));
@@ -228,7 +276,7 @@ export function createSkyGame(W, H, opts = {}) {
         if (hit && !shielded()) { if (hurt()) return; }
         if (rc.x < -60) rects.splice(i, 1);
       }
-      for (let i = winds.length - 1; i >= 0; i--) { winds[i].x += winds[i].vx * dt; if (winds[i].x < -100) winds.splice(i, 1); }
+      for (let i = winds.length - 1; i >= 0; i--) { winds[i].x += winds[i].vx * dt * k; if (winds[i].x < -100) winds.splice(i, 1); }
       // Uyarılı ışınlar
       for (let i = beams.length - 1; i >= 0; i--) {
         const bm = beams[i];
@@ -261,12 +309,14 @@ export function createSkyGame(W, H, opts = {}) {
               if (rel < Math.PI) { AudioManager.sfx('parry'); ParticlePool.burst(b.x, b.y, pal.c, 6, 140, 0); continue; }
             }
             boss.hp--;
+            if (boss.hp % 4 === 0) { Run.hit(b.x, b.y); Juice.shake(1.5, 0.08); }
             AudioManager.sfx('hit');
             ParticlePool.burst(b.x, b.y, pal.b, 8, 180, 0);
           } else if (b.x > W + 20) bullets.splice(i, 1);
         }
         if (boss.hp <= 0) {
-          score += 350;
+          score += Run.award(350, boss.x, boss.y - 40);
+          Juice.hitstop(45); Juice.shake(5, 0.25); Juice.burst(boss.x, boss.y, '#ffd166', 16, 260);
           ParticlePool.burst(boss.x, boss.y, '#ffd166', 30, 320, 0);
           AudioManager.sfx('tnt');
           boss = null;
@@ -287,6 +337,7 @@ export function createSkyGame(W, H, opts = {}) {
         ? `${'❤️'.repeat(Math.max(0, pl.hp))} ${boss ? `👾 ${boss.hp}/${boss.maxHp}` : `${Math.floor(dist)}/${C.targetDist} m`}`
         : `Skor: ${Math.floor(score)}`);
       setHudText('hudStat2', fever > 0 ? `🌈 FEVER (${fever.toFixed(1)}s)` : layer);
+      Run.setScore(Math.floor(score));
     },
     draw(g, w, h) {
       const grad = g.createLinearGradient(0, 0, 0, h);
@@ -384,6 +435,11 @@ export function createSkyGame(W, H, opts = {}) {
         g.textAlign = 'left';
       }
       // Kahraman
+      Run.drawPickups(g);
+      if (Run.has('shield') && fever <= 0) {
+        g.lineWidth = 2.5; g.strokeStyle = `rgba(56,189,248,${0.55 + Math.sin(now * 10) * 0.25})`;
+        g.beginPath(); g.arc(pl.x, pl.y, 31, 0, Gfx.TAU); g.stroke();
+      }
       if (fever > 0) {
         g.lineWidth = 3; g.strokeStyle = pal.a; g.beginPath(); g.arc(pl.x, pl.y, 30, 0, Gfx.TAU); g.stroke();
         g.lineWidth = 1.5; g.strokeStyle = Gfx.withAlpha(pal.b, 0.8); g.beginPath(); g.arc(pl.x, pl.y, 35, now * 4, now * 4 + Math.PI * 1.2); g.stroke();

@@ -7,6 +7,8 @@ import { AudioManager } from '../core/audio-manager.js';
 import { launchGame, setCurrentGame, stopGameLoop } from '../core/engine.js';
 import { getActiveHero, getActiveMap, getActiveWeapon, levelStarTotal, progressQuest, saveState, state } from '../core/state.js';
 import { imageCache } from '../core/storage.js';
+import { getLoadout } from '../core/loadout.js';
+import { Run } from '../core/run.js';
 import { GAMES, GAME_IDS, MODE_LAUNCH_OPTS, MODE_TITLES, nextGameId } from '../games/registry.js';
 import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
 
@@ -251,7 +253,9 @@ export function switchTab(tab) {
     b.classList.toggle('is-active', active);
     if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
-  if (tab !== 'game') AudioManager.playMusic('lobby');
+  // Oyundan menüye dönüş: oyun müziği 0 gecikmeyle kesilir, menü müziği normal seviyede başlar
+  if (prevTab === 'game' && tab !== 'game') AudioManager.enterMenu();
+  else if (tab !== 'game') AudioManager.playMusic('lobby');
   if (tab === 'studio') renderStudioSide();
   if (tab === 'console') renderConsoleLoadout();
   if (tab === 'collection') renderCollection();
@@ -439,6 +443,14 @@ export function renderConsoleLoadout() {
 export let rewardAction = { type: 'replay' };
 // extra: { stars: 1..3 (seviyeli galibiyette), goldMult: Boss çarpanı }
 export function finishGame(won, score, modeName, subtitle, extra = {}) {
+  // Faz 3: tur özeti (en yüksek kombo, rekor) alt başlığa eklenir; son puan rekor kontrolünden geçer
+  Run.setScore(score);
+  {
+    const bits = [];
+    if (Run.maxCombo >= 3) bits.push(`x${Run.maxCombo} kombo`);
+    if (Run.recordBeaten) bits.push('🏆 Yeni rekor!');
+    if (bits.length) subtitle = `${subtitle || ''} • ${bits.join(' • ')}`.replace(/^ • /, '');
+  }
   stopGameLoop();
   setCurrentGame(null);
   AudioManager.setIntensity(0);
@@ -452,6 +464,14 @@ export function finishGame(won, score, modeName, subtitle, extra = {}) {
     if (!lvRun) state.highScores.survivor = Math.max(Number(state.highScores.survivor) || 0, score); // Sonsuz rekor
   } else if (score > (state.highScores[mode] || 0)) {
     state.highScores[mode] = score;
+  }
+  // Seviye bazlı en iyi skor (rekor motivasyonu için hedef)
+  {
+    const lv = state.lastOpts && state.lastOpts.level;
+    if (lv && mode) {
+      if (!state.bestByLevel[mode]) state.bestByLevel[mode] = {};
+      if (score > (Number(state.bestByLevel[mode][lv]) || 0)) state.bestByLevel[mode][lv] = score;
+    }
   }
 
   // ---- Seviye ilerlemesi ----
@@ -473,7 +493,7 @@ export function finishGame(won, score, modeName, subtitle, extra = {}) {
     }
   }
 
-  const goldMult = extra.goldMult || 1;
+  const goldMult = (extra.goldMult || 1) * (getLoadout().coinMul || 1); // harita kartı: altın çarpanı
   const goldEarn = Math.round(Math.max(10, Math.round(score / 18) + (won ? 25 : 8)) * goldMult) + championBonus;
   const xpEarn = Math.max(15, Math.round(score / 12) + (won ? 35 : 12)) + (championBonus ? 300 : 0);
   state.gold += goldEarn;

@@ -5,6 +5,9 @@
 import { MAX_LEVEL, clampLevel, getBlueprint, isBossLevel } from '../config/worlds.js';
 import { isAudioMixerOpen } from './audio.js';
 import { AudioManager } from './audio-manager.js';
+import { Juice } from './juice.js';
+import { Run } from './run.js';
+import { hideLoadoutBadge, showLoadoutBadge, startLoadout } from './loadout.js';
 import { getActiveMap, state } from './state.js';
 import { getCardImage, whenImageReady } from './storage.js';
 import { GAMES, isLevelRun } from '../games/registry.js';
@@ -167,6 +170,8 @@ export function stopGameLoop() {
   hideCtrlHint();
   document.getElementById('upgradeOverlay')?.classList.add('hidden');
   ParticlePool.clear();
+  Juice.reset();
+  hideLoadoutBadge();
   resetInputs();
   clearCanvasListeners(); // Sapan/Gökyüzü dinleyicileri erken çıkışta kalmasın
 }
@@ -235,10 +240,13 @@ export function mainLoop(now) {
   lastTime = now;
   accumulator += frameDt;
   if (currentGame.introT > 0) { currentGame.introT -= frameDt; accumulator = 0; } // açılış kartı: oyun donuk
+  // Hitstop (30-45 ms): dünya donar, çizim + parçacık/yazı akışı sürer
+  if (Juice.step(frameDt)) accumulator = 0;
 
   while (accumulator >= FIXED_STEP) {
     currentGame.update(FIXED_STEP);
     if (!currentGame) return; // game ended inside update (finishGame)
+    Run.update(FIXED_STEP);
     ParticlePool.update(FIXED_STEP);
     accumulator -= FIXED_STEP;
   }
@@ -257,8 +265,13 @@ export function mainLoop(now) {
   g.imageSmoothingQuality = 'high';
   g.save();
   g.beginPath(); g.rect(0, 0, ww, wh); g.clip();
+  const sx = Juice.shakeX, sy = Juice.shakeY;
+  if (sx || sy) g.translate(sx, sy); // mikro sarsıntı (azaltılmış hareket tercihinde 0)
   currentGame.draw(g, ww, wh);
   if (!currentGame.ownParticles) ParticlePool.draw(g);
+  Juice.draw(g);
+  if (sx || sy) g.translate(-sx, -sy);
+  Run.drawHud(g, ww);
   if (activePointers.size) drawTouchRings(g);
   g.restore();
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -329,7 +342,7 @@ export async function launchGame(mode, opts = {}) {
   const hudLevel = document.getElementById('hudLevel');
   hudLevel.classList.toggle('hidden', !levelRun);
   if (levelRun) hudLevel.textContent = `Sv. ${level}/${MAX_LEVEL}${isBossLevel(level) && mode !== 'sky' ? ' 👑' : ''}`;
-  AudioManager.playMusic(mode);
+  AudioManager.enterGame(mode); // menü müziği anında kesilir; oyun müziği kısık seviyede
   AudioManager.setIntensity(0);
 
   document.getElementById('platformerExtras').classList.toggle('hidden', mode !== 'platformer');
@@ -346,6 +359,11 @@ export async function launchGame(mode, opts = {}) {
   }
   // Oyunlar mantıksal (CSS) pikselde kurulur; piksel tamponu boyutu (dpr) fiziği etkilemez
   const LW = canvasCss.w, LH = canvasCss.h;
+  // Ekipman bonusları + tur yöneticisi (tempo, ateş dalgası, kombo, güçlendirme, rekor) oyun kurulmadan önce hazır
+  const loadout = startLoadout();
+  Run.start(mode, { best: bestScoreFor(mode, level), loadout });
+  Run.hudX = LW / 2;
+  Juice.reset();
   const game = GAMES[mode].create(LW, LH, opts); // oyun kayıt defterinden (js/games/registry.js)
   game.worldW = LW;
   game.worldH = LH;
@@ -356,12 +374,19 @@ export async function launchGame(mode, opts = {}) {
     showChapterCard(bp);
   } else hideChapterCard();
   showCtrlHint(mode, levelRun ? 1.3 : 0);
+  showLoadoutBadge(loadout, mode);
   currentGame = game;
   updateGameView();
 
   lastTime = performance.now();
   accumulator = 0;
   rafId = requestAnimationFrame(mainLoop);
+}
+// Rekor hedefi: seviyeli oyunda o seviyenin en iyisi, sonsuz modda genel rekor
+export function bestScoreFor(mode, level) {
+  if (level) return Number(state.bestByLevel?.[mode]?.[level]) || 0;
+  if (mode === 'arena') return Number(state.highScores.survivor) || 0;
+  return Number(state.highScores[mode]) || 0;
 }
 export function exitActiveGame() {
   stopGameLoop();

@@ -35,8 +35,12 @@ export const AudioManager = {
   unlock() { ensureConfigured(); SoundEngine.init(); },
   /** Arka plan müziğini değiştir: 'lobby' | 'platformer' | 'arena' | 'sky' | 'smash'. Aynı anda tek müzik çalar. */
   playMusic(track) { ensureConfigured(); SoundEngine.setTrack(track); },
-  /** Kısa ses efekti; Efektler kapalıysa hiçbir şey çalmaz. */
-  sfx(name) { ensureConfigured(); if (prefs.sfx) SoundEngine.sfx(name); },
+  /** Mini oyuna giriş: menü müziği 0 gecikmeyle kesilir, oyun müziği kısık seviyede baştan başlar. */
+  enterGame(mode) { ensureConfigured(); SoundEngine.enterContext('game', mode); },
+  /** Menüye dönüş: oyun müziği kesilir, menü müziği normal seviyede başlar. */
+  enterMenu() { ensureConfigured(); SoundEngine.enterContext('menu', 'lobby'); },
+  /** Kısa ses efekti; Efektler kapalıysa hiçbir şey çalmaz. opts.pitch: kombo için ton çarpanı. */
+  sfx(name, opts) { ensureConfigured(); if (prefs.sfx) SoundEngine.sfx(name, opts); },
   /** Boss / Fever anında müziğin yoğunluğu. */
   setIntensity(v) { SoundEngine.setIntensity(v); },
 

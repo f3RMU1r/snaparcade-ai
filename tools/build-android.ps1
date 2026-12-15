@@ -136,6 +136,18 @@ Ok "capacitor.config.json: '$($cfg.appName)' / $($cfg.appId) / webDir=www"
 if (Test-Path 'www') { Remove-Item 'www' -Recurse -Force }
 New-Item -ItemType Directory 'www' | Out-Null
 foreach ($i in @('index.html', 'privacy.html', 'css', 'js', 'fonts')) { if (Test-Path $i) { Copy-Item $i -Destination 'www' -Recurse } }
+# Android geri tuşu için @capacitor/app eklentisi (sürüm, @capacitor/core ana sürümüyle aynı). Kuruluysa atlanır.
+$pkg = (Read-Utf8 'package.json') | ConvertFrom-Json
+$hasApp = $pkg.dependencies -and ($pkg.dependencies.PSObject.Properties.Name -contains '@capacitor/app')
+if (-not $hasApp) {
+  $coreVer = (& node -p "require('@capacitor/core/package.json').version" 2>$null)
+  $coreMajor = [regex]::Match([string]$coreVer, '^(\d+)').Groups[1].Value
+  if (-not $coreMajor) { Fail "@capacitor/core sürümü okunamadı (npm install çalıştırıldı mı?)" }
+  Info "@capacitor/app@^$coreMajor kuruluyor (geri tuşu: duraklat / kapat / çift basışla çık)..."
+  & npm install "@capacitor/app@^$coreMajor" --save --no-fund --no-audit
+  if ($LASTEXITCODE -ne 0) { Fail "npm install @capacitor/app başarısız (çıkış kodu $LASTEXITCODE)" }
+  Ok "@capacitor/app@^$coreMajor kuruldu"
+} else { Ok "@capacitor/app zaten kurulu" }
 Info "npx cap sync android çalışıyor..."
 & npx cap sync android
 if ($LASTEXITCODE -ne 0) { Fail "npx cap sync android başarısız (çıkış kodu $LASTEXITCODE)" }

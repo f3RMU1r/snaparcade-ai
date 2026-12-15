@@ -1,12 +1,23 @@
 :root {
+  /* Güvenli alan: CSS env() + Capacitor SystemBars eklentisinin enjekte ettiği değişken (hangisi büyükse) */
+  --sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --sal: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  --sar: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
   --bg-obsidian: #070914;
   --neon-cyan: #00f5d4;
   --neon-pink: #ff2e93;
   --neon-amber: #ffd166;
   --neon-violet: #8b5cf6;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Yazı alanları seçilebilir kalır (API anahtarı yapıştırma vb.) */
+input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+/* Arayüz: çift dokunmada yakınlaştırma yok, kaydırma/sayfa sıçraması yok */
+html, body { touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+button, a, label, [data-action] { touch-action: manipulation; }
 body {
+  padding-left: var(--sal); padding-right: var(--sar);
   font-family: 'Outfit', sans-serif;
   background-color: var(--bg-obsidian);
   color: #f8fafc;
@@ -142,7 +153,7 @@ body.in-game #bgStarfield { visibility: hidden; }
 .bottom-bar {
   background: rgba(7, 10, 22, 0.97);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  padding-bottom: max(6px, env(safe-area-inset-bottom));
+  padding-bottom: max(6px, var(--sab));
 }
 .nav-btn {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
@@ -174,7 +185,21 @@ body.in-game #bgStarfield { visibility: hidden; }
 .nav-map:active .nav-map-ico { transform: translateY(3px); }
 body.in-game #bottomBar { display: none; }
 /* İçerik alt çubuğun arkasında kalmasın */
-body:not(.in-game) main { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+body:not(.in-game) main { padding-bottom: calc(86px + var(--sab)); }
+/* Oyun ekranında alt kenar (hareket çubuğu) payı */
+body.in-game main { padding-bottom: max(8px, var(--sab)); }
+#canvasStage { touch-action: none; overscroll-behavior: contain; }
+
+/* Faz 3: ekipman bonus rozeti (1.5 sn) — yalnızca transform/opacity */
+.loadout-badge {
+  position: absolute; left: 50%; bottom: 44px; z-index: 12; max-width: 94%;
+  padding: 6px 12px; border-radius: 999px; background: rgba(7, 10, 22, 0.88); border: 1px solid rgba(250, 204, 21, 0.6);
+  color: #fde68a; font-size: 11px; font-weight: 900; text-align: center; white-space: normal; pointer-events: none;
+  opacity: 0; transform: translate(-50%, 10px) scale(0.96);
+  transition: opacity 0.22s ease-out, transform 0.22s ease-out;
+}
+.loadout-badge.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+@media (prefers-reduced-motion: reduce) { .loadout-badge { transition: opacity 0.15s linear; transform: translate(-50%, 0); } }
 
 /* Görünüm ve katman girişleri */
 @keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -204,3 +229,7 @@ body:not(.in-game) main { padding-bottom: calc(86px + env(safe-area-inset-bottom
 @media (prefers-reduced-motion: reduce) {
   .card-emoji, .view-enter, .overlay-pop { animation: none; }
 }
+
+/* Güvenli alan: üstten açılan panel çentik/durum çubuğu altında kalmasın */
+#audioMixerPanel { top: calc(4rem + var(--sat)); }
+#toastBox { bottom: calc(6rem + var(--sab)); }

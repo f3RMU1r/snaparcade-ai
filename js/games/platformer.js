@@ -4,6 +4,8 @@
 import { clampLevel, getBlueprint, levelRng, rngShuffle } from '../config/worlds.js';
 import { AudioManager } from '../core/audio-manager.js';
 import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, stickVector } from '../core/engine.js';
+import { Juice } from '../core/juice.js';
+import { Run } from '../core/run.js';
 import { getActiveHero, getActiveMap, progressQuest } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { extractSobelPlatforms } from '../studio/studio.js';
@@ -243,7 +245,8 @@ export function createPlatformerGame(W, H, opts = {}) {
   // Devriye düşmanları (Sv. 2+ fazladan bir tane)
   const enemyCount = Math.min(4, (has('spikes') ? 2 : 1) + Math.floor(L / 15));
   const enemySpeed = Math.min(190, (80 + L * 2.2) * tempo);
-  const enemyPlats = rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= 100)).slice(0, enemyCount);
+  // Dar telefon ekranında (~330 px) platformlar 100 px'e ulaşmayabilir: eşik ekrana göre ölçeklenir (en az 80 px)
+  const enemyPlats = rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= Math.min(100, Math.max(80, W * 0.24)))).slice(0, enemyCount);
   const enemies = enemyPlats.map((p) => ({ x: p.x + 10 + rng() * Math.max(0, p.w - 46), y: p.y - 24, vx: (rng() < 0.5 ? -1 : 1) * enemySpeed, minX: p.x, maxX: p.x + p.w - 26, alive: true }));
   // Kırılgan platformlar (Sv. 9+): 1.0 sn titrer, kaybolur, 2.5 sn sonra döner
   if (has('fragile')) {
@@ -335,9 +338,18 @@ export function createPlatformerGame(W, H, opts = {}) {
   const pl = { x: startX, y: groundY - 40, w: 38, h: 38, vx: 0, vy: 0, jumps: 0, onGround: false, dashCd: 0, dashTimer: 0, facing: mirror ? -1 : 1, squash: 1, standOn: null, hp: 3, inv: 0, tpCd: 0 };
   let stormY = H + 40, score = 0, t = 0, lockHintT = 0;
   let bgLayer = null;
+  // Faz 3: güçlendirmeler sabit platformların üstünde belirir (aynı anda en fazla 1)
+  const PL_POWERS = ['shield', 'magnet', 'x2'];
+  let powerT = 6, powerIdx = Math.floor(rng() * PL_POWERS.length);
+  const powerPlats = statics.filter((p) => !p.fragile && p.w >= 50);
+  Run.onFever = () => { showToast('🔥 Ateş dalgası: fırtına durdu, skor x2!'); };
 
   function hurt(reason) {
     if (pl.inv > 0) return false;
+    // Kalkan (ekipman veya güçlendirme) hasarı emer; kombo koruması yoksa kombo bozulur
+    if (Run.absorb(pl.x + pl.w / 2, pl.y)) { pl.inv = 1.0; pl.vy = -260; return false; }
+    Run.breakCombo(true);
+    Juice.shake(4, 0.18);
     pl.hp--; pl.inv = 1.2; pl.vy = -320;
     AudioManager.sfx('hit');
     ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h / 2, '#ef4444', 14, 200, 200);
@@ -407,6 +419,14 @@ export function createPlatformerGame(W, H, opts = {}) {
     },
     __player() { return { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, jumps: pl.jumps, dashTimer: pl.dashTimer, dashCd: pl.dashCd, onGround: pl.onGround }; },
     __testWin() { stars.forEach((s) => { s.got = true; }); pl.x = portal.x - pl.w / 2; pl.y = portal.y - pl.h / 2; pl.vy = 0; },
+    // Faz 3 test kancaları
+    __hurt() { return hurt('test'); },
+    __hp() { return pl.hp; },
+    __score() { return score; },
+    __star() { const s = stars.filter((q) => !q.got).sort((a, b) => Math.hypot(b.x - portal.x, b.y - portal.y) - Math.hypot(a.x - portal.x, a.y - portal.y))[0]; if (!s) return false; pl.x = s.x - pl.w / 2; pl.y = s.y - pl.h / 2; pl.vy = 0; return true; },
+    __spawnEnemy() { const p = statics.filter((q) => !q.moving).sort((a, b) => b.w - a.w)[0]; enemies.push({ x: p.x + 4, y: p.y - 24, vx: 0, minX: p.x, maxX: p.x + p.w - 26, alive: true }); return enemies.length; },
+    __stomp() { const e = enemies.find((q) => q.alive); if (!e) return false; pl.x = e.x - 6; pl.y = e.y - 30; pl.vy = 200; return true; },
+    __spawnPower(kind) { return !!Run.spawnPickup(pl.x + pl.w / 2 + 4, pl.y + pl.h / 2, kind); },
     onKeyDown(code) {
       if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') doJump();
       if (code === 'ShiftLeft' || code === 'ShiftRight') doDash();
@@ -517,29 +537,49 @@ export function createPlatformerGame(W, H, opts = {}) {
         }
       }
       // Yıldızlar
+      const pcx = pl.x + pl.w / 2, pcy = pl.y + pl.h / 2;
+      const grabR = 30 * Run.loadout.magnetMul;            // harita kartı: daha geniş toplama
+      const pullR = Run.has('magnet') ? 150 * Run.loadout.magnetMul : 0; // mıknatıs: yıldızlar oyuncuya uçar
       for (const s of stars) {
-        if (!s.got && Math.hypot(pl.x + pl.w / 2 - s.x, pl.y + pl.h / 2 - s.y) < 30) {
-          s.got = true; score += 120;
+        if (s.got) continue;
+        const d = Math.hypot(pcx - s.x, pcy - s.y);
+        if (pullR && d < pullR) { const k = Math.min(1, dt * 6); s.x += (pcx - s.x) * k; s.y += (pcy - s.y) * k; }
+        if (d < grabR) {
+          s.got = true;
+          Run.hit(s.x, s.y);
+          score += Run.award(120, s.x, s.y - 10);
           AudioManager.sfx('coin');
           ParticlePool.burst(s.x, s.y, '#ffd166', 12, 160, 150);
         }
       }
+      // Güçlendirmeler: yoksa belirli aralıkla yeni biri belirir
+      powerT -= dt;
+      if (powerT <= 0 && Run.activePickups() === 0 && powerPlats.length) {
+        const pp2 = powerPlats[Math.floor(rng() * powerPlats.length)];
+        Run.spawnPickup(pp2.x + pp2.w / 2, pp2.y - 24, PL_POWERS[powerIdx++ % PL_POWERS.length], 14);
+        powerT = 12;
+      }
+      Run.collectPickups(pcx, pcy, 16, dt);
       // Düşmanlar: üstten basınca yenilir, yandan temas can götürür
       for (const e of enemies) {
         if (!e.alive) continue;
-        e.x += e.vx * dt;
+        e.x += e.vx * dt * Math.min(1.25, Run.tempo); // tempo eğrisi: devriyeler zamanla hızlanır
         if (e.x < e.minX || e.x > e.maxX) { e.vx *= -1; e.x = Math.max(e.minX, Math.min(e.maxX, e.x)); }
         if (Math.abs(pl.x + 19 - (e.x + 13)) < 28 && Math.abs(pl.y + 19 - (e.y + 12)) < 26) {
           if (pl.vy > 40) {
-            e.alive = false; pl.vy = -380; score += 200;
+            e.alive = false; pl.vy = -380;
+            Run.hit(e.x + 13, e.y);
+            score += Run.award(200, e.x + 13, e.y - 6);
+            Juice.hitstop(38); Juice.shake(3, 0.14);
+            Juice.burst(e.x + 13, e.y + 12, pal.a, 10, 200);
             AudioManager.sfx('hit');
             ParticlePool.burst(e.x + 13, e.y + 12, pal.b, 16, 220, 260);
           } else if (hurt('Devriye düşmana çarptın!')) return;
         }
       }
       // Yükselen fırtına
-      if (stormToggle.checked) {
-        stormY -= stormSpeed * dt;
+      if (stormToggle.checked && !Run.fever) { // ateş dalgasında fırtına durur
+        stormY -= stormSpeed * Math.min(1.15, Run.tempo) * dt;
         if (pl.y + pl.h > stormY + 12) { finishGame(false, score, 'Fotoğraf Parkuru', 'Neon Piksel Fırtınasına yakalandın!'); return; }
       }
       // Kilitli portal
@@ -553,12 +593,14 @@ export function createPlatformerGame(W, H, opts = {}) {
         if (portal.locked) {
           if (lockHintT <= 0) { showToast('🔒 Portal kilitli: önce tüm yıldızları topla!'); lockHintT = 2.5; }
         } else {
-          score += 450 + L * 20 + pl.hp * 50;
+          score += Run.award(450 + L * 20 + pl.hp * 50, portal.x, portal.y - 30);
+          Juice.hitstop(42);
           finishGame(true, score, 'Fotoğraf Parkuru', 'Çıkış portalına ulaştın!', { stars: starRating() });
           return;
         }
       }
       setHudText('hudStat1', `${'❤️'.repeat(Math.max(0, pl.hp))} ${score}`);
+      Run.setScore(score);
       const lockTxt = bp.boss ? (portal.locked ? ' 🔒' : ' 🔓') : '';
       setHudText('hudStat2', `⭐ ${stars.filter((s) => s.got).length}/${stars.length}${lockTxt}`);
     },
@@ -659,6 +701,7 @@ export function createPlatformerGame(W, H, opts = {}) {
         g.lineWidth = 1.5; g.strokeStyle = '#b45309'; g.stroke();
         g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(s.x - 3.5, by - 3.5, 2.6, 0, Gfx.TAU); g.fill();
       }
+      Run.drawPickups(g);
       // Düşmanlar
       for (const e of enemies) {
         if (!e.alive) continue;
@@ -693,6 +736,10 @@ export function createPlatformerGame(W, H, opts = {}) {
         if (cx > p.x && cx < p.x + p.w && p.y >= feet - 1 && (gy === null || p.y < gy)) gy = p.y;
       }
       if (gy !== null) { const k = Math.max(0, 1 - (gy - feet) / 220); Gfx.shadow(g, cx, gy + 1, pl.w * 0.42 * k * (2 - pl.squash), 3.5 * k, 0.38 * k); }
+      if (Run.has('shield')) { // süreli kalkan halkası (gölgesiz, tek çizgi)
+        g.lineWidth = 2.5; g.strokeStyle = `rgba(56,189,248,${0.55 + Math.sin(t * 10) * 0.25})`;
+        g.beginPath(); g.arc(pl.x + pl.w / 2, pl.y + pl.h / 2, pl.w * 0.78, 0, Gfx.TAU); g.stroke();
+      }
       if (!(pl.inv > 0 && Math.floor(t * 14) % 2)) {
         g.save();
         g.translate(pl.x + pl.w / 2, pl.y + pl.h);

@@ -21,10 +21,17 @@ export const SoundEngine = (() => {
   // Müzik oturumu: çalan parçanın TÜM sesleri (reverb/eko kuyrukları dahil) tek bir oturum veriyolundan geçer.
   // Parça değişince eski oturum 30 ms'de susturulup bağlantısı koparılır: iki müzik asla üst üste binmez.
   let irBuffer = null;
+  let killedSessions = 0;
+  let duckCount = 0;
   let session = null;
   let trackOut = null;
   let sfxEnabled = true;
   let lifecyclePaused = false; // uygulama arka planda / ekran kilitli
+  // Miks: müzik -> bağlam kazancı (menü 1.0 / oyun içi ~%22 SFX seviyesi) -> ducking -> kompresör
+  let contextGain = null, duckBus = null;
+  let musicContext = 'menu';
+  const GAME_MUSIC_LEVEL = 0.32; // oyun içi müzik: SFX kanalının ~%22'si (0.68*0.32 / 0.85 ≈ 0.26 tepe, ortalama ~%20-25)
+  const DUCK_LEVEL = 0.5;        // kısa efektte müzik anlık %50'ye iner
 
   let initialized = false;
   let musicEnabled = true;
@@ -246,7 +253,13 @@ export const SoundEngine = (() => {
     irBuffer = createReverbIR(ctx, 1.25, 2.5);
     buildSession();
 
-    musicGain.connect(compressor);
+    contextGain = ctx.createGain();
+    contextGain.gain.value = musicContext === 'game' ? GAME_MUSIC_LEVEL : 1;
+    duckBus = ctx.createGain();
+    duckBus.gain.value = 1;
+    musicGain.connect(contextGain);
+    contextGain.connect(duckBus);
+    duckBus.connect(compressor);
     sfxGain.connect(compressor);
     compressor.connect(masterGain);
     masterGain.connect(ctx.destination);
@@ -280,10 +293,11 @@ export const SoundEngine = (() => {
     if (!session || !ctx) return;
     const s = session; session = null;
     const t = ctx.currentTime;
+    // 0 gecikme: çıkış anında sıfırlanır ve tüm düğümler hemen koparılır (planlanmış notalar, reverb/eko kuyrukları dahil)
     s.out.gain.cancelScheduledValues(t);
-    s.out.gain.setValueAtTime(s.out.gain.value, t);
-    s.out.gain.linearRampToValueAtTime(0, t + 0.03);
-    setTimeout(() => s.nodes.forEach((n) => { try { n.disconnect(); } catch (e) { /* zaten kopuk */ } }), 120);
+    s.out.gain.setValueAtTime(0, t);
+    s.nodes.forEach((n) => { try { n.disconnect(); } catch (e) { /* zaten kopuk */ } });
+    killedSessions++;
   }
   // Aktif parçayı baştan başlat; önceki oturum kesin susar
   function restartMusic() {
@@ -551,6 +565,22 @@ export const SoundEngine = (() => {
     updateAudioUI();
   }
 
+  // Menü <-> oyun geçişi: önceki müzik HER ZAMAN 0 gecikmeyle kesilir (aynı parça veya jukebox kilidi olsa bile),
+  // yeni bağlamın kazancı anında uygulanır. Müzik kapalıysa hiçbir melodi üretilmez.
+  function enterContext(kind, key) {
+    musicContext = kind === 'game' ? 'game' : 'menu';
+    let k = TRACKS[key] ? key : 'lobby';
+    if (jukeboxLock !== 'auto') k = jukeboxLock;
+    currentTrackKey = k;
+    if (ctx && contextGain) {
+      const t = ctx.currentTime;
+      contextGain.gain.cancelScheduledValues(t);
+      contextGain.gain.setValueAtTime(musicContext === 'game' ? GAME_MUSIC_LEVEL : 1, t);
+    }
+    restartMusic();
+    updateAudioUI();
+  }
+
   function setJukebox(mode) {
     jukeboxLock = mode;
     if (mode === 'auto') {
@@ -608,12 +638,21 @@ export const SoundEngine = (() => {
   }
 
   // ---- CRISP SYNTHESIZED SFX ----
-  function sfx(name) {
+  function sfx(name, opts = {}) {
     if (!sfxEnabled) return;
     if (!initialized) init();
     if (!ctx || sfxVol <= 0.01 || lifecyclePaused) return;
     const t = ctx.currentTime;
+    const P = Math.max(0.5, Math.min(2.5, opts.pitch || 1)); // kombo: ton yükselir
+    // Ducking: efekt çalarken müzik anlık kısılır, ~0.3 sn'de geri gelir
+    if (duckBus && musicEnabled) {
+      duckBus.gain.cancelScheduledValues(t);
+      duckBus.gain.setTargetAtTime(DUCK_LEVEL, t, 0.006);
+      duckBus.gain.setTargetAtTime(1, t + 0.09, 0.12);
+      duckCount++;
+    }
     const tone = (type, f1, f2, dur, gain = 0.28, delay = 0) => {
+      f1 *= P; f2 *= P;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = type;
@@ -627,7 +666,7 @@ export const SoundEngine = (() => {
     };
     const burst = (dur, freq, gain = 0.3) => {
       const s = ctx.createBufferSource(); s.buffer = noiseBuffer;
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq * P;
       const g = ctx.createGain();
       g.gain.setValueAtTime(gain, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -650,6 +689,12 @@ export const SoundEngine = (() => {
       case 'stretch': tone('triangle', 180, 240, 0.06, 0.12); break;
       case 'launch': tone('triangle', 220, 740, 0.16, 0.28); break;
       case 'tnt': burst(0.42, 620, 0.5); tone('sawtooth', 120, 28, 0.38, 0.4); break;
+      // Faz 3: kombo / güçlendirme / rekor / ateş dalgası / kalkan
+      case 'combo': tone('sine', 660, 990, 0.08, 0.2); tone('triangle', 990, 1320, 0.06, 0.12, 0.03); break;
+      case 'powerup': [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f * 1.01, 0.09, 0.2, i * 0.05)); break;
+      case 'record': [784, 988, 1175, 1568].forEach((f, i) => tone('square', f, f, 0.12, 0.16, i * 0.07)); tone('sine', 1568, 2093, 0.3, 0.14, 0.28); break;
+      case 'fever': tone('sawtooth', 220, 880, 0.35, 0.2); tone('sine', 880, 1760, 0.25, 0.16, 0.12); break;
+      case 'shield': burst(0.08, 3200, 0.18); tone('square', 440, 880, 0.12, 0.2); break;
       case 'fusion':
         [261, 329, 392, 523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.32, 0.2, i * 0.07));
         break;
@@ -714,10 +759,13 @@ export const SoundEngine = (() => {
   }
   function getState() {
     return { initialized, musicEnabled, sfxEnabled, track: currentTrackKey, ctxState: ctx ? ctx.state : 'none',
-      scheduling: !!schedTimer, sessionCount: session ? 1 : 0, lifecyclePaused };
+      scheduling: !!schedTimer, sessionCount: session ? 1 : 0, lifecyclePaused, musicContext,
+      contextGain: contextGain ? +contextGain.gain.value.toFixed(3) : null, duckGain: duckBus ? +duckBus.gain.value.toFixed(3) : null,
+      musicGain: musicGain ? +musicGain.gain.value.toFixed(3) : null, sfxGain: sfxGain ? +sfxGain.gain.value.toFixed(3) : null,
+      killedSessions, duckCount };
   }
 
-  return { init, setTrack, setJukebox, setIntensity, toggleMusic, toggleReverb, setMusicVol, setSfxVol, sfx, updateAudioUI,
+  return { init, setTrack, setJukebox, setIntensity, enterContext, toggleMusic, toggleReverb, setMusicVol, setSfxVol, sfx, updateAudioUI,
     configure, suspendAll, resumeAll, getState };
 })();
 // İlk etkileşimde ses bağlamının açılması core/audio-manager.js içindedir (tercihler önce uygulanır).

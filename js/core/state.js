@@ -7,6 +7,9 @@ import { STARTER_SPRITES, drawStarterSprite } from '../studio/studio.js';
 import { showToast, updateTopHud } from '../ui/ui.js';
 
 export const STORAGE_KEY = 'snaparcade_ai_32_state';
+// Kayıt şeması: 1 = v1.0.x (alan yok), 2 = v1.1 (seviye/yıldız), 3 = v1.2.0 (seviye rekorları + güvenli varsayılan katmanı)
+export const SCHEMA_VERSION = 3;
+export const BACKUP_KEY = STORAGE_KEY + '_backup';
 export const DEFAULT_QUESTS = [
   { id: 'q_play_plat', title: 'Parkur Koşucusu', desc: 'Fotoğraf Parkuru modunu 1 kez oyna', target: 1, prog: 0, gold: 40, xp: 30, claimed: false },
   { id: 'q_survivor', title: 'Siber Avcı', desc: "Siber Hayatta Kalma'da 25 düşman yok et", target: 25, prog: 0, gold: 60, xp: 50, claimed: false },
@@ -60,8 +63,10 @@ export let state = {
   levelStars: { platformer: {}, arena: {}, sky: {}, smash: {} }, // seviye -> 1..3 yıldız
   champions: {},
   quests: JSON.parse(JSON.stringify(DEFAULT_QUESTS)),
+  bestByLevel: { platformer: {}, arena: {}, sky: {}, smash: {} }, // seviye -> en iyi skor (rekor hedefi)
   lastMode: 'platformer',
-  lastOpts: {}
+  lastOpts: {},
+  schemaVersion: SCHEMA_VERSION
 };
 // Eski kayıtlarla geriye dönük uyum: eksik/bozuk alanlar varsayılanla tamamlanır, diğer veriler korunur
 export function ensureLevelState() {
@@ -83,6 +88,62 @@ export function ensureLevelState() {
   if (!state.champions || typeof state.champions !== 'object') state.champions = {};
   if (!state.highScores || typeof state.highScores !== 'object') state.highScores = {};
   LEVEL_MODES.concat('survivor').forEach((m) => { state.highScores[m] = Number(state.highScores[m]) || 0; });
+}
+/* ---- Güvenli varsayılan katmanı ----
+   Eski sürümden (veya yarım yazılmış/bozuk) gelen kayıt alan alan doğrulanır: geçersiz değer varsayılana döner,
+   geçerli ilerleme (altın, kartlar, seviyeler, yıldızlar, skorlar) her zaman korunur. */
+const ROLES = ['hero', 'map', 'weapon'];
+const finiteNum = (v, d = 0, min = -Infinity, max = Infinity) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
+};
+export function sanitizeState() {
+  state.gold = Math.floor(finiteNum(state.gold, 150, 0, 1e9));
+  state.rankXp = Math.floor(finiteNum(state.rankXp, 0, 0, 1e9));
+  state.fusionsDone = Math.floor(finiteNum(state.fusionsDone, 0, 0, 1e6));
+  // Kartlar: id + rol zorunlu; sayısal değerler sınırlanır; her rolden en az bir kart bulunur
+  const seen = new Set();
+  const cards = (Array.isArray(state.cards) ? state.cards : []).filter((c) => {
+    if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !ROLES.includes(c.role) || seen.has(c.id)) return false;
+    seen.add(c.id);
+    return true;
+  });
+  cards.forEach((c) => {
+    c.name = typeof c.name === 'string' && c.name ? c.name : 'Kart';
+    c.rarity = typeof c.rarity === 'string' ? c.rarity : 'NADİR';
+    ['atk', 'def', 'spd'].forEach((k) => { c[k] = Math.round(finiteNum(c[k], 50, 0, 999)); });
+    c.lvl = Math.floor(finiteNum(c.lvl, 1, 1, 999));
+    c.xp = Math.floor(finiteNum(c.xp, 0, 0, 1e9));
+    if (typeof c.img !== 'string') c.img = '';
+  });
+  const starters = buildStarterCards();
+  ROLES.forEach((r) => { if (!cards.some((c) => c.role === r)) cards.push(starters.find((c) => c.role === r)); });
+  state.cards = cards;
+  const pick = (id, role) => (cards.some((c) => c.id === id && c.role === role) ? id : cards.find((c) => c.role === role).id);
+  state.activeHeroId = pick(state.activeHeroId, 'hero');
+  state.activeMapId = pick(state.activeMapId, 'map');
+  state.activeWeaponId = pick(state.activeWeaponId, 'weapon');
+  if (typeof state.colFilter !== 'string') state.colFilter = 'all';
+  if (!LEVEL_MODES.includes(state.lastMode)) state.lastMode = 'platformer';
+  if (!state.lastOpts || typeof state.lastOpts !== 'object') state.lastOpts = {};
+  // Seviye rekorları
+  const bb = (state.bestByLevel && typeof state.bestByLevel === 'object') ? state.bestByLevel : {};
+  state.bestByLevel = {};
+  LEVEL_MODES.forEach((m) => {
+    const out = {}, src = (bb[m] && typeof bb[m] === 'object') ? bb[m] : {};
+    Object.keys(src).forEach((k) => {
+      const lv = Number(k), sc = Math.floor(finiteNum(src[k], 0, 0, 1e9));
+      if (lv >= 1 && lv <= MAX_LEVEL && sc > 0) out[lv] = sc;
+    });
+    state.bestByLevel[m] = out;
+  });
+  ensureLevelState();
+  normalizeQuests();
+  state.schemaVersion = SCHEMA_VERSION;
+}
+// Ham kaydı yedekler (bozuk / tanınmayan kayıt üzerine yazılmadan önce). Kota dolarsa sessizce vazgeçer.
+function backupRaw(raw, why) {
+  try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), why, raw })); } catch (e) { /* kota: yedek atlanır */ }
 }
 export function normalizeQuests() {
   const saved = Array.isArray(state.quests) ? state.quests : [];
@@ -167,13 +228,20 @@ export async function loadState() {
   let migratedCount = false;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && Array.isArray(parsed.cards) && parsed.cards.length >= 3) {
+    let parsed = null;
+    if (raw) {
+      try { parsed = JSON.parse(raw); } catch (e) { backupRaw(raw, 'parse'); console.warn('Kayıt okunamadı, yedeklendi:', e); }
+    }
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.cards) && parsed.cards.length >= 1) {
+      const from = Number(parsed.schemaVersion) || 1;
+      if (from !== SCHEMA_VERSION) backupRaw(raw, `schema ${from}->${SCHEMA_VERSION}`); // güncelleme öncesi güvenlik kopyası
       state = { ...state, ...parsed, currentTab: 'console' };
     } else {
+      if (parsed) backupRaw(raw, 'shape');
       migratedCount = migrateFromV30();
     }
-  } catch (e) { /* bozuk kayıt: varsayılanlarla devam */ }
+  } catch (e) { console.warn('Kayıt yüklenemedi, varsayılanlarla devam:', e); }
+  try { sanitizeState(); } catch (e) { console.warn('Kayıt doğrulanamadı:', e); }
 
   // Başlangıç kartlarının görselleri her açılışta yeniden çizilir; kaydetmeye gerek yok
   state.cards.forEach((c) => {
@@ -191,8 +259,7 @@ export async function loadState() {
   }
 
   state.cards.forEach((c) => { if (!c.img) c.img = makePlaceholderImg(); });
-  ensureLevelState(); // seviye alanları eski kayıtlarda yoksa varsayılanla tamamlanır
-  normalizeQuests();  // eski görevler (ör. q_parry) güncel listeye taşınır, ilerleme id ile korunur
+  sanitizeState(); // şema + seviye alanları + görevler (ör. q_parry) doğrulanır; eksik/bozuk alanlar güvenli varsayılana döner
 
   const needsImgSync = idbReady && state.cards.some((c) => !(STARTER_SPRITES[c.id] && !c.custom) && persistedImgs.get(c.id) !== c.img);
   if (migratedCount === false && needsImgSync) saveState(); // eski satır içi (inline) görselleri IndexedDB'ye taşı

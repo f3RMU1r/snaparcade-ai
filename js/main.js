@@ -6,6 +6,7 @@ import { closeAudioMixer } from './core/audio.js';
 import { AudioManager, selectJukeboxTrack, setMusicVolume, setSfxVolume, toggleAudioMixer, toggleMusicPlay, toggleReverbFx, toggleSfxPlay } from './core/audio-manager.js';
 import { exitActiveGame, launchGame, pauseGame, restartGame, resumeGame } from './core/engine.js';
 import { loadState, state } from './core/state.js';
+import { initBackButton } from './core/android.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
 import { changeLevel, claimQuest, clearApiKey, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, saveApiKey, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
@@ -19,6 +20,7 @@ window.onload = async function () {
   state.cards.forEach((c) => getCardImage(c));
   switchTab('console');
   AudioManager.refreshUI();
+  initBackButton(); // Android geri tuşu (Capacitor App eklentisi veya geçmiş yedeği)
 };
 /* =========================================================================
    OLAY DELEGASYONU: ES Modules global kapsamı izole ettiği için HTML'de satır içi

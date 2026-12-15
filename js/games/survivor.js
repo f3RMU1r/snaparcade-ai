@@ -4,6 +4,8 @@
 import { LEVEL_BLUEPRINTS, WORLDS, clampLevel, getBlueprint, levelRng, worldOf } from '../config/worlds.js';
 import { AudioManager } from '../core/audio-manager.js';
 import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, stickVector } from '../core/engine.js';
+import { Juice, prefersReducedMotion } from '../core/juice.js';
+import { Run } from '../core/run.js';
 import { getActiveHero, getActiveWeapon, progressQuest, state } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { finishGame } from '../ui/ui.js';
@@ -72,7 +74,7 @@ export function createSurvivorGame(W, H, opts = {}) {
   const dmgNow = () => baseDmg * Math.pow(1.25, up.dmg);
   const speedNow = () => 175 * (1 + 0.15 * up.speed);
   const fireCd = () => Math.max(0.12, 0.6 / (1 + 0.2 * up.rate));
-  const magnetR = () => 72 * (1 + 0.6 * up.magnet);
+  const magnetR = () => 72 * (1 + 0.6 * up.magnet) * Run.magnetMul; // harita kartı + Mıknatıs güçlendirmesi
   // İleri bölümlerde sefer birkaç başlangıç gücüyle açılır (her 8 seviyede +1 seçim)
   let xp = 0, plvl = 1, pendingUps = campaign ? Math.floor((L - 1) / 8) : 0, paused = false, choices = [];
   const xpNeed = () => 5 + plvl * 4;
@@ -100,9 +102,29 @@ export function createSurvivorGame(W, H, opts = {}) {
     const n = take(nums); if (!n) return;
     n.x = x + (Math.random() - 0.5) * 10; n.y = y; n.v = Math.round(v); n.life = 0.65; n.col = col;
   }
+  // Faz 3: tempo (seferde en fazla x1.2), ekran koordinatı yardımcıları, süreli güç düşüşleri
+  const runK = () => (campaign ? Math.min(1.2, Run.tempo) : Run.tempo);
+  const scr = (x, y) => [x - camX, y - camY];
+  const SV_POWERS = ['shield', 'x2', 'slow'];
+  let powerIdx = 0;
+  const addShake = (v) => { if (!prefersReducedMotion()) shake = Math.max(shake, v); };
+  Run.onFever = () => {
+    // Bonus dalga: oyuncunun çevresinde 8 zayıf düşmanlık halka (ateş dalgasında öldürülenler x2 puan)
+    const type = unlockedTypes()[0];
+    for (let i = 0; i < 8; i++) {
+      const e = spawnEnemy(type);
+      if (!e) break;
+      const a = (i / 8) * Math.PI * 2;
+      e.x = Math.max(e.r, Math.min(AW - e.r, pl.x + Math.cos(a) * 230));
+      e.y = Math.max(e.r, Math.min(AH - e.r, pl.y + Math.sin(a) * 230));
+    }
+  };
   function hurtPlayer(d) {
     if (pl.inv > 0 || god || won) return;
-    pl.hp -= d; pl.inv = 0.75; shake = Math.max(shake, 7);
+    if (Run.has('shield')) return;
+    if (Run.absorb(...scr(pl.x, pl.y))) { pl.inv = 0.75; return; }
+    Run.breakCombo();
+    pl.hp -= d; pl.inv = 0.75; addShake(7);
     AudioManager.sfx('hit');
     ParticlePool.burst(pl.x, pl.y, '#ef4444', 10, 200, 0);
     dmgNum(pl.x, pl.y - 26, d, '#fca5a5');
@@ -130,10 +152,15 @@ export function createSurvivorGame(W, H, opts = {}) {
     const hp = T.hp * hpScale();
     Object.assign(e, { type, x, y, r: T.r, hp, maxHp: hp, spd: T.spd * tempoOf() * (1 + Math.min(0.25, lvlEff * 0.005)), dmg: Math.round(T.dmg * (1 + lvlEff * 0.008)), xp: T.xp, col: T.col, flash: 0, shotT: 1 + Math.random() * 1.5, fuse: 0, orbCd: 0, mini: false });
     spawnedTypes[type] = (spawnedTypes[type] || 0) + 1;
+    return e;
   }
   function killEnemy(e, byBomb = false) {
     e.active = false; kills++; questKills++;
-    score += e.mini ? 300 : e.xp * 10;
+    const [sx, sy] = scr(e.x, e.y);
+    Run.hit(sx, sy, { window: 1.4 });
+    score += Run.award(e.mini ? 300 : e.xp * 10, sx, sy - e.r, { popup: !!e.mini });
+    if (e.mini) { Juice.hitstop(40); Juice.burst(sx, sy, '#ffd166', 12, 220); }
+    if (Math.random() < 0.02 && Run.activePickups() < 2) Run.spawnPickup(e.x - 8, e.y, SV_POWERS[powerIdx++ % SV_POWERS.length], 14);
     ParticlePool.burst(e.x, e.y, e.col, e.mini ? 26 : 10, e.mini ? 300 : 200, 0);
     const g = take(gems);
     if (g) Object.assign(g, { x: e.x, y: e.y, v: e.mini ? 12 : e.xp, homing: false, sp: 0 });
@@ -148,7 +175,7 @@ export function createSurvivorGame(W, H, opts = {}) {
     if (e.hp <= 0) killEnemy(e);
   }
   function explode(x, y, hurtsPlayer) {
-    shake = Math.max(shake, 8);
+    addShake(8);
     AudioManager.sfx('tnt');
     ParticlePool.burst(x, y, '#f97316', 22, 280, 0);
     ParticlePool.burst(x, y, '#ffd166', 12, 180, 0);
@@ -176,7 +203,7 @@ export function createSurvivorGame(W, H, opts = {}) {
     };
     if (mini) { miniBosses.push(b); } else { boss = b; bossBanner = 1.6; }
     AudioManager.sfx('ulti');
-    shake = Math.max(shake, 6);
+    addShake(6);
   }
   const miniBosses = [];
   function bossShots(b, dt) {
@@ -216,7 +243,7 @@ export function createSurvivorGame(W, H, opts = {}) {
   }
   function updateBoss(b, dt) {
     if (b.flash > 0) b.flash -= dt;
-    if (!b.phase2 && b.hp < b.maxHp * 0.5) { b.phase2 = true; b.spd *= 1.25; shake = Math.max(shake, 5); }
+    if (!b.phase2 && b.hp < b.maxHp * 0.5) { b.phase2 = true; b.spd *= 1.25; addShake(5); }
     if (!(b.pattern === 3 && (b.charging > 0 || b.tele > 0))) {
       const dx = pl.x - b.x, dy = pl.y - b.y, d = Math.hypot(dx, dy) || 1;
       const want = d > 150 ? 1 : -0.4;
@@ -304,10 +331,10 @@ export function createSurvivorGame(W, H, opts = {}) {
     if (campaign && victory) {
       const hpFrac = Math.max(0, pl.hp) / pl.maxHp;
       const stars = hpFrac > 0.6 ? 3 : hpFrac > 0.3 ? 2 : 1;
-      finishGame(true, kills * 10 + L * 40 + Math.round(hpFrac * 300), 'Siber Hayatta Kalma',
+      finishGame(true, score + L * 40 + Math.round(hpFrac * 300), 'Siber Hayatta Kalma',
         `${boss ? boss.name : 'Boss'} yok edildi! ${kills} düşman${bp.mega ? ' (2x altın)' : ''}`, { stars, goldMult: bp.mega ? 2 : 1 });
     } else if (campaign) {
-      finishGame(false, kills * 10, 'Siber Hayatta Kalma', `Siber sürü seni alt etti • ${kills} düşman`);
+      finishGame(false, score, 'Siber Hayatta Kalma', `Siber sürü seni alt etti • ${kills} düşman`);
     } else {
       const mm = Math.floor(t / 60), ss = String(Math.floor(t % 60)).padStart(2, '0');
       finishGame(false, score + Math.floor(t) * 5, 'Sonsuz Hayatta Kalma', `${mm}:${ss} hayatta kaldın • ${kills} düşman`);
@@ -328,6 +355,9 @@ export function createSurvivorGame(W, H, opts = {}) {
     __autopilot(on = true) { autopilot = on; },
     __skipToBoss() { waveT = waveDur; },
     __gainXp(n) { xp += n; },
+    __hurt(d = 10) { const h0 = pl.hp; hurtPlayer(d); return h0 - pl.hp; },
+    __killNearest() { const e = enemies.find((q) => q.active) || spawnEnemy(pickType()); if (!e) return false; killEnemy(e); return true; },
+    __spawnPower(kind) { return !!Run.spawnPickup(pl.x + 4, pl.y, kind, 5); },
     pickUpgrade,
     onBlur() { activePointers.clear(); },
     onKeyDown(code) { if (paused && /^Digit[123]$/.test(code)) pickUpgrade(Number(code.slice(5)) - 1); },
@@ -337,6 +367,8 @@ export function createSurvivorGame(W, H, opts = {}) {
       t += dt;
       if (pl.inv > 0) pl.inv -= dt;
       if (shake > 0) shake = Math.max(0, shake - dt * 30);
+      const k = runK();
+      Run.viewX = camX; Run.viewY = camY;
       if (bossBanner > 0) bossBanner -= dt;
 
       // Sonsuz Mod: zorluk ve dünya zamanla döner, her 60 sn'de bir Ara Boss
@@ -372,7 +404,7 @@ export function createSurvivorGame(W, H, opts = {}) {
         waveT += dt;
         if (campaign && (waveT >= waveDur || kills >= killGoal)) spawnBoss();
       }
-      spawnT -= dt;
+      spawnT -= dt * k * (Run.fever ? 1.6 : 1); // tempo + ateş dalgasında yoğun akış
       if (spawnT <= 0) {
         const prog = campaign ? Math.min(1, waveT / waveDur) : Math.min(1, t / 300);
         spawnT = Math.max(0.3, (1.0 - lvlEff * 0.006) * (1 - 0.3 * prog)) / tempoOf() * (boss ? 2.5 : 1);
@@ -402,7 +434,7 @@ export function createSurvivorGame(W, H, opts = {}) {
             if (e.fuse <= 0) { e.active = false; explode(e.x, e.y, true); continue; }
           } else if (d < e.r + pl.r + 24) { e.fuse = 0.55; AudioManager.sfx('stretch'); }
         }
-        e.x += vx * e.spd * dt; e.y += vy * e.spd * dt;
+        e.x += vx * e.spd * dt * k; e.y += vy * e.spd * dt * k;
         clampArena(e); pushOutPillars(e);
         if (e.type !== 'bomber' && d < e.r + pl.r) hurtPlayer(e.dmg);
       }
@@ -417,8 +449,8 @@ export function createSurvivorGame(W, H, opts = {}) {
           if (d < min && d > 0.01) { const push = (min - d) * 0.5; a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push; }
         }
       }
-      if (boss) updateBoss(boss, dt);
-      for (const b of miniBosses) updateBoss(b, dt);
+      if (boss) updateBoss(boss, dt * k);
+      for (const b of miniBosses) updateBoss(b, dt * k);
 
       // ---- Dönen kalkan küreleri ----
       orbA += dt * 3.2;
@@ -457,7 +489,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       // ---- Düşman mermileri ----
       for (const b of ebullets) {
         if (!b.active) continue;
-        b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+        b.x += b.vx * dt * k; b.y += b.vy * dt * k; b.life -= dt;
         if (b.life <= 0 || b.x < -20 || b.y < -20 || b.x > AW + 20 || b.y > AH + 20) { b.active = false; continue; }
         if ((pl.x - b.x) ** 2 + (pl.y - b.y) ** 2 < (pl.r + b.r - 3) ** 2) { b.active = false; hurtPlayer(b.dmg); }
       }
@@ -465,14 +497,17 @@ export function createSurvivorGame(W, H, opts = {}) {
       for (let i = miniBosses.length - 1; i >= 0; i--) {
         const b = miniBosses[i];
         if (b.hp > 0) continue;
-        miniBosses.splice(i, 1); kills++; questKills++; score += 500;
-        ParticlePool.burst(b.x, b.y, '#ffd166', 30, 320, 0); shake = Math.max(shake, 8);
+        miniBosses.splice(i, 1); kills++; questKills++;
+        { const [sx, sy] = scr(b.x, b.y); score += Run.award(500, sx, sy - b.r); Juice.hitstop(42); Juice.burst(sx, sy, '#ffd166', 14, 240); }
+        Run.spawnPickup(b.x, b.y, SV_POWERS[powerIdx++ % SV_POWERS.length], 16);
+        ParticlePool.burst(b.x, b.y, '#ffd166', 30, 320, 0); addShake(8);
         for (let k = 0; k < 6; k++) { const g = take(gems); if (g) Object.assign(g, { x: b.x + (Math.random() - 0.5) * 60, y: b.y + (Math.random() - 0.5) * 60, v: 4, homing: false, sp: 0 }); }
       }
       if (boss && boss.hp <= 0) {
         ParticlePool.burst(boss.x, boss.y, '#ffd166', 40, 360, 0);
         ParticlePool.burst(boss.x, boss.y, pal.b, 30, 300, 0);
-        shake = 12; kills++; questKills++;
+        addShake(12); kills++; questKills++;
+        Juice.hitstop(45);
         endRun(true); return;
       }
 
@@ -485,6 +520,7 @@ export function createSurvivorGame(W, H, opts = {}) {
         if (g.homing) { g.sp = Math.min(650, g.sp + 900 * dt); g.x += dx / d * g.sp * dt; g.y += dy / d * g.sp * dt; }
         if (d < pl.r + 8) { g.active = false; xp += g.v; score += g.v; if (t - lastCoinT > 0.07) { lastCoinT = t; AudioManager.sfx('coin'); } }
       }
+      Run.collectPickups(pl.x, pl.y, pl.r, dt);
       for (const it of drops) {
         if (!it.active) continue;
         it.t += dt;
@@ -493,7 +529,7 @@ export function createSurvivorGame(W, H, opts = {}) {
         if (it.kind === 'heart') { pl.hp = Math.min(pl.maxHp, pl.hp + 30); dmgNum(pl.x, pl.y - 30, 30, '#86efac'); }
         if (it.kind === 'magnet') for (const g of gems) if (g.active) g.homing = true;
         if (it.kind === 'bomb') {
-          shake = 10; AudioManager.sfx('tnt');
+          addShake(10); Juice.hitstop(30); AudioManager.sfx('tnt');
           for (const e of enemies) if (e.active && Math.abs(e.x - pl.x) < W * 0.7 && Math.abs(e.y - pl.y) < H * 0.7) { ParticlePool.burst(e.x, e.y, '#ffd166', 6, 160, 0); damageEnemy(e, 80 * hpScale()); }
           for (const b of [boss, ...miniBosses]) if (b) hitBoss(b, b.maxHp * 0.05);
         }
@@ -514,7 +550,8 @@ export function createSurvivorGame(W, H, opts = {}) {
 
       AudioManager.setIntensity(boss ? 1 : Math.min(0.8, waveT / 60));
       const remain = campaign ? Math.max(0, Math.ceil(waveDur - waveT)) : 0;
-      setHudText('hudStat1', `💀 ${kills}`);
+      setHudText('hudStat1', `💀 ${kills} • ${score}`);
+      Run.setScore(score);
       setHudText('hudStat2', boss ? `👑 Boss %${Math.max(0, Math.ceil(boss.hp / boss.maxHp * 100))}`
         : campaign ? `⏱ ${remain} sn` : `⏱ ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`);
     },
@@ -615,8 +652,13 @@ export function createSurvivorGame(W, H, opts = {}) {
         g.restore();
         if (b.mini) Gfx.bar(g, b.x - 30, b.y - b.r - 16, 60, 6, b.hp / b.maxHp, '#ef4444', '#f97316');
       }
+      Run.drawPickups(g);
       // Kahraman
       Gfx.shadow(g, pl.x, pl.y + 18, 16, 5, 0.38);
+      if (Run.has('shield')) {
+        g.lineWidth = 2.5; g.strokeStyle = `rgba(56,189,248,${0.55 + Math.sin(t * 10) * 0.25})`;
+        g.beginPath(); g.arc(pl.x, pl.y, 30, 0, Gfx.TAU); g.stroke();
+      }
       if (!(pl.inv > 0 && Math.floor(pl.inv * 20) % 2 === 0)) {
         g.save(); g.translate(pl.x, pl.y); g.scale(pl.face, 1);
         if (heroImg && heroImg.complete) g.drawImage(heroImg, -23, -25, 46, 46);
