@@ -3,11 +3,12 @@
  * sabit adımlı ana döngü (mainLoop), launchGame / exitActiveGame ve Gfx çizim yardımcıları.
  */
 import { MAX_LEVEL, clampLevel, getBlueprint, isBossLevel } from '../config/worlds.js';
+import { isAudioMixerOpen } from './audio.js';
 import { AudioManager } from './audio-manager.js';
 import { getActiveMap, state } from './state.js';
 import { getCardImage, whenImageReady } from './storage.js';
 import { GAMES, isLevelRun } from '../games/registry.js';
-import { hideChapterCard, showChapterCard, switchTab } from '../ui/ui.js';
+import { hideChapterCard, renderPauseGamePicker, showChapterCard, switchTab } from '../ui/ui.js';
 
 /* =========================================================================
    3. O(1) PRE-ALLOCATED 140-PARTICLE POOL (ZERO GC SPIKES)
@@ -63,6 +64,13 @@ window.addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && state.currentTab === 'game') {
     e.preventDefault();
   }
+  // ESC veya P: duraklat / devam (Ses Mikseri açıksa ESC onu kapatır)
+  if ((e.code === 'Escape' || e.code === 'KeyP') && state.currentTab === 'game' && currentGame && !isAudioMixerOpen() && !e.repeat) {
+    e.preventDefault();
+    if (paused) resumeGame(); else pauseGame();
+    return;
+  }
+  if (paused) return;
   keys[e.code] = true;
   if (state.currentTab === 'game' && currentGame?.onKeyDown) currentGame.onKeyDown(e.code);
 });
@@ -151,6 +159,10 @@ export function clearCanvasListeners() {
 }
 export function stopGameLoop() {
   if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  // Eski oyunun kendi temizliği (varsa) + duraklatma menüsü kapanır
+  try { currentGame?.destroy?.(); } catch (e) { console.warn('Oyun temizliği:', e); }
+  paused = false;
+  document.getElementById('pauseOverlay')?.classList.add('hidden');
   if (typeof hideChapterCard === 'function') hideChapterCard();
   hideCtrlHint();
   document.getElementById('upgradeOverlay')?.classList.add('hidden');
@@ -160,7 +172,14 @@ export function stopGameLoop() {
 }
 // Pencere odağı kaybolunca (bildirim, uygulama değiştirme) tuşlar "basılı" takılı kalmasın
 window.addEventListener('blur', () => { resetInputs(); currentGame?.onBlur?.(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInputs(); currentGame?.onBlur?.(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    resetInputs(); currentGame?.onBlur?.();
+    // Uygulama arka plana gidince oyun otomatik duraklar; dönünce oyuncu "Devam"a basar
+    if (currentGame && state.currentTab === 'game') pauseGame();
+  }
+});
+document.addEventListener('pause', () => { if (currentGame && state.currentTab === 'game') pauseGame(); }); // Capacitor (Android)
 export function resizeGameCanvas() {
   const stage = document.getElementById('canvasStage');
   const cv = document.getElementById('gameCanvas');
@@ -210,7 +229,7 @@ export function fitGameViewport() {
 }
 window.addEventListener('resize', () => { if (state.currentTab === 'game') { resizeGameCanvas(); fitGameViewport(); } });
 export function mainLoop(now) {
-  if (!currentGame) return;
+  if (!currentGame || paused) return;
   const frameDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastFrameMs = now - lastTime;
   lastTime = now;
@@ -262,6 +281,34 @@ export function setHudText(id, text) {
   if (!el || !el.isConnected) { el = document.getElementById(id); if (!el) return; hudEls.set(id, el); }
   const v = String(text);
   if (el.textContent !== v) el.textContent = v;
+}
+/* ---- Duraklatma ----
+   Döngü tamamen durur (rAF iptal: pil/ısı dostu), son kare ekranda kalır. Müzik AudioManager'da çalmaya devam eder. */
+export let paused = false;
+export function isPaused() { return paused; }
+export function pauseGame() {
+  if (!currentGame || paused) return;
+  paused = true;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  resetInputs();
+  currentGame.onBlur?.();
+  renderPauseGamePicker(state.lastMode);
+  document.getElementById('pauseOverlay')?.classList.remove('hidden');
+  AudioManager.sfx('click');
+}
+export function resumeGame() {
+  if (!currentGame || !paused) return;
+  paused = false;
+  document.getElementById('pauseOverlay')?.classList.add('hidden');
+  resetInputs();
+  lastTime = performance.now();
+  accumulator = 0;
+  if (!rafId) rafId = requestAnimationFrame(mainLoop);
+  AudioManager.sfx('click');
+}
+export function restartGame() {
+  if (!state.lastMode) return;
+  launchGame(state.lastMode, state.lastOpts);
 }
 export let launchToken = 0;
 export async function launchGame(mode, opts = {}) {

@@ -1,4 +1,4 @@
-﻿<#
+<#
   SnapArcade AI — Google Play Kapalı Test için imzalı Android App Bundle (.aab)
   PowerShell 5.1 uyumlu. Git gerekmez.
 
@@ -245,6 +245,8 @@ $t = Read-Utf8 $mf
 $add = @()
 if ($t -notmatch 'android\.permission\.CAMERA"') { $add += '    <uses-permission android:name="android.permission.CAMERA" />' }
 if ($t -notmatch 'android\.hardware\.camera"') { $add += '    <uses-feature android:name="android.hardware.camera" android:required="false" />' }
+# Dokunuş titreşimi (navigator.vibrate) için; normal izin, kullanıcıya sorulmaz
+if ($t -notmatch 'android\.permission\.VIBRATE"') { $add += '    <uses-permission android:name="android.permission.VIBRATE" />' }
 if ($add.Count) { $pos = $t.LastIndexOf('</manifest>'); $t = $t.Insert($pos, ($add -join "`n") + "`n") }
 # Donanım hızlandırma (WebView canvas için): <application> üzerinde açıkça true
 if ($t -match 'android:hardwareAccelerated="false"') { $t = $t -replace 'android:hardwareAccelerated="false"', 'android:hardwareAccelerated="true"' }
@@ -253,7 +255,7 @@ Write-Utf8 $mf $t
 if ($t -match 'READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE') { Warn "Manifest'te galeri okuma izni var; gerekmiyor, silmen önerilir" }
 if (($t -notmatch 'android\.permission\.CAMERA"') -or ($t -notmatch 'android\.hardware\.camera" android:required="false"')) { Fail "Manifest doğrulanamadı" }
 if ($t -notmatch '<application[^>]*android:hardwareAccelerated="true"') { Fail "Manifest: <application> üzerinde hardwareAccelerated=true doğrulanamadı" }
-Ok "CAMERA izni + <uses-feature camera required=false> var; READ_MEDIA_IMAGES yok; hardwareAccelerated=true"
+Ok "CAMERA + VIBRATE izinleri, <uses-feature camera required=false> var; READ_MEDIA_IMAGES yok; hardwareAccelerated=true"
 # getUserMedia: Capacitor'ın WebChromeClient'i kamera isteğinde Android çalışma zamanı iznini kendisi sorar
 $wcc = Get-ChildItem 'node_modules\@capacitor\android' -Recurse -Filter 'BridgeWebChromeClient.java' -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($wcc -and (Select-String -Path $wcc.FullName -Pattern 'VIDEO_CAPTURE' -Quiet)) {

@@ -28,10 +28,13 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
 }
+/* Butonlar: yalnızca transform/opacity animasyonu (GPU dostu) */
 .arcade-btn {
-  transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.15s ease;
+  transition: transform 0.08s ease-out, opacity 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-.arcade-btn:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+.arcade-btn:hover:not(:disabled) { transform: translateY(-1px); }
 .arcade-btn:active:not(:disabled) { transform: scale(0.95); }
 
 /* Mini 4-bar Equalizer Animation */
@@ -126,3 +129,78 @@ body.in-game #rewardModal,
 body.in-game #levelMapModal { background-color: rgba(2, 6, 23, 0.93); }
 /* Oyun sırasında arka plan yıldız alanı zaten durur; katmanı da çizilmesin */
 body.in-game #bgStarfield { visibility: hidden; }
+
+/* ======================= FAZ 2: MOBİL ARCADE ARAYÜZÜ =======================
+   Tüm animasyonlar yalnızca transform ve opacity kullanır. */
+
+/* Dokunsal 3D buton: altta sabit "kalınlık" gölgesi, basınca aşağı iner (gölge geçişi animasyonsuz) */
+.btn-3d { box-shadow: 0 4px 0 rgba(2, 6, 23, 0.9), 0 7px 14px rgba(0, 0, 0, 0.28); }
+.arcade-btn.btn-3d:hover:not(:disabled) { transform: translateY(-1px); }
+.arcade-btn.btn-3d:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(2, 6, 23, 0.9); }
+
+/* Alt gezinme çubuğu (bulanıklık yok: düz koyu zemin) */
+.bottom-bar {
+  background: rgba(7, 10, 22, 0.97);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+.nav-btn {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 4px 0 6px; color: #cbd5e1; opacity: 0.62;
+  transition: transform 0.1s ease-out, opacity 0.15s ease;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.nav-btn:active { transform: scale(0.9); }
+.nav-btn.is-active { opacity: 1; color: #fff; }
+.nav-ico { font-size: 20px; line-height: 1; display: inline-block; transition: transform 0.18s ease-out; }
+.nav-btn.is-active .nav-ico { transform: translateY(-2px) scale(1.12); }
+.nav-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.01em; white-space: nowrap; }
+.nav-ind {
+  position: absolute; bottom: 0; left: 30%; right: 30%; height: 3px; border-radius: 3px;
+  background: linear-gradient(90deg, #00f5d4, #ff2e93);
+  transform: scaleX(0); opacity: 0; transition: transform 0.2s ease-out, opacity 0.2s ease;
+}
+.nav-btn.is-active .nav-ind { transform: scaleX(1); opacity: 1; }
+.nav-badge {
+  position: absolute; top: -6px; right: -12px; min-width: 16px; padding: 0 4px; border-radius: 999px;
+  background: #d946ef; color: #fff; font-size: 9px; font-weight: 900; line-height: 16px; text-align: center;
+}
+.nav-btn.nav-map { opacity: 1; }
+.nav-map-ico {
+  width: 50px; height: 50px; margin-top: -22px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+  font-size: 24px; background: linear-gradient(135deg, #00f5d4, #ff2e93);
+  box-shadow: 0 4px 0 rgba(2, 6, 23, 0.9); border: 2px solid rgba(7, 10, 22, 0.97);
+}
+.nav-map:active .nav-map-ico { transform: translateY(3px); }
+body.in-game #bottomBar { display: none; }
+/* İçerik alt çubuğun arkasında kalmasın */
+body:not(.in-game) main { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+
+/* Görünüm ve katman girişleri */
+@keyframes viewIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.view-enter { animation: viewIn 0.2s ease-out both; }
+@keyframes popIn { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
+.overlay-pop { animation: popIn 0.2s ease-out both; }
+
+/* Vitrin oyun kartları */
+.game-card { transition: transform 0.12s ease-out; }
+.game-card:active { transform: scale(0.985); }
+.card-art { position: relative; overflow: hidden; }
+.card-art::before {   /* statik neon ızgara deseni (animasyonsuz) */
+  content: ''; position: absolute; inset: 0; opacity: 0.35;
+  background-image: linear-gradient(rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+  transform: perspective(240px) rotateX(48deg) translateY(30%) scale(1.6); transform-origin: bottom;
+}
+.card-art::after {    /* alttan karta doğru koyulaşma */
+  content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(7, 10, 22, 0.85));
+}
+@keyframes floaty { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-7px) rotate(3deg); } }
+.card-emoji { animation: floaty 3.6s ease-in-out infinite; will-change: transform; }
+.card-chip {
+  padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900; letter-spacing: 0.02em;
+  background: rgba(7, 10, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.16); color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-emoji, .view-enter, .overlay-pop { animation: none; }
+}

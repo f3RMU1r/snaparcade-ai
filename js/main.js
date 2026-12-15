@@ -4,16 +4,17 @@
 import './core/polyfills.js'; // en önce: eski Safari roundRect yedeği
 import { closeAudioMixer } from './core/audio.js';
 import { AudioManager, selectJukeboxTrack, setMusicVolume, setSfxVolume, toggleAudioMixer, toggleMusicPlay, toggleReverbFx, toggleSfxPlay } from './core/audio-manager.js';
-import { exitActiveGame, launchGame } from './core/engine.js';
+import { exitActiveGame, launchGame, pauseGame, restartGame, resumeGame } from './core/engine.js';
 import { loadState, state } from './core/state.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
-import { changeLevel, claimQuest, clearApiKey, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLevelMap, pickLevelFromMap, replayGame, rewardMainAction, saveApiKey, selectCard, setColFilter, switchTab } from './ui/ui.js';
+import { changeLevel, claimQuest, clearApiKey, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, saveApiKey, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
 
 /* =========================================================================
    14. BOOTSTRAP ON LOAD
    ========================================================================= */
 window.onload = async function () {
+  renderGameCards();   // vitrin kartları (skor/seviye öğeleri updateTopHud'dan önce var olmalı)
   await loadState();
   state.cards.forEach((c) => getCardImage(c));
   switchTab('console');
@@ -27,6 +28,12 @@ window.onload = async function () {
    Satır içi işleyiciler gibi, olay hedefinden yukarı doğru tüm eşleşen öğeler sırayla çalışır.
    ========================================================================= */
 const ACTIONS = {
+  openLastLevelMap,
+  pauseGame,
+  playNextGame,
+  restartGame,
+  resumeGame,
+  switchGameQuick,
   analyzeAndCreateCard,
   changeLevel,
   claimQuest,
@@ -91,3 +98,14 @@ function runDelegated(e, kind) {
 document.addEventListener('click', (e) => runDelegated(e, 'action'));
 document.addEventListener('change', (e) => runDelegated(e, 'change'));
 document.addEventListener('input', (e) => runDelegated(e, 'input'));
+
+/* Dokunuş titreşimi: destekleyen cihazlarda butona basınca kısa (15 ms) titreşim.
+   Tarayıcı ilk kullanıcı etkileşiminden önce titreşime izin vermez; o durumda sessizce atlanır.
+   Android paketinde VIBRATE izni gerekir (tools/build-android.ps1 ekler). */
+const canVibrate = typeof navigator.vibrate === 'function';
+document.addEventListener('pointerdown', (e) => {
+  if (!canVibrate) return;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  const t = e.target instanceof Element ? e.target.closest('button:not(:disabled), .nav-btn') : null;
+  if (t) { try { navigator.vibrate(15); } catch (err) { /* desteklenmiyor */ } }
+}, { passive: true });

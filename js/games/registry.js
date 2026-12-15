@@ -14,6 +14,15 @@ import { createSurvivorGame } from './survivor.js';
    ========================================================================= */
 export const GAMES = {
   platformer: {
+    // Vitrin kartı (oyunlar ekranı) ve hızlı oyun seçici bilgileri
+    card: {
+      emoji: '🏃', short: 'Parkur', title: 'Fotoğraf Parkuru', genre: 'Platform', music: 'Pixel Odyssey',
+      art: 'from-cyan-400 via-sky-600 to-indigo-800', accent: 'text-[#00f5d4]', ring: 'border-cyan-400/40',
+      btn: 'from-[#00f5d4] to-sky-500',
+      desc: 'Fotoğrafındaki kenarlar platforma dönüşür. Çift zıpla, Air-Dash at, yükselen fırtınadan kaç!',
+      playBtnId: 'platformerPlayBtn', playArgs: '["platformer"]',
+      scores: [{ id: 'hsPlatformer', icon: '🏆', label: 'Rekor' }]
+    },
     create: createPlatformerGame,
     mapTitle: '🏃 Fotoğraf Parkuru',
     hudTitle: () => '🏃 Fotoğraf Parkuru',
@@ -22,6 +31,15 @@ export const GAMES = {
     hints: ['Sol: Kaydır Yürü • Sağ: Dokun Zıpla / Kaydır Dash', '←/→ veya A/D: Yürü • Space: Zıpla • Shift: Dash']
   },
   arena: {
+    card: {
+      emoji: '🧟', short: 'Hayatta Kal', title: 'Siber Hayatta Kalma', genre: 'Roguelite Aksiyon', music: 'Cyber Kombat',
+      art: 'from-fuchsia-500 via-rose-600 to-purple-900', accent: 'text-fuchsia-300', ring: 'border-fuchsia-400/40',
+      btn: 'from-[#ff2e93] to-fuchsia-500',
+      desc: 'Tek parmakla sürükle, silahın otomatik ateş etsin. Kristal topla, güç seç, Boss\'u yen!',
+      playBtnId: 'arenaTowerBtn', playArgs: '["arena", { "tower": true }]',
+      altArgs: '["arena", { "endless": true }]', altLabel: '♾️ Sonsuz',
+      scores: [{ id: 'hsArena', icon: '🏆', label: 'Galibiyet' }, { id: 'hsSurvivor', icon: '♾️', label: 'Rekor' }]
+    },
     create: createSurvivorGame,
     mapTitle: '🧟 Siber Hayatta Kalma',
     hudTitle: (levelRun) => (levelRun ? '🧟 Siber Hayatta Kalma' : '♾️ Sonsuz Hayatta Kalma'),
@@ -30,6 +48,15 @@ export const GAMES = {
     hints: ['Sürükle: Her Yöne Hareket • Silah Otomatik Ateş Eder', 'WASD / Oklar: Hareket • Silah Otomatik Ateş Eder']
   },
   sky: {
+    card: {
+      emoji: '🚀', short: 'Gökyüzü', title: 'Gökyüzü Hücumu', genre: 'Uçuş / Koşu', music: 'Starlight Turbo',
+      art: 'from-amber-300 via-orange-500 to-rose-700', accent: 'text-[#ffd166]', ring: 'border-amber-400/40',
+      btn: 'from-[#ffd166] to-orange-500',
+      desc: 'Basılı tut, jetpack ile süzül. Halkaları topla, FEVER aç, bölüm Boss\'unu geç!',
+      playBtnId: 'skyCampaignBtn', playArgs: '["sky", { "campaign": true }]',
+      altArgs: '["sky", { "endless": true }]', altLabel: '♾️ Sonsuz',
+      scores: [{ id: 'hsSky', icon: '🏆', label: 'Rekor' }]
+    },
     create: createSkyGame,
     mapTitle: '🚀 Gökyüzü Seferi',
     hudTitle: (levelRun) => (levelRun ? '🚀 Gökyüzü Seferi' : '♾️ Sonsuz Mod'),
@@ -38,6 +65,14 @@ export const GAMES = {
     hints: ['Basılı Tut: Yüksel • Sağa Kaydır / Çift Dokun: Turbo Dash', 'Space basılı: Yüksel • Shift: Turbo Dash']
   },
   smash: {
+    card: {
+      emoji: '💥', short: 'Sapan', title: 'Fizik Yıkım — Sapan', genre: 'Fizik Bulmaca', music: 'Funky Demolition',
+      art: 'from-emerald-300 via-teal-500 to-cyan-800', accent: 'text-emerald-300', ring: 'border-emerald-400/40',
+      btn: 'from-emerald-400 to-teal-500',
+      desc: 'Sapanı ger, kuleleri ve TNT sandıklarını yık. Havada dokun: 3\'lü Bölünme!',
+      playBtnId: 'smashPlayBtn', playArgs: '["smash"]',
+      scores: [{ id: 'hsSmash', icon: '🏆', label: 'Rekor' }]
+    },
     create: createSmashGame,
     mapTitle: '💥 Fizik Yıkım',
     hudTitle: () => '💥 Fizik Yıkım — Sapan Arenası',
@@ -48,6 +83,11 @@ export const GAMES = {
 };
 export const GAME_IDS = Object.keys(GAMES);
 export function getGame(mode) { return GAMES[mode] || null; }
+// Vitrin sırasına göre bir sonraki oyun (bitiş ekranındaki "Sonraki Oyun")
+export function nextGameId(mode) {
+  const i = GAME_IDS.indexOf(mode);
+  return GAME_IDS[(i + 1) % GAME_IDS.length];
+}
 // Hangi oyun başlatma seçenekleri seviyeli oynanıştır
 export function isLevelRun(mode, opts = {}) {
   const g = GAMES[mode];

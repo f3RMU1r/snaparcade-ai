@@ -7,7 +7,7 @@ import { AudioManager } from '../core/audio-manager.js';
 import { launchGame, setCurrentGame, stopGameLoop } from '../core/engine.js';
 import { getActiveHero, getActiveMap, getActiveWeapon, levelStarTotal, progressQuest, saveState, state } from '../core/state.js';
 import { imageCache } from '../core/storage.js';
-import { MODE_LAUNCH_OPTS, MODE_TITLES } from '../games/registry.js';
+import { GAMES, GAME_IDS, MODE_LAUNCH_OPTS, MODE_TITLES, nextGameId } from '../games/registry.js';
 import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
 
 /* =========================================================================
@@ -148,11 +148,69 @@ export function renderLevelUI() {
         </div>
       </div>`;
   });
-  const t = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
-  t('platformerPlayBtn', `🏃 PARKURA BAŞLA (Sv. ${state.selectedLevel.platformer})`);
-  t('arenaTowerBtn', `🧟 Sefer (Sv. ${state.selectedLevel.arena}/${MAX_LEVEL})`);
-  t('skyCampaignBtn', `🚀 Sefer (Sv. ${state.selectedLevel.sky}/${MAX_LEVEL})`);
-  t('smashPlayBtn', `💥 SAPANI GER VE YIK (Sv. ${state.selectedLevel.smash})`);
+  // Vitrin kartlarındaki "Oyna" düğmeleri seçili seviyeyi gösterir
+  GAME_IDS.forEach((id) => {
+    const el = document.getElementById(GAMES[id].card.playBtnId);
+    if (el) el.textContent = `▶ Oyna • Sv. ${state.selectedLevel[id]}`;
+  });
+}
+/* ---- Vitrin oyun kartları (kayıt defterinden) ----
+   Yeni bir oyun GAMES'e eklendiğinde kartı otomatik çıkar. Skor öğe kimlikleri (hsPlatformer vb.) korunur. */
+export function renderGameCards() {
+  const box = document.getElementById('gameShowcase');
+  if (!box) return;
+  box.innerHTML = GAME_IDS.map((id) => {
+    const g = GAMES[id], c = g.card;
+    const scores = c.scores.map((sc) => `<span class="card-chip" title="${sc.label}">${sc.icon} <span id="${sc.id}">0</span></span>`).join('');
+    const alt = c.altArgs
+      ? `<button data-action="launchGame" data-args='${c.altArgs}' class="arcade-btn btn-3d shrink-0 px-3.5 py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs">${c.altLabel}</button>`
+      : '';
+    return `
+      <article class="game-card rounded-3xl overflow-hidden border ${c.ring} bg-slate-900/90 flex flex-col" data-game="${id}">
+        <div class="card-art h-32 sm:h-36 bg-gradient-to-br ${c.art}">
+          <span class="card-emoji absolute right-4 bottom-1 z-10 text-[72px] leading-none select-none" aria-hidden="true">${c.emoji}</span>
+          <span class="card-chip absolute left-3 top-3 z-10">${c.genre}</span>
+          <div class="absolute right-3 top-3 z-10 flex gap-1.5">${scores}</div>
+          <span class="absolute left-3 bottom-3 z-10 text-[10px] font-black text-white/85">🎵 ${c.music}</span>
+        </div>
+        <div class="p-4 pt-3 flex flex-col gap-3 flex-1">
+          <div>
+            <h3 class="font-display text-lg font-black text-white leading-tight">${c.title}</h3>
+            <p class="text-xs text-slate-300 leading-snug mt-1">${c.desc}</p>
+          </div>
+          <div id="lvl-${id}" data-level-ui="${id}"></div>
+          <div class="flex gap-2 mt-auto">
+            <button id="${c.playBtnId}" data-action="launchGame" data-args='${c.playArgs}' class="arcade-btn btn-3d flex-1 py-3 rounded-2xl bg-gradient-to-r ${c.btn} text-slate-950 font-black text-sm">▶ Oyna</button>
+            ${alt}
+          </div>
+        </div>
+      </article>`;
+  }).join('');
+}
+// Duraklatma menüsündeki hızlı oyun seçici (aktif oyun işaretli)
+export function renderPauseGamePicker(current) {
+  const box = document.getElementById('pauseGamePicker');
+  if (!box) return;
+  box.innerHTML = GAME_IDS.map((id) => {
+    const c = GAMES[id].card, on = id === current;
+    return `<button data-action="switchGameQuick" data-args='["${id}"]' ${on ? 'aria-current="true"' : ''}
+      class="arcade-btn btn-3d flex flex-col items-center gap-0.5 py-2 rounded-2xl border ${on ? 'border-cyan-300 bg-cyan-500/20' : 'border-white/15 bg-slate-800'}">
+      <span class="text-2xl leading-none">${c.emoji}</span><span class="text-[10px] font-black text-slate-100">${c.short}</span></button>`;
+  }).join('');
+}
+// Hızlı geçiş: başka bir oyunu kendi varsayılan modunda, seçili seviyesinde başlat
+export function switchGameQuick(id) {
+  if (!GAMES[id]) return;
+  document.getElementById('rewardModal').classList.add('hidden');
+  launchGame(id, { ...GAMES[id].launchOpts });
+}
+export function playNextGame() {
+  switchGameQuick(nextGameId(state.lastMode || GAME_IDS[0]));
+}
+// Alt çubuktaki 🗺️: son oynanan (yoksa ilk) oyunun Bölüm Haritası
+export function openLastLevelMap() {
+  const m = LEVEL_MODES.includes(state.lastMode) ? state.lastMode : LEVEL_MODES[0];
+  openLevelMap(m);
 }
 /* =========================================================================
    5. UI NAVIGATION, TOAST, QUESTS & API MODAL
@@ -176,17 +234,22 @@ export function switchTab(tab) {
     setCurrentGame(null);
     AudioManager.setIntensity(0);
   }
+  const prevTab = state.currentTab;
   state.currentTab = tab;
   document.body.classList.toggle('in-game', tab === 'game');
   ['Studio', 'Console', 'Collection', 'Fusion', 'Quests', 'Game'].forEach((name) => {
     const el = document.getElementById('view' + name);
-    if (el) el.classList.toggle('hidden', name.toLowerCase() !== tab);
+    if (!el) return;
+    const show = name.toLowerCase() === tab;
+    el.classList.toggle('hidden', !show);
+    // Sekme girişi: kısa opacity + transform animasyonu (yalnızca gerçekten sekme değişince)
+    if (show && prevTab !== tab) { el.classList.remove('view-enter'); void el.offsetWidth; el.classList.add('view-enter'); }
   });
-  document.querySelectorAll('.tab-btn').forEach((b) => {
+  // Alt gezinme çubuğu: aktif sekme vurgusu (Görevler üst bardan açılır)
+  document.querySelectorAll('#bottomBar .nav-btn[data-tab]').forEach((b) => {
     const active = b.dataset.tab === tab;
-    b.className = `tab-btn arcade-btn px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${
-      active ? 'bg-gradient-to-r from-[#00f5d4] to-cyan-400 text-slate-950 shadow-md' : 'text-slate-300 hover:text-white'
-    }`;
+    b.classList.toggle('is-active', active);
+    if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   if (tab !== 'game') AudioManager.playMusic('lobby');
   if (tab === 'studio') renderStudioSide();
@@ -200,6 +263,8 @@ export function updateTopHud() {
   const rank = Math.floor(state.rankXp / 120) + 1;
   document.getElementById('hudRank').textContent = `Sv. ${rank}`;
   document.getElementById('hudGold').textContent = state.gold;
+  const hs = document.getElementById('hudStarsTotal');
+  if (hs) hs.textContent = LEVEL_MODES.reduce((sum, m) => sum + levelStarTotal(m), 0);
   document.getElementById('navColCount').textContent = state.cards.length;
   const hasClaimable = state.quests.some((q) => q.prog >= q.target && !q.claimed);
   document.getElementById('navQuestDot').classList.toggle('hidden', !hasClaimable);
@@ -460,21 +525,19 @@ export function finishGame(won, score, modeName, subtitle, extra = {}) {
     document.getElementById('rewTitle').textContent = won ? `SV. ${level} TAMAMLANDI!` : `SV. ${level} BAŞARISIZ`;
     if (unlocked) document.getElementById('rewSub').textContent = `${subtitle || ''} Sv. ${level + 1} açıldı!`.trim();
   }
+  // Bitiş ekranı: seviye kazanıldıysa öne çıkan "Sonraki Seviye", her durumda Tekrar Oyna / Sonraki Oyun / Menü
   const mainBtn = document.getElementById('rewMainBtn');
   if (levelRun && won && level < MAX_LEVEL) {
     rewardAction = { type: 'next', level: level + 1 };
     mainBtn.textContent = `▶ Sonraki Seviye (Sv. ${level + 1})`;
-  } else if (levelRun && won) {
-    rewardAction = { type: 'console' };
-    mainBtn.textContent = '🏆 Oyunlara Dön';
-  } else if (levelRun) {
-    rewardAction = { type: 'replay' };
-    mainBtn.textContent = `🔄 Tekrar Dene (Sv. ${level})`;
   } else {
     rewardAction = { type: 'replay' };
-    mainBtn.textContent = '🔄 Tekrar Oyna';
   }
-  document.getElementById('rewReplayBtn').classList.toggle('invisible', rewardAction.type === 'replay');
+  mainBtn.classList.toggle('hidden', rewardAction.type !== 'next');
+  document.getElementById('rewReplayBtn').innerHTML = levelRun && !won ? `🔄<br>Tekrar Dene` : '🔄<br>Tekrar Oyna';
+  const nextC = GAMES[nextGameId(mode)].card;
+  document.getElementById('rewNextGameBtn').innerHTML = `${nextC.emoji}<br>Sonraki Oyun`;
+  document.getElementById('rewNextGameBtn').setAttribute('aria-label', `Sonraki oyun: ${GAMES[nextGameId(mode)].mapTitle}`);
   document.getElementById('rewardModal').classList.remove('hidden');
 }
 export function rewardMainAction() {

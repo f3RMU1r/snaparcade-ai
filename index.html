@@ -2,7 +2,7 @@
 <html lang="tr" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>SnapArcade AI 3.2 — Studio Synthwave Audio Edition</title>
   <!-- Tamamen yerel: internetsiz çalışır (Android / Capacitor paketi için CDN ve Google Fonts yok) -->
   <link rel="stylesheet" href="./css/fonts.css" />
@@ -15,57 +15,40 @@
   <canvas id="bgStarfield"></canvas>
 
   <!-- ================= TOP HUD & NAVIGATION ================= -->
-  <header class="sticky top-0 z-40 glass-panel border-b border-white/10 px-3 sm:px-5 py-2.5">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+  <!-- Üst bar: yalnızca logo/başlık, toplam puan, Görevler, Ses Mikseri ve ayarlar. Gezinme alttaki çubukta. -->
+  <header class="sticky top-0 z-40 glass-panel border-b border-white/10 px-3 sm:px-5 py-2" style="padding-top: max(0.5rem, env(safe-area-inset-top))">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
       <!-- Brand -->
-      <button data-action="switchTab" data-args='["console"]' class="flex items-center gap-2.5 text-left group">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#00f5d4] via-[#ff2e93] to-[#ffd166] flex items-center justify-center shadow-lg shadow-cyan-500/30 group-hover:scale-105 transition">
-          <span class="text-xl font-black text-slate-950">⚡</span>
+      <button data-action="switchTab" data-args='["console"]' class="flex items-center gap-2 text-left min-w-0">
+        <div class="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-[#00f5d4] via-[#ff2e93] to-[#ffd166] flex items-center justify-center">
+          <span class="text-base font-black text-slate-950">⚡</span>
         </div>
-        <div>
-          <div class="font-display text-base sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-[#00f5d4] via-white to-[#ff2e93] bg-clip-text text-transparent leading-none">
-            SnapArcade AI <span class="text-[10px] px-1.5 py-0.5 rounded bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/50 align-middle">3.2</span>
-          </div>
-          <p class="text-[10px] sm:text-xs text-slate-400 font-medium">Studio Synthwave Audio Edition</p>
+        <div class="min-w-0">
+          <div class="font-display text-[14px] sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-[#00f5d4] via-white to-[#ff2e93] bg-clip-text text-transparent leading-none whitespace-nowrap">SnapArcade AI</div>
+          <p class="text-[10px] text-slate-400 font-bold mt-0.5 whitespace-nowrap">Oyuncu <span id="hudRank">Sv. 1</span></p>
         </div>
       </button>
 
-      <!-- 5 Main Navigation Tabs -->
-      <nav id="mainTabs" class="flex items-center gap-1 bg-slate-900/85 p-1 rounded-2xl border border-white/10 overflow-x-auto max-w-full">
-        <button data-tab="studio" data-action="switchTab" data-args='["studio"]' class="tab-btn arcade-btn px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">📸 Stüdyo</button>
-        <button data-tab="console" data-action="switchTab" data-args='["console"]' class="tab-btn arcade-btn px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">🎮 Oyunlar</button>
-        <button data-tab="collection" data-action="switchTab" data-args='["collection"]' class="tab-btn arcade-btn px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">
-          🃏 Koleksiyon <span id="navColCount" class="ml-0.5 px-1.5 rounded-full bg-fuchsia-500 text-white text-[10px]">5</span>
-        </button>
-        <button data-tab="fusion" data-action="switchTab" data-args='["fusion"]' class="tab-btn arcade-btn px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">🧬 Füzyon</button>
-        <button data-tab="quests" data-action="switchTab" data-args='["quests"]' class="tab-btn arcade-btn px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap">
-          🏆 Görevler <span id="navQuestDot" class="hidden ml-0.5 w-2 h-2 inline-block rounded-full bg-amber-400 animate-ping"></span>
-        </button>
-      </nav>
-
-      <!-- Profile Stats, Audio Mixer Button & FPS Badge -->
-      <div class="flex items-center gap-2 relative">
-        <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-white/10 text-xs font-bold">
-          <span id="hudRank" class="text-[#00f5d4]">Sv. 1</span>
-          <span class="text-slate-600">|</span>
+      <div class="flex items-center gap-1 shrink-0">
+        <!-- Toplam puan: tüm oyunlardaki yıldızlar + altın -->
+        <div class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-900/90 border border-white/10 text-[11px] sm:text-xs font-black whitespace-nowrap" title="Toplam yıldız ve altın">
+          <span class="text-amber-300">⭐ <span id="hudStarsTotal">0</span></span>
           <span class="text-[#ffd166]">🪙 <span id="hudGold">150</span></span>
         </div>
-
+        <button data-action="switchTab" data-args='["quests"]' aria-label="Görevler" class="arcade-btn relative w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm">
+          🏆<span id="navQuestDot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400"></span>
+        </button>
         <!-- Audio Mixer Trigger with Live 4-bar Mini EQ -->
-        <button id="mixerToggleBtn" data-action="toggleAudioMixer" aria-controls="audioMixerPanel" aria-expanded="false" class="arcade-btn flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-400/40 hover:border-cyan-300 text-xs font-bold text-white shadow-md shadow-cyan-500/10">
+        <button id="mixerToggleBtn" data-action="toggleAudioMixer" aria-controls="audioMixerPanel" aria-expanded="false" aria-label="Ses Mikseri" class="arcade-btn h-9 flex items-center gap-1.5 px-2 rounded-xl bg-slate-900/90 border border-cyan-400/40">
           <div id="miniEq" class="eq-bars">
             <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
           </div>
           <span id="hudTrackBadge" class="hidden md:inline max-w-[115px] truncate text-[11px] text-cyan-200">Neon Chillwave</span>
-          <span class="text-xs">🎛️</span>
         </button>
-
-        <!-- Gemini API Settings -->
-        <button data-action="openApiModal" title="Gemini AI Ayarları" class="arcade-btn w-9 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm">🤖</button>
-
+        <!-- Gemini API / ayarlar -->
+        <button data-action="openApiModal" title="Gemini AI Ayarları" aria-label="Ayarlar" class="arcade-btn w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm">⚙️</button>
         <!-- Live FPS/ms Pill Badge -->
         <span id="topFpsBadge" class="hidden lg:inline-flex items-center px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-emerald-500/40 text-[11px] font-mono text-emerald-300">60 FPS • 16.6ms</span>
-
       </div>
     </div>
   </header>
@@ -201,131 +184,34 @@
          TAB 2: OYUNLAR (4 DEEP 60 FPS PLAYABLE MODES)
          ========================================================== -->
     <section id="viewConsole" class="flex flex-col gap-5">
-      <!-- Active Loadout Bar -->
-      <div class="glass-panel rounded-3xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-2xl border border-cyan-400/40">
-            <img id="ldHeroImg" class="w-9 h-9 rounded-xl object-contain bg-slate-950" />
-            <div>
-              <div class="text-[9px] text-[#00f5d4] font-bold uppercase">Aktif Kahraman</div>
-              <div id="ldHeroName" class="text-xs font-extrabold text-white">-</div>
-            </div>
-          </div>
-          <div class="flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-2xl border border-fuchsia-400/40">
-            <img id="ldWeaponImg" class="w-9 h-9 rounded-xl object-contain bg-slate-950" />
-            <div>
-              <div class="text-[9px] text-[#ff2e93] font-bold uppercase">Özel Silah</div>
-              <div id="ldWeaponName" class="text-xs font-extrabold text-white">-</div>
-            </div>
-          </div>
-          <div class="flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-2xl border border-amber-400/40">
-            <img id="ldMapImg" class="w-9 h-9 rounded-xl object-cover bg-slate-950" />
-            <div>
-              <div class="text-[9px] text-[#ffd166] font-bold uppercase">Parkur Haritası</div>
-              <div id="ldMapName" class="text-xs font-extrabold text-white">-</div>
-            </div>
-          </div>
+      <!-- Aktif ekipman: kompakt 3'lü şerit -->
+      <div class="glass-panel rounded-3xl p-3">
+        <div class="grid grid-cols-3 gap-2">
+          <button data-action="switchTab" data-args='["collection"]' class="arcade-btn flex flex-col items-center gap-1 p-2 rounded-2xl bg-slate-900/90 border border-cyan-400/40 min-w-0">
+            <img id="ldHeroImg" class="w-11 h-11 rounded-xl object-contain bg-slate-950" alt="" />
+            <span class="text-[9px] text-[#00f5d4] font-black uppercase leading-none">Kahraman</span>
+            <span id="ldHeroName" class="w-full text-[11px] font-extrabold text-white truncate text-center">-</span>
+          </button>
+          <button data-action="switchTab" data-args='["collection"]' class="arcade-btn flex flex-col items-center gap-1 p-2 rounded-2xl bg-slate-900/90 border border-fuchsia-400/40 min-w-0">
+            <img id="ldWeaponImg" class="w-11 h-11 rounded-xl object-contain bg-slate-950" alt="" />
+            <span class="text-[9px] text-[#ff2e93] font-black uppercase leading-none">Özel Silah</span>
+            <span id="ldWeaponName" class="w-full text-[11px] font-extrabold text-white truncate text-center">-</span>
+          </button>
+          <button data-action="switchTab" data-args='["collection"]' class="arcade-btn flex flex-col items-center gap-1 p-2 rounded-2xl bg-slate-900/90 border border-amber-400/40 min-w-0">
+            <img id="ldMapImg" class="w-11 h-11 rounded-xl object-cover bg-slate-950" alt="" />
+            <span class="text-[9px] text-[#ffd166] font-black uppercase leading-none">Harita</span>
+            <span id="ldMapName" class="w-full text-[11px] font-extrabold text-white truncate text-center">-</span>
+          </button>
         </div>
-        <div class="flex items-center gap-2">
-          <button data-action="switchTab" data-args='["collection"]' class="arcade-btn px-3 py-2 rounded-xl bg-slate-800 border border-white/15 text-xs font-bold text-slate-200">🃏 Ekipman Değiştir</button>
-          <button data-action="switchTab" data-args='["studio"]' class="arcade-btn px-3 py-2 rounded-xl bg-gradient-to-r from-[#00f5d4] to-[#ff2e93] text-xs font-black text-slate-950">📸 Fotoğraf Çek</button>
-        </div>
+        <button data-action="switchTab" data-args='["studio"]' class="arcade-btn btn-3d w-full mt-2.5 py-2.5 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-[#ff2e93] text-xs font-black text-slate-950">📸 Fotoğraf Çek • Yeni Kart Üret</button>
       </div>
 
-      <!-- 4 Game Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <!-- MODE 1: FOTOĞRAF PARKURU -->
-        <div class="glass-panel rounded-3xl p-5 border-2 border-cyan-400/40 hover:border-cyan-300 transition flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#00f5d4] to-blue-600 flex items-center justify-center text-3xl shadow-lg shadow-cyan-500/30">🏃</div>
-              <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-cyan-500/20 text-[#00f5d4]">🎵 PIXEL ODYSSEY</span>
-            </div>
-            <h3 class="font-display text-xl font-bold text-white mb-1">Fotoğraf Parkuru</h3>
-            <p class="text-xs text-slate-300 leading-relaxed mb-4">
-              Seçtiğin harita fotoğrafından kenar/parlaklık analiziyle gerçek platformlar çıkarır! Çift zıplama, duvardan sekme, Air-Dash, devriye düşmanlar ve alttan yükselen Neon Piksel Fırtınası.
-            </p>
-            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-2">
-              <span class="text-slate-400">🏆 En Yüksek Skor</span>
-              <span id="hsPlatformer" class="font-black text-[#ffd166]">0</span>
-            </div>
-            <div id="lvl-platformer" class="mb-4" data-level-ui="platformer"></div>
-          </div>
-          <button id="platformerPlayBtn" data-action="launchGame" data-args='["platformer"]' class="arcade-btn w-full py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-sm">🏃 PARKURA BAŞLA (Sv. 1)</button>
-        </div>
-
-        <!-- MODE 2: SİBER HAYATTA KALMA (CYBER SURVIVOR) — iç anahtar 'arena' (eski kayıtlarla uyum) -->
-        <div class="glass-panel rounded-3xl p-5 border-2 border-fuchsia-500/40 hover:border-fuchsia-400 transition flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#ff2e93] to-rose-600 flex items-center justify-center text-3xl shadow-lg shadow-fuchsia-500/30">🧟</div>
-              <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-fuchsia-500/20 text-fuchsia-300">🎵 CYBER KOMBAT</span>
-            </div>
-            <h3 class="font-display text-xl font-bold text-white mb-1">🧟 Siber Hayatta Kalma</h3>
-            <p class="text-xs text-slate-300 leading-relaxed mb-4">
-              Tek parmakla oyna! Tuvali sürükle, kahramanın her yöne koşsun; <strong class="text-cyan-300">Özel Silah</strong> kartın en yakın düşmana otomatik ateş eder. XP kristali topla, her seviyede <strong class="text-amber-300">3 güçten birini seç</strong>. Dalgayı atlat, bölüm <strong>Boss</strong>'unu yen (her 5. seviyede Mega Boss)!
-            </p>
-            <div class="grid grid-cols-2 gap-2 mb-2 text-xs">
-              <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl">
-                <span class="text-slate-400">🏆 Galibiyet</span>
-                <span id="hsArena" class="font-black text-[#ffd166]">0</span>
-              </div>
-              <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl">
-                <span class="text-slate-400">♾️ Rekor</span>
-                <span id="hsSurvivor" class="font-black text-[#00f5d4]">0</span>
-              </div>
-            </div>
-            <div id="lvl-arena" class="mb-4" data-level-ui="arena"></div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="arenaTowerBtn" data-action="launchGame" data-args='["arena", { "tower": true }]' class="arcade-btn py-3 rounded-2xl bg-gradient-to-r from-[#ffd166] to-orange-500 text-slate-950 font-black text-xs sm:text-sm">🧟 Sefer (Sv. 1/50)</button>
-            <button data-action="launchGame" data-args='["arena", { "endless": true }]' class="arcade-btn py-3 rounded-2xl bg-slate-800 border border-fuchsia-400/50 text-fuchsia-200 font-black text-xs sm:text-sm">♾️ Sonsuz Mod</button>
-          </div>
-        </div>
-
-        <!-- MODE 3: GÖKYÜZÜ HÜCUMU -->
-        <div class="glass-panel rounded-3xl p-5 border-2 border-amber-400/40 hover:border-amber-300 transition flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#ffd166] to-orange-600 flex items-center justify-center text-3xl shadow-lg shadow-amber-500/30">🚀</div>
-              <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-500/20 text-[#ffd166]">🎵 STARLIGHT TURBO</span>
-            </div>
-            <h3 class="font-display text-xl font-bold text-white mb-1">Gökyüzü Hücumu</h3>
-            <p class="text-xs text-slate-300 leading-relaxed mb-4">
-              4 evrilen gökyüzü katmanında süzül! Kombo halkalarıyla <strong>FEVER MODU</strong> aç. <strong>Seferde</strong> hedef mesafeyi tamamlayıp bölüm Boss'unu yen; <strong>Sonsuz Modda</strong> her 600 puanda Dev Boss gelir!
-            </p>
-            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-2">
-              <span class="text-slate-400">🏆 En Yüksek Skor</span>
-              <span id="hsSky" class="font-black text-[#ffd166]">0</span>
-            </div>
-            <div id="lvl-sky" class="mb-4" data-level-ui="sky"></div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="skyCampaignBtn" data-action="launchGame" data-args='["sky", { "campaign": true }]' class="arcade-btn py-3 rounded-2xl bg-gradient-to-r from-[#ffd166] to-orange-500 text-slate-950 font-black text-xs sm:text-sm">🚀 Sefer (Sv. 1/50)</button>
-            <button data-action="launchGame" data-args='["sky", { "endless": true }]' class="arcade-btn py-3 rounded-2xl bg-slate-800 border border-amber-400/50 text-amber-200 font-black text-xs sm:text-sm">♾️ Sonsuz Mod</button>
-          </div>
-        </div>
-
-        <!-- MODE 4: FİZİK YIKIM — SAPAN ARENASI -->
-        <div class="glass-panel rounded-3xl p-5 border-2 border-emerald-400/40 hover:border-emerald-300 transition flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-3xl shadow-lg shadow-emerald-500/30">💥</div>
-              <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-300">🎵 FUNKY DEMOLITION</span>
-            </div>
-            <h3 class="font-display text-xl font-bold text-white mb-1">Fizik Yıkım — Sapan Arenası</h3>
-            <p class="text-xs text-slate-300 leading-relaxed mb-4">
-              Kahramanını sapanla gerip fırlat! Ahşap, cam ve taş kuleleri, zincirleme patlayan <strong>TNT sandıklarını</strong> yık! Havadayken tıkla/Space ile <strong>3'lü Bölünme</strong> gücünü patlat!
-            </p>
-            <div class="flex items-center justify-between bg-slate-900/80 px-3 py-2 rounded-xl text-xs mb-2">
-              <span class="text-slate-400">🏆 En Yüksek Skor</span>
-              <span id="hsSmash" class="font-black text-[#ffd166]">0</span>
-            </div>
-            <div id="lvl-smash" class="mb-4" data-level-ui="smash"></div>
-          </div>
-          <button id="smashPlayBtn" data-action="launchGame" data-args='["smash"]' class="arcade-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm">💥 SAPANI GER VE YIK (Sv. 1)</button>
-        </div>
+      <!-- Oyun vitrini: kartlar js/games/registry.js kayıtlarından üretilir (ui.js renderGameCards) -->
+      <div class="flex items-end justify-between px-1 -mb-2">
+        <h2 class="font-display text-lg font-black text-white">🎮 Oyunlar</h2>
+        <span class="text-[11px] font-bold text-slate-400">4 oyun • her biri 50 bölüm</span>
       </div>
+      <div id="gameShowcase" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
     <!-- ==========================================================
@@ -407,7 +293,7 @@
       <!-- Top Game HUD -->
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 glass-panel rounded-2xl px-3 sm:px-4 py-2">
         <div class="flex items-center gap-2">
-          <button data-action="exitActiveGame" class="arcade-btn px-3 py-1.5 rounded-xl bg-slate-800 border border-white/15 text-xs font-bold text-slate-200">← Oyunlar</button>
+          <button id="pauseBtn" data-action="pauseGame" aria-label="Duraklat" class="arcade-btn btn-3d w-9 h-9 rounded-xl bg-slate-800 border border-white/15 text-sm font-black text-slate-100">⏸</button>
           <span id="hudModeTitle" class="font-display text-sm sm:text-base font-bold text-white">🏃 Fotoğraf Parkuru</span>
           <span id="hudLevel" class="hidden px-2 py-0.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/60 text-[11px] sm:text-xs font-black text-fuchsia-100 whitespace-nowrap">Sv. 1/50</span>
         </div>
@@ -435,6 +321,21 @@
             <div id="chapterCardWorld" class="text-[11px] font-black tracking-[0.2em] uppercase"></div>
             <div id="chapterCardTitle" class="font-display text-lg sm:text-2xl font-black text-white mt-1 leading-tight"></div>
             <div id="chapterCardRules" class="text-[11px] sm:text-xs text-slate-200 mt-2 space-y-0.5"></div>
+          </div>
+        </div>
+        <!-- Duraklatma menüsü: devam / yeniden / menü + tek dokunuşla başka oyuna geçiş -->
+        <div id="pauseOverlay" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 p-4 bg-slate-950/85" role="dialog" aria-label="Duraklatıldı">
+          <div class="overlay-pop w-full max-w-sm flex flex-col items-center gap-4">
+            <div class="font-display text-2xl font-black text-white tracking-wide">⏸ DURAKLATILDI</div>
+            <div class="grid grid-cols-3 gap-2 w-full">
+              <button data-action="resumeGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-sm">▶ Devam</button>
+              <button data-action="restartGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-sm">🔄 Yeniden</button>
+              <button data-action="exitActiveGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-sm">🏠 Menü</button>
+            </div>
+            <div class="w-full">
+              <div class="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-1.5 text-center">⚡ Hızlı oyun değiştir</div>
+              <div id="pauseGamePicker" class="grid grid-cols-4 gap-2"></div>
+            </div>
           </div>
         </div>
         <!-- Kontrol ipucu: oyun başında 2.5 sn görünür, sonra yumuşakça kaybolur -->
@@ -548,7 +449,7 @@
 
   <!-- ================= POST-GAME REWARD MODAL ================= -->
   <div id="rewardModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
-    <div class="w-full max-w-md glass-panel rounded-3xl p-6 border-2 border-cyan-400/50 text-center shadow-2xl">
+    <div class="overlay-pop w-full max-w-md glass-panel rounded-3xl p-6 border-2 border-cyan-400/50 text-center shadow-2xl">
       <div id="rewEmoji" class="text-5xl mb-1">🏆</div>
       <h3 id="rewTitle" class="font-display text-2xl font-bold text-white">HARİKA OYUN!</h3>
       <p id="rewSub" class="text-xs text-slate-300 mt-1 mb-3">Ödüllerin kahramanına aktarıldı.</p>
@@ -581,16 +482,31 @@
         <div id="rewLevelUpNote" class="hidden text-[11px] font-black text-[#ffd166] mt-1.5 text-center animate-bounce">🎉 SEVİYE ATLADIN! Tüm istatistikler +3 arttı!</div>
       </div>
 
-      <button id="rewMainBtn" data-action="rewardMainAction" class="arcade-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-sm">🔄 Tekrar Oyna</button>
-      <div class="grid grid-cols-2 gap-2 mt-2">
-        <button id="rewReplayBtn" data-action="replayGame" class="arcade-btn py-2 rounded-xl bg-slate-800 border border-white/15 text-slate-200 font-bold text-xs">🔄 Tekrar</button>
-        <button data-action="closeRewardToConsole" class="arcade-btn py-2 rounded-xl bg-slate-800 border border-white/15 text-slate-200 font-bold text-xs">🎮 Oyunlar</button>
+      <!-- Seviye kazanılınca öne çıkan aksiyon; diğer durumlarda gizli -->
+      <button id="rewMainBtn" data-action="rewardMainAction" class="arcade-btn btn-3d w-full py-3.5 mb-2 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-sm">▶ Sonraki Seviye</button>
+      <!-- Menüye zorlamadan hızlı geçiş: Tekrar Oyna / Sonraki Oyun / Menü -->
+      <div class="grid grid-cols-3 gap-2">
+        <button id="rewReplayBtn" data-action="replayGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs leading-tight">🔄<br>Tekrar Oyna</button>
+        <button id="rewNextGameBtn" data-action="playNextGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-gradient-to-r from-[#ff2e93] to-fuchsia-500 text-white font-black text-xs leading-tight">⏭️<br>Sonraki Oyun</button>
+        <button id="rewMenuBtn" data-action="closeRewardToConsole" class="arcade-btn btn-3d py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs leading-tight">🏠<br>Menü</button>
       </div>
     </div>
   </div>
 
+  <!-- ================= ALT GEZİNME ÇUBUĞU (tek elle) =================
+       Oyun ekranında gizlenir (tam ekran tuval). Ortadaki buton son oynanan oyunun Bölüm Haritası'nı açar. -->
+  <nav id="bottomBar" class="bottom-bar fixed bottom-0 inset-x-0 z-40" aria-label="Ana gezinme">
+    <div class="max-w-xl mx-auto grid grid-cols-5 items-end px-2 pt-1.5">
+      <button data-tab="console" data-action="switchTab" data-args='["console"]' class="nav-btn"><span class="nav-ico">🎮</span><span class="nav-lbl">Oyunlar</span><span class="nav-ind"></span></button>
+      <button data-tab="studio" data-action="switchTab" data-args='["studio"]' class="nav-btn"><span class="nav-ico">📸</span><span class="nav-lbl">Stüdyo</span><span class="nav-ind"></span></button>
+      <button data-action="openLastLevelMap" class="nav-btn nav-map" aria-label="Bölüm Haritası"><span class="nav-map-ico">🗺️</span><span class="nav-lbl">Harita</span></button>
+      <button data-tab="collection" data-action="switchTab" data-args='["collection"]' class="nav-btn"><span class="nav-ico relative">🃏<span id="navColCount" class="nav-badge">5</span></span><span class="nav-lbl">Koleksiyon</span><span class="nav-ind"></span></button>
+      <button data-tab="fusion" data-action="switchTab" data-args='["fusion"]' class="nav-btn"><span class="nav-ico">🧬</span><span class="nav-lbl">Füzyon</span><span class="nav-ind"></span></button>
+    </div>
+  </nav>
+
   <!-- ================= TOAST BANNER ================= -->
-  <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+  <div id="toastBox" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
     <div id="toastMsg" class="px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-cyan-400/60 text-xs sm:text-sm font-bold text-white shadow-xl"></div>
   </div>
 
