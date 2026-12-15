@@ -1,5 +1,5 @@
-<#
-  SnapArcade AI — Google Play Kapalı Test için imzalı Android App Bundle (.aab)
+﻿<#
+  SnapArcade AI - Google Play Kapalı Test için imzalı Android App Bundle (.aab)
   PowerShell 5.1 uyumlu. Git gerekmez.
 
   KULLANIM (PowerShell'de):
@@ -328,7 +328,7 @@ foreach ($d in $dens.Keys) { foreach ($n in @('ic_launcher.png', 'ic_launcher_ro
 Ok "$made ikon dosyası (mdpi..xxxhdpi x legacy/round/adaptive), adaptive arka plan $bgHex, $splash açılış görseli"
 
 # =====================================================================================
-Step "5) Yükleme anahtarı (Upload Keystore) — proje DIŞINDA"
+Step "5) Yükleme anahtarı (Upload Keystore) - proje DIŞINDA"
 if (-not (Test-Path $KeysDir)) { New-Item -ItemType Directory $KeysDir | Out-Null }
 # Önceki betik sürümüyle C:\Users\mert\ altında oluşturulmuş anahtar varsa yenisini üretme, taşı
 $oldJks = Join-Path $env:USERPROFILE 'redcake-release.jks'
@@ -386,7 +386,7 @@ $cert = Run-Capture { & $keytool -printcert -jarfile $aab }
 $owner = ([regex]::Match($cert, 'Owner:\s*(.+)')).Groups[1].Value.Trim()
 $sha256 = ([regex]::Match($cert, 'SHA256:\s*([0-9A-F:]+)')).Groups[1].Value
 if ($owner -notmatch 'RedCake Studio') { Fail "İmza sertifikası beklenen değil: '$owner'" }
-Ok "İmzalı (jar verified) — sertifika: $owner"
+Ok "İmzalı (jar verified) - sertifika: $owner"
 $bt = Join-Path $env:TEMP 'bundletool-all.jar'
 if (-not (Test-Path $bt)) {
   Info "bundletool indiriliyor (Google'ın resmi aracı, yalnızca doğrulama için)..."
@@ -422,7 +422,9 @@ $perms = (Dump-Lines '/manifest/uses-permission/@android:name') -join "`n"
 $warnCount = @($script:btErr | Where-Object { $_ -match 'WARNING:' }).Count
 if ($warnCount) { Info "bundletool/JDK $warnCount WARNING satırı bastı (stderr; doğrulamayı etkilemez)" }
 if ($pkg -ne $AppId) { Fail "Paket adı '$pkg' (beklenen $AppId)" }
-if ($tsdk -ne "$TargetSdk") { Fail "targetSdk '$tsdk' (beklenen $TargetSdk)" }
+# Play şartı "en az 36": güncel Capacitor/SDK 37 üretebilir, bu da geçerlidir
+if (-not ($tsdk -match '^\d+$') -or [int]$tsdk -lt 36) { Fail "targetSdk '$tsdk' (Google Play için en az 36 olmalı)" }
+if ([int]$tsdk -ne $TargetSdk) { Info "targetSdk $tsdk (istenen $TargetSdk; Play şartı >= 36 sağlanıyor)" }
 if ($vc -ne "$VersionCode" -or $vn -ne $VersionName) { Fail "Sürüm '$vc' / '$vn' (beklenen $VersionCode / $VersionName)" }
 if ($perms -notmatch 'android\.permission\.CAMERA') { Fail "CAMERA izni paket manifestinde yok" }
 if ($perms -match 'READ_MEDIA_IMAGES') { Warn "Pakette READ_MEDIA_IMAGES var (bir eklentiden geliyor olabilir)" }
@@ -434,13 +436,13 @@ Write-Host "`n==================== TAMAM ====================" -ForegroundColor 
 Write-Host "Play Console'a yükleyeceğin dosya:" -ForegroundColor Green
 Write-Host "  $aab" -ForegroundColor White
 Write-Host "Yükleme sertifikası SHA-256: $sha256"
-Write-Host "`n!!! YÜKLEME ANAHTARI — HEMEN YEDEKLE (GitHub'a ASLA yükleme) !!!" -ForegroundColor Yellow
+Write-Host "`n!!! YÜKLEME ANAHTARI - HEMEN YEDEKLE (GitHub'a ASLA yükleme) !!!" -ForegroundColor Yellow
 Write-Host "  Klasör : $KeysDir"
 Write-Host "  Dosyalar:"
 Write-Host "    $KeystorePath"
 Write-Host "    $KeystoreProps"
 Write-Host "  Alias  : $($props['keyAlias'])"
-if ($HidePassword) { Write-Host "  Şifre  : (gizlendi) — $KeystoreProps dosyasında 'storePassword=' satırında   (depo ve anahtar şifresi aynı)" }
+if ($HidePassword) { Write-Host "  Şifre  : (gizlendi) - $KeystoreProps dosyasında 'storePassword=' satırında   (depo ve anahtar şifresi aynı)" }
 else { Write-Host "  Şifre  : $($props['storePassword'])   (depo ve anahtar şifresi aynı)" }
 if (-not $newPassword) { Write-Host "  (Bu çalıştırmada yeni anahtar üretilmedi; var olan kullanıldı.)" -ForegroundColor Gray }
 Write-Host "  Bu klasörü şifre yöneticisine + USB/bulut yedeğine kopyala." -ForegroundColor Yellow
