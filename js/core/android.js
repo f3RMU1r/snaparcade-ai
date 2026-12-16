@@ -12,6 +12,7 @@ import { currentGame, isPaused, pauseGame, resumeGame } from './engine.js';
 import { state } from './state.js';
 import { closeApiModal, closeLevelMap, closeRewardToConsole, showToast, switchTab } from '../ui/ui.js';
 import { closeCapsule, closeRoad, closeShop, isCapsuleOpen } from '../ui/shop.js';
+import { closeGarage } from '../ui/garage.js';
 import { declineContinue, isContinueOpen } from '../ui/adui.js';
 
 const EXIT_WINDOW_MS = 2000;
@@ -33,6 +34,7 @@ export function handleBack() {
   if (isContinueOpen()) { declineContinue(); return 'declineContinue'; }
   if (isCapsuleOpen()) { closeCapsule(); return 'closeCapsule'; }
   if (isOpen('shopModal')) { closeShop(); return 'closeShop'; }
+  if (isOpen('garageModal')) { closeGarage(); return 'closeGarage'; }
   if (isOpen('roadModal')) { closeRoad(); return 'closeRoad'; }
   if (isOpen('apiModal')) { closeApiModal(); return 'closeApi'; }
   if (isOpen('levelMapModal')) { closeLevelMap(); return 'closeMap'; }

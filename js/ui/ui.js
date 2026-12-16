@@ -14,6 +14,7 @@ import { cardUpgradeHTML, refreshEconomyHud } from './shop.js';
 import { afterRound, offerContinue, onRoundRewardShown } from './adui.js';
 import { noteRoundEnd } from '../core/ads.js';
 import { GAMES, GAME_IDS, MODE_LAUNCH_OPTS, MODE_TITLES, nextGameId } from '../games/registry.js';
+import { apexState, getVehicle } from '../config/apex.js';
 import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
 
 /* =========================================================================
@@ -157,7 +158,9 @@ export function renderLevelUI() {
   // Vitrin kartlarındaki "Oyna" düğmeleri seçili seviyeyi gösterir
   GAME_IDS.forEach((id) => {
     const el = document.getElementById(GAMES[id].card.playBtnId);
-    if (el) el.textContent = `▶ Oyna • Sv. ${state.selectedLevel[id]}`;
+    if (!el) return;
+    if (LEVEL_MODES.includes(id)) el.textContent = `▶ Oyna • Sv. ${state.selectedLevel[id]}`;
+    else if (id === 'apex') el.textContent = `▶ Sür • ${getVehicle(apexState().vehicle).name}`; // seviyesiz oyun: seçili araç
   });
 }
 /* ---- Vitrin oyun kartları (kayıt defterinden) ----
@@ -169,7 +172,7 @@ export function renderGameCards() {
     const g = GAMES[id], c = g.card;
     const scores = c.scores.map((sc) => `<span class="card-chip" title="${sc.label}">${sc.icon} <span id="${sc.id}">0</span></span>`).join('');
     const alt = c.altArgs
-      ? `<button data-action="launchGame" data-args='${c.altArgs}' class="arcade-btn btn-3d shrink-0 px-3.5 py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs">${c.altLabel}</button>`
+      ? `<button data-action="${c.altAction || 'launchGame'}" data-args='${c.altArgs}' class="arcade-btn btn-3d shrink-0 px-3.5 py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs">${c.altLabel}</button>`
       : '';
     return `
       <article class="game-card rounded-3xl overflow-hidden border ${c.ring} bg-slate-900/90 flex flex-col" data-game="${id}">
@@ -281,6 +284,8 @@ export function updateTopHud() {
   document.getElementById('hsSurvivor').textContent = state.highScores.survivor || 0;
   document.getElementById('hsSky').textContent = state.highScores.sky;
   document.getElementById('hsSmash').textContent = state.highScores.smash;
+  const hsA = document.getElementById('hsApex');
+  if (hsA) hsA.textContent = `${apexState().bestDist || 0}m`;
   renderLevelUI();
   refreshEconomyHud(); // 🪙/⭐ bildirim noktaları + kuşanılan unvan
 }
@@ -505,7 +510,8 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   }
 
   const goldMult = (extra.goldMult || 1) * (getLoadout().coinMul || 1); // harita kartı: altın çarpanı
-  const goldEarn = Math.round(Math.max(10, Math.round(score / 18) + (won ? 25 : 8)) * goldMult) + championBonus;
+  // goldBonus: turda toplanan altınlar (Apex Climb) — altın çarpanından geçer, 2x reklam ödülüne dahildir
+  const goldEarn = Math.round((Math.max(10, Math.round(score / 18) + (won ? 25 : 8)) + (extra.goldBonus || 0)) * goldMult) + championBonus;
   const xpEarn = Math.max(15, Math.round(score / 12) + (won ? 35 : 12)) + (championBonus ? 300 : 0);
   state.gold += goldEarn;
   state.rankXp += xpEarn;

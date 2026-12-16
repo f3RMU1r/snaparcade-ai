@@ -319,3 +319,11 @@ body .to-\[\#ffd166\] { --tw-gradient-to: var(--neon-amber) var(--tw-gradient-to
   -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
 }
 [data-fast] { touch-action: none; }
+
+/* v1.5.0: Apex Garajı */
+.g-card { padding: 9px; border-radius: 16px; background: rgba(15, 23, 42, .85); border: 1.5px solid rgba(255,255,255,.08); cursor: pointer; }
+.g-card.look { border-color: rgba(163, 230, 53, .55); }
+.g-card.on { border-color: #a3e635; }
+.g-card.locked .text-3xl { opacity: .55; }
+.g-bar { flex: 1; height: 5px; border-radius: 3px; background: #1e293b; overflow: hidden; }
+.g-bar i { display: block; height: 100%; transform-origin: left center; }

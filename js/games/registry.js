@@ -5,6 +5,8 @@ import { createPlatformerGame } from './platformer.js';
 import { createSkyGame } from './sky.js';
 import { createSmashGame } from './smash.js';
 import { createSurvivorGame } from './survivor.js';
+import { createApexGame } from './apex.js';
+import { apexState, getVehicle } from '../config/apex.js';
 
 /* =========================================================================
    OYUN KAYIT DEFTERİ: her oyun tek bir kayıtla tanıtılır.
@@ -79,6 +81,24 @@ export const GAMES = {
     launchOpts: {},
     isLevelRun: () => true,
     hints: ["Sapanı Çek-Bırak • Havadayken Dokun: 3'lü Bölünme", "Fareyle Çek-Bırak • Space: 3'lü Bölünme"]
+  },
+  // 5. oyun: seviyesiz, sonsuz mesafe yarışı; araç ve yükseltmeler Garaj'dan (js/ui/garage.js)
+  apex: {
+    card: {
+      emoji: '🏔️', short: 'Apex', title: 'Apex Climb', genre: 'Fizik Yarış', music: 'Dust Rally',
+      art: 'from-lime-300 via-amber-500 to-orange-800', accent: 'text-lime-300', ring: 'border-lime-400/40',
+      btn: 'from-lime-300 to-amber-400',
+      desc: 'Tepeleri tırman, havada takla at, yakıt bidonlarını kaçırma. Kask yere değerse tur biter!',
+      playBtnId: 'apexPlayBtn', playArgs: '["apex"]',
+      altAction: 'openGarage', altArgs: '[]', altLabel: '🔧 Garaj',
+      scores: [{ id: 'hsApex', icon: '🏁', label: 'En uzak (m)' }]
+    },
+    create: createApexGame,
+    mapTitle: '🏔️ Apex Climb',
+    hudTitle: () => `🏔️ Apex Climb • ${getVehicle(apexState().vehicle).name}`,
+    launchOpts: {},
+    isLevelRun: () => false,
+    hints: ['Sağ yarı: GAZ • Sol yarı: FREN — Havada: Gaz arkaya, Fren öne yatırır', '→ / D: Gaz • ← / A: Fren — Havada yatırarak takla at']
   }
 };
 export const GAME_IDS = Object.keys(GAMES);

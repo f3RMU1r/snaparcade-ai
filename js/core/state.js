@@ -5,12 +5,15 @@ import { LEVEL_MODES, MAX_LEVEL, clampLevel } from '../config/worlds.js';
 import { ImageStore, idbReady, imgSyncChain, isQuotaError, makePlaceholderImg, persistedImgs, setIdbReady, syncImagesToIdb, warnStorage } from './storage.js';
 import { STARTER_SPRITES, drawStarterSprite } from '../studio/studio.js';
 import { showToast, updateTopHud } from '../ui/ui.js';
+import { sanitizeApex } from '../config/apex.js';
+
 
 export const STORAGE_KEY = 'snaparcade_ai_32_state';
 // Kayıt şeması: 1 = v1.0.x (alan yok), 2 = v1.1 (seviye/yıldız), 3 = v1.2.0 (seviye rekorları + güvenli varsayılan katmanı),
 // 4 = v1.3.0 (ekonomi: kalıcı yükseltmeler, temalar, Ödül Yolu, unvanlar, kart Güç seviyesi, Füzyon Çekirdeği),
-// 5 = v1.4.0 (reklam: günlük kapsül günü + geçiş reklamı sıklık sayaçları)
-export const SCHEMA_VERSION = 5;
+// 5 = v1.4.0 (reklam: günlük kapsül günü + geçiş reklamı sıklık sayaçları),
+// 6 = v1.5.0 (Apex Climb: araçlar, garaj yükseltmeleri, mesafe rekorları)
+export const SCHEMA_VERSION = 6;
 export const BACKUP_KEY = STORAGE_KEY + '_backup';
 export const DEFAULT_QUESTS = [
   { id: 'q_play_plat', title: 'Parkur Koşucusu', desc: 'Fotoğraf Parkuru modunu 1 kez oyna', target: 1, prog: 0, gold: 40, xp: 30, claimed: false },
@@ -59,7 +62,7 @@ export let state = {
   activeMapId: 'starter_map',
   activeWeaponId: 'starter_weapon',
   colFilter: 'all',
-  highScores: { platformer: 0, arena: 0, sky: 0, smash: 0, survivor: 0 },
+  highScores: { platformer: 0, arena: 0, sky: 0, smash: 0, survivor: 0, apex: 0 },
   levelProgress: { platformer: 1, arena: 1, sky: 1, smash: 1 }, // açık en yüksek seviye (1..50)
   selectedLevel: { platformer: 1, arena: 1, sky: 1, smash: 1 }, // oynanacak seviye
   levelStars: { platformer: {}, arena: {}, sky: {}, smash: {} }, // seviye -> 1..3 yıldız
@@ -79,6 +82,8 @@ export let state = {
   capsulesOpened: 0,
   // v1.4.0 reklam (yalnızca sayaçlar; reklam kimliği/kişisel veri tutulmaz)
   ads: { dailyCapsuleDay: '', totalGames: 0, gamesSinceInterstitial: 0, lastInterstitialAt: 0 },
+  // v1.5.0 Apex Climb (araç, sahip olunanlar, araç başına 4 yükseltme, mesafe rekorları)
+  apex: null, // loadState -> sanitizeApex ile doldurulur (modül döngüsünde üst düzey çağrı yok)
   schemaVersion: SCHEMA_VERSION
 };
 // Eski kayıtlarla geriye dönük uyum: eksik/bozuk alanlar varsayılanla tamamlanır, diğer veriler korunur
@@ -171,6 +176,10 @@ export function sanitizeState() {
     gamesSinceInterstitial: Math.floor(finiteNum(ad.gamesSinceInterstitial, 0, 0, 1e9)),
     lastInterstitialAt: Math.floor(finiteNum(ad.lastInterstitialAt, 0, 0, 1e15))
   };
+  // v1.5.0 Apex Climb: eski kayıtta yok -> Arazi Buggy + 0 yükseltme; bozuk değerler sınırlanır
+  state.apex = sanitizeApex(state.apex);
+  if (!state.highScores || typeof state.highScores !== 'object') state.highScores = {};
+  state.highScores.apex = Math.floor(finiteNum(state.highScores.apex, 0, 0, 1e9));
   ensureLevelState();
   normalizeQuests();
   state.schemaVersion = SCHEMA_VERSION;

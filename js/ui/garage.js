@@ -1,0 +1,103 @@
+/* SnapArcade AI — ui/garage.js
+ * Apex Climb Garajı: 4 araç (seç / altınla kilit aç) ve seçili araç için 4 yükseltme
+ * (Motor, Süspansiyon, Lastikler, Yakıt Deposu; Lv.0-5). Mantık js/config/apex.js'te.
+ * Çubuklar yalnızca transform (scaleX) ile çizilir; oyun sırasında açılmaz.
+ */
+import { AudioManager } from '../core/audio-manager.js';
+import { launchGame } from '../core/engine.js';
+import { saveState, state } from '../core/state.js';
+import {
+  APEX_UPGRADES, APEX_UPG_MAX, VEHICLES, apexState, buyApexUpgrade, getVehicle, selectVehicle, tunedVehicle, unlockVehicle,
+  upgCost, upgLevel, vehicleBars
+} from '../config/apex.js';
+import { showToast, updateTopHud } from './ui.js';
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n).toLocaleString('tr-TR');
+let viewId = null; // garajda incelenen araç (kilitli olabilir)
+
+export function openGarage() {
+  if (state.currentTab === 'game') return;
+  viewId = apexState().vehicle;
+  AudioManager.sfx('click');
+  $('garageModal').classList.remove('hidden');
+  renderGarage();
+}
+export function closeGarage() { $('garageModal')?.classList.add('hidden'); }
+export function isGarageOpen() { const m = $('garageModal'); return !!m && !m.classList.contains('hidden'); }
+
+function bar(label, v, col) {
+  return `<div class="flex items-center gap-1.5 text-[9px] font-bold text-slate-400"><span class="w-11 shrink-0">${label}</span>
+    <span class="g-bar"><i style="transform:scaleX(${v.toFixed(3)});background:${col}"></i></span></div>`;
+}
+export function renderGarage() {
+  if (!isGarageOpen()) return;
+  const a = apexState();
+  $('garageGold').textContent = fmt(state.gold);
+  $('garageBest').textContent = fmt(a.bestDist || 0);
+  $('garageVehicles').innerHTML = VEHICLES.map((v) => {
+    const owned = a.owned.includes(v.id), on = a.vehicle === v.id, look = viewId === v.id;
+    const b = vehicleBars(v.id);
+    let btn;
+    if (on) btn = '<span class="shop-max on w-full text-center">✓ Seçili</span>';
+    else if (owned) btn = `<button data-action="garageSelect" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy w-full">Seç</button>`;
+    else btn = `<button data-action="garageUnlock" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy w-full ${state.gold >= v.cost ? '' : 'poor'}">🔓 🪙 ${fmt(v.cost)}</button>`;
+    return `<div class="g-card ${on ? 'on' : ''} ${look ? 'look' : ''} ${owned ? '' : 'locked'}" data-vehicle="${v.id}" data-action="garageView" data-args='["${v.id}"]'>
+      <div class="flex items-center justify-between"><span class="text-3xl leading-none">${v.emoji}</span>${owned ? '' : '<span class="text-[10px]">🔒</span>'}</div>
+      <div class="text-[12px] font-black text-white mt-1 truncate">${v.name}</div>
+      <div class="text-[9px] text-slate-400 leading-snug h-7 overflow-hidden">${v.desc}</div>
+      <div class="space-y-0.5 my-1.5">${bar('Hız', b.hiz, '#38bdf8')}${bar('Güç', b.guc, '#f97316')}${bar('Tutunma', b.tutunma, '#a3e635')}${bar('Yakıt', b.yakit, '#facc15')}</div>
+      ${btn}
+    </div>`;
+  }).join('');
+  const v = getVehicle(viewId || a.vehicle), owned = a.owned.includes(v.id);
+  $('garageUpgTitle').textContent = `${v.emoji} ${v.name} Yükseltmeleri`;
+  $('garageUpgrades').innerHTML = APEX_UPGRADES.map((u) => {
+    const lv = upgLevel(v.id, u.id), cost = upgCost(v.id, u.id);
+    let btn;
+    if (!owned) btn = '<span class="shop-max">🔒 Kilitli</span>';
+    else if (cost == null) btn = '<span class="shop-max">MAKS</span>';
+    else btn = `<button data-action="garageUpgrade" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">🪙 ${fmt(cost)}</button>`;
+    return `<div class="shop-row" data-upg="${u.id}">
+      <div class="text-2xl leading-none">${u.icon}</div>
+      <div class="min-w-0 flex-1">
+        <div class="text-[13px] font-black text-white">${u.name}</div>
+        <div class="text-[10px] text-slate-400">${u.per}</div>
+        <div class="mt-1 flex items-center gap-2"><span class="upg-pips">${Array.from({ length: APEX_UPG_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span><span class="text-[10px] font-bold text-slate-300">Lv. ${lv}/${APEX_UPG_MAX}</span></div>
+      </div>
+      ${btn}
+    </div>`;
+  }).join('');
+  $('garageDriveBtn').textContent = `▶ Sür • ${getVehicle(a.vehicle).name}`;
+}
+function changed() { saveState(); updateTopHud(); renderGarage(); }
+export function garageView(vid) { viewId = vid; AudioManager.sfx('click'); renderGarage(); }
+export function garageSelect(vid) {
+  if (!selectVehicle(vid)) return;
+  viewId = vid;
+  AudioManager.sfx('click');
+  showToast(`${getVehicle(vid).emoji} ${getVehicle(vid).name} seçildi`);
+  changed();
+}
+export function garageUnlock(vid) {
+  const r = unlockVehicle(vid);
+  if (!r.ok) { if (r.reason === 'altin') { AudioManager.sfx('hit'); showToast(`🪙 ${fmt(r.need)} altın daha gerekiyor`); } return; }
+  viewId = vid;
+  AudioManager.sfx('record');
+  showToast(`🔓 ${getVehicle(vid).name} açıldı ve seçildi!`);
+  changed();
+}
+export function garageUpgrade(vid, uid) {
+  const r = buyApexUpgrade(vid, uid);
+  if (!r.ok) { if (r.reason === 'altin') { AudioManager.sfx('hit'); showToast(`🪙 ${fmt(r.need)} altın daha gerekiyor`); } return; }
+  AudioManager.sfx('powerup');
+  const u = APEX_UPGRADES.find((x) => x.id === uid);
+  showToast(`${u.icon} ${getVehicle(vid).name}: ${u.name} Lv. ${r.level}`);
+  changed();
+}
+export function garageDrive() {
+  closeGarage();
+  launchGame('apex', {});
+}
+/** Test/debug: seçili aracın yükseltilmiş parametreleri */
+export const garageTuned = () => tunedVehicle();

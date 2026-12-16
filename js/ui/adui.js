@@ -35,6 +35,10 @@ export function offerContinue(finishFn) {
   if (!g || typeof g.revive !== 'function' || g.__continued || !rewardedPlacementVisible()) return false;
   pendingFinish = finishFn;
   holdGame();
+  // Oyun kendi başlığını verebilir (Apex Climb: ⛽ "Yakıtın bitti!" / 🪖 "Sürücü düştü!")
+  const tt = $('contTitle'), ti = $('contIcon');
+  if (tt) tt.textContent = g.continueTitle || 'Canın bitti!';
+  if (ti) ti.textContent = g.continueIcon || '💔';
   $('continueOverlay').classList.remove('hidden');
   startContinueCountdown(); // geri sayım çubuğu: transform scaleX 1 -> 0 (CSS geçişi)
   ensureRewarded(); // hazır değilse karar verilirken arka planda yüklenmeye başlasın
