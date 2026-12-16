@@ -120,6 +120,24 @@
     a {
       color: var(--cyan);
     }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 16px;
+      font-size: 0.9rem;
+    }
+    .data-table th, .data-table td {
+      text-align: left;
+      vertical-align: top;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .data-table th {
+      color: var(--cyan);
+      font-weight: 700;
+      background: rgba(34, 211, 238, 0.06);
+    }
+    .table-wrap { overflow-x: auto; }
     .divider {
       margin: 44px 0 36px;
       border: 0;
@@ -146,7 +164,7 @@
       <div class="brand">
         <span class="studio-badge">RedCake Studio</span>
         <h1>SnapArcade AI — Privacy Policy</h1>
-        <div class="meta">Effective Date / Yürürlük Tarihi: December 14, 2026</div>
+        <div class="meta">Effective Date / Yürürlük Tarihi: December 16, 2026 (v1.4)</div>
       </div>
       <nav class="lang-nav" aria-label="Language navigation">
         <a class="lang-btn active" href="#en">English</a>
@@ -157,7 +175,7 @@
     <!-- ENGLISH SECTION -->
     <section id="en" lang="en">
       <div class="highlight">
-        <strong>Short Summary:</strong> <strong>SnapArcade AI</strong> (developed by <strong>RedCake Studio</strong>) processes your photos and game progress <strong>100% locally on your device</strong>. We do not collect, transmit, sell, or store your personal data or camera images on any external server.
+        <strong>Short Summary:</strong> <strong>SnapArcade AI</strong> (developed by <strong>RedCake Studio</strong>) processes your photos and game progress <strong>locally on your device</strong>. RedCake Studio has no servers and no user accounts: we do not collect, store, or sell your personal data or camera images. To show ads, the App uses the <strong>Google Mobile Ads (AdMob) SDK</strong>, which collects certain device and usage data and shares it with Google (see Section 6).
       </div>
 
       <h2>1. Introduction</h2>
@@ -167,7 +185,7 @@
 
       <h2>2. Information We Do Not Collect</h2>
       <p>
-        SnapArcade AI does not require account registration, login, or personal profile information. We do not collect, request, or transmit your name, email address, phone number, precise location, contacts, or device files to our servers.
+        SnapArcade AI does not require account registration, login, or personal profile information. RedCake Studio does not operate any servers for the App and does not collect, request, or store your name, email address, phone number, precise location, contacts, or device files. The only data that leaves your device is described in Sections 5 and 6 (Google services).
       </p>
 
       <h2>3. Camera and Photo Gallery Access</h2>
@@ -176,13 +194,14 @@
       </p>
       <ul>
         <li><strong>On-Device Processing Only:</strong> All image analysis, sprite creation, and edge detection happen strictly locally on your device.</li>
-        <li><strong>No External Uploads:</strong> Your photos and generated cards are never uploaded to RedCake Studio servers or shared with any third party.</li>
+        <li><strong>No Uploads to Us:</strong> Your photos and generated cards are never uploaded to RedCake Studio and are never shared with advertising services.</li>
+        <li><strong>Optional AI Analysis (off by default):</strong> Only if you enter your own Google Gemini API key in Settings, the photo you choose to scan is sent directly from your device to Google's Gemini API over an encrypted connection to generate the card's name and description. Without a key, all analysis stays on your device. This processing is governed by Google's terms and the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>. You can remove the key in Settings at any time.</li>
         <li><strong>No Microphone Access:</strong> Game sound effects and synthwave music are generated locally; the App does not record audio or access your microphone.</li>
       </ul>
 
       <h2>4. Local Storage and Data Retention</h2>
       <p>
-        Your game progress (unlocked levels, star ratings, high scores, coins, missions, audio preferences) and custom game cards are stored strictly on your device using local storage and IndexedDB.
+        Your game progress (unlocked levels, star ratings, high scores, coins, upgrades, themes, missions, audio preferences, ad frequency counters) and custom game cards are stored strictly on your device using local storage and IndexedDB.
       </p>
       <ul>
         <li><strong>How to Delete Your Data:</strong> You can delete individual cards directly inside the App's Collection tab at any time. To remove all saved data permanently, clear the App's storage in your Android device settings or uninstall the App.</li>
@@ -192,25 +211,52 @@
       <p>
         The App is distributed via <strong>Google Play</strong>. Google Play Services may automatically collect standard technical information (such as crash diagnostics, device compatibility, or app install data) in accordance with the
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.
-        RedCake Studio does not integrate external user-tracking analytics or sell user data. If advertising services (such as Google AdMob) are added in a future update, this Privacy Policy and the Google Play Data Safety section will be updated prior to release.
+        The App also uses the <strong>Google Mobile Ads SDK (Google AdMob)</strong>, a third-party advertising service provided by Google LLC, to display ads (described in Section 6). RedCake Studio does not integrate any other analytics or user-tracking tools and does not sell user data.
       </p>
 
-      <h2>6. Children's Privacy</h2>
+      <h2>6. Advertising (Google AdMob)</h2>
       <p>
-        SnapArcade AI is intended for a general audience aged 13 and older and does not knowingly collect personal information from children under the age of 13 (or the applicable age of digital consent in your country). Because all photos and progress stay exclusively on the user's device, no personal data is transmitted to us. If you believe a child has provided personal information to us via email support, please contact us so we can promptly delete it.
+        The App uses the <strong>Google Mobile Ads (AdMob) SDK</strong> to show <strong>optional rewarded ads</strong> (for example, "watch an ad to continue" or "2x coins") and occasional <strong>interstitial ads</strong> between games. The App does not show banner ads. Google's use of data is described in the
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
+        and at <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">How Google uses information from sites or apps that use its services</a>.
       </p>
+      <p><strong>Data collected and shared with Google through the AdMob SDK:</strong></p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Data type</th><th>Examples</th><th>Purposes</th></tr></thead>
+          <tbody>
+            <tr><td>Approximate location</td><td>Derived from your IP address (not GPS)</td><td>Advertising, fraud prevention &amp; security, analytics</td></tr>
+            <tr><td>App interactions</td><td>Ad impressions, ad clicks, and ad-related app activity</td><td>Advertising, analytics, fraud prevention &amp; security</td></tr>
+            <tr><td>Crash logs &amp; diagnostics</td><td>SDK crash logs, ad loading and performance data</td><td>Analytics, fraud prevention &amp; security, ad delivery</td></tr>
+            <tr><td>Device or other IDs</td><td>Google Advertising ID (AAID)</td><td>Advertising (including personalized ads where permitted), analytics, fraud prevention &amp; security</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>Purposes:</strong> This data is used to serve and measure ads, for analytics, and for fraud prevention and security. RedCake Studio does not receive this data in a form that identifies you and does not combine it with any other data.</li>
+        <li><strong>Encryption in transit:</strong> Data sent by the AdMob SDK is transmitted over encrypted connections (HTTPS/TLS).</li>
+        <li><strong>No storage by us:</strong> The App does not have user accounts, and RedCake Studio does not store personal data on its own servers.</li>
+        <li><strong>Consent (EEA, UK, Switzerland and other required regions):</strong> Where required, the App shows Google's consent form (Google User Messaging Platform) before requesting ads. You can review or change your choices at any time in the App under <strong>⚙️ Settings → Privacy and Ad Preferences</strong>.</li>
+        <li><strong>Your controls on Android:</strong> You can reset or delete your Advertising ID, or opt out of personalized ads, in your device settings: <strong>Settings → Google → Ads</strong> ("Reset advertising ID", "Delete advertising ID", or "Opt out of Ads Personalization", depending on your Android version). Rewarded ads are always optional; you can play the whole game without watching them.</li>
+        <li><strong>Offline:</strong> If your device is offline, no ads are requested and no ad data is sent.</li>
+      </ul>
 
-      <h2>7. Security</h2>
+      <h2>7. Children's Privacy</h2>
       <p>
-        Because we do not transmit or store your photos or gameplay data on external servers, the security of your saved game content relies on your device's built-in operating system protections.
+        SnapArcade AI is intended for a general audience aged 13 and older and does not knowingly collect personal information from children under the age of 13 (or the applicable age of digital consent in your country). Photos and game progress stay on the user's device and no personal data is transmitted to us; advertising data is handled by Google as described in Section 6. If you believe a child has provided personal information to us via email support, please contact us so we can promptly delete it.
       </p>
 
-      <h2>8. Changes to This Privacy Policy</h2>
+      <h2>8. Security</h2>
+      <p>
+        Your photos and gameplay data are stored on your device, so their security relies on your device's built-in operating system protections. All data that leaves the device (Google AdMob requests and, only if you enable it, Gemini API requests) is sent over encrypted HTTPS/TLS connections.
+      </p>
+
+      <h2>9. Changes to This Privacy Policy</h2>
       <p>
         We may update this Privacy Policy from time to time to reflect new features or legal requirements. Any updates will be posted on this page with an updated effective date.
       </p>
 
-      <h2>9. Contact Us</h2>
+      <h2>10. Contact Us</h2>
       <div class="contact-box">
         <p style="margin: 0;">
           If you have any questions or requests regarding this Privacy Policy, please contact <strong>RedCake Studio</strong>:<br />
@@ -225,7 +271,7 @@
     <!-- TURKISH SECTION -->
     <section id="tr" lang="tr">
       <div class="highlight">
-        <strong>Kısa Özet:</strong> <strong>RedCake Studio</strong> tarafından geliştirilen <strong>SnapArcade AI</strong>, çektiğiniz fotoğrafları ve oyun ilerlemenizi <strong>%100 cihazınız üzerinde yerel olarak</strong> işler. Kişisel verilerinizi veya kamera görüntülerinizi hiçbir harici sunucuya göndermeyiz, toplamayız ve satmayız.
+        <strong>Kısa Özet:</strong> <strong>RedCake Studio</strong> tarafından geliştirilen <strong>SnapArcade AI</strong>, çektiğiniz fotoğrafları ve oyun ilerlemenizi <strong>cihazınız üzerinde yerel olarak</strong> işler. RedCake Studio'nun sunucusu ve kullanıcı hesabı sistemi yoktur: kişisel verilerinizi veya kamera görüntülerinizi toplamaz, saklamaz ve satmayız. Uygulama reklam göstermek için <strong>Google Mobile Ads (AdMob) SDK</strong>'sını kullanır; bu SDK bazı cihaz ve kullanım verilerini toplar ve Google ile paylaşır (bkz. Bölüm 6).
       </div>
 
       <h2>1. Giriş</h2>
@@ -235,7 +281,7 @@
 
       <h2>2. Toplamadığımız Bilgiler</h2>
       <p>
-        SnapArcade AI herhangi bir üyelik, hesap açma veya giriş işlemi gerektirmez. Adınız, e-posta adresiniz, telefon numaranız, konum bilginiz, rehberiniz veya cihaz dosyalarınız tarafımızca toplanmaz ve sunucularımıza aktarılmaz.
+        SnapArcade AI herhangi bir üyelik, hesap açma veya giriş işlemi gerektirmez. RedCake Studio, Uygulama için herhangi bir sunucu işletmez; adınız, e-posta adresiniz, telefon numaranız, hassas konumunuz, rehberiniz veya cihaz dosyalarınız tarafımızca toplanmaz ve saklanmaz. Cihazınızdan çıkan tek veriler Bölüm 5 ve 6'da (Google hizmetleri) açıklanmıştır.
       </p>
 
       <h2>3. Kamera ve Fotoğraf Galerisi Erişimi</h2>
@@ -244,13 +290,14 @@
       </p>
       <ul>
         <li><strong>Yalnızca Cihaz İçi İşleme:</strong> Tüm görsel işleme, kart oluşturma ve platform analizi tamamen cihazınızda yerel olarak yapılır.</li>
-        <li><strong>Harici Sunucuya Yükleme Yoktur:</strong> Fotoğraflarınız ve oluşturduğunuz kartlar asla RedCake Studio sunucularına veya üçüncü taraflara gönderilmez.</li>
+        <li><strong>Bize Yükleme Yoktur:</strong> Fotoğraflarınız ve oluşturduğunuz kartlar asla RedCake Studio'ya gönderilmez ve reklam hizmetleriyle paylaşılmaz.</li>
+        <li><strong>İsteğe Bağlı Yapay Zekâ Analizi (varsayılan olarak kapalı):</strong> Yalnızca Ayarlar'a kendi Google Gemini API anahtarınızı girerseniz, taramak için seçtiğiniz fotoğraf kartın adını ve açıklamasını üretmek üzere cihazınızdan doğrudan Google'ın Gemini API'sine şifreli bağlantıyla gönderilir. Anahtar girilmezse tüm analiz cihazınızda kalır. Bu işleme Google'ın koşullarına ve <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Gizlilik Politikası</a>'na tabidir. Anahtarı istediğiniz zaman Ayarlar'dan silebilirsiniz.</li>
         <li><strong>Mikrofon Erişimi Yoktur:</strong> Oyun müzikleri ve efektleri cihaz içinde sentezlenir; uygulama ses kaydı almaz ve mikrofonunuza erişmez.</li>
       </ul>
 
       <h2>4. Yerel Depolama ve Verilerin Silinmesi</h2>
       <p>
-        Oyun ilerlemeniz (açılan seviyeler, yıldızlar, yüksek skorlar, altınlar, görevler, ses ayarları) ve oluşturduğunuz özel kartlar yalnızca cihazınızdaki yerel depolama (Local Storage ve IndexedDB) alanında saklanır.
+        Oyun ilerlemeniz (açılan seviyeler, yıldızlar, yüksek skorlar, altınlar, yükseltmeler, temalar, görevler, ses ayarları, reklam sıklığı sayaçları) ve oluşturduğunuz özel kartlar yalnızca cihazınızdaki yerel depolama (Local Storage ve IndexedDB) alanında saklanır.
       </p>
       <ul>
         <li><strong>Verilerinizi Nasıl Silebilirsiniz?</strong> Oluşturduğunuz kartları istediğiniz zaman Uygulama içindeki Koleksiyon sekmesinden silebilirsiniz. Tüm oyun verilerini kalıcı olarak kaldırmak için Android cihaz ayarlarından uygulama verilerini temizleyebilir veya Uygulamayı kaldırabilirsiniz.</li>
@@ -260,25 +307,52 @@
       <p>
         Uygulama <strong>Google Play</strong> üzerinden dağıtılır. Google Play Hizmetleri, çökme raporları veya cihaz uyumluluğu gibi standart teknik verileri
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Gizlilik Politikası</a>
-        kapsamında otomatik olarak işleyebilir. RedCake Studio harici kullanıcı takip aracı kullanmaz ve veri satmaz. İlerideki güncellemelerde reklam hizmetleri (ör. Google AdMob) eklenirse, yayın öncesinde bu Gizlilik Politikası ve Google Play Veri Güvenliği bölümü güncellenecektir.
+        kapsamında otomatik olarak işleyebilir. Uygulama ayrıca reklam göstermek için Google LLC tarafından sağlanan üçüncü taraf reklam hizmeti <strong>Google Mobile Ads SDK (Google AdMob)</strong>'u kullanır (Bölüm 6). RedCake Studio bunun dışında herhangi bir analiz veya kullanıcı takip aracı kullanmaz ve veri satmaz.
       </p>
 
-      <h2>6. Çocukların Gizliliği</h2>
+      <h2>6. Reklamlar (Google AdMob)</h2>
       <p>
-        SnapArcade AI, 13 yaş ve üzeri genel kitleye yöneliktir ve 13 yaşından küçük çocuklardan bilerek kişisel veri toplamaz. Tüm fotoğraflar ve oyun kayıtları yalnızca kullanıcının cihazında kaldığından tarafımıza hiçbir kişisel veri iletilmez. Destek e-postası yoluyla bir çocuğa ait kişisel verinin iletildiğini düşünüyorsanız lütfen bizimle iletişime geçin; ilgili ileti derhal silinecektir.
+        Uygulama, <strong>isteğe bağlı ödüllü reklamlar</strong> (ör. "reklam izle ve devam et", "2x altın") ve oyunlar arasında seyrek <strong>geçiş reklamları</strong> göstermek için <strong>Google Mobile Ads (AdMob) SDK</strong>'sını kullanır. Uygulamada banner reklam yoktur. Google'ın verileri nasıl kullandığı
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Gizlilik Politikası</a>'nda
+        ve <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">Google'ın, hizmetlerini kullanan site ve uygulamalardaki bilgileri nasıl kullandığı</a> sayfasında açıklanmıştır.
       </p>
+      <p><strong>AdMob SDK aracılığıyla toplanan ve Google ile paylaşılan veriler:</strong></p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Veri türü</th><th>Örnek</th><th>Amaç</th></tr></thead>
+          <tbody>
+            <tr><td>Yaklaşık konum</td><td>IP adresinden çıkarılır (GPS kullanılmaz)</td><td>Reklam, sahtekârlığı önleme ve güvenlik, analiz</td></tr>
+            <tr><td>Uygulama etkileşimleri</td><td>Reklam gösterimleri, reklam tıklamaları ve reklamla ilgili uygulama işlemleri</td><td>Reklam, analiz, sahtekârlığı önleme ve güvenlik</td></tr>
+            <tr><td>Kilitlenme günlükleri ve teşhis verileri</td><td>SDK kilitlenme kayıtları, reklam yükleme ve performans verileri</td><td>Analiz, sahtekârlığı önleme ve güvenlik, reklam sunumu</td></tr>
+            <tr><td>Cihaz veya diğer kimlikler</td><td>Google Reklam Kimliği (Advertising ID)</td><td>Reklam (izin verilen yerlerde kişiselleştirilmiş reklam dahil), analiz, sahtekârlığı önleme ve güvenlik</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>Kullanım amaçları:</strong> Bu veriler reklam sunumu ve ölçümü, analiz ile sahtekârlığı önleme ve güvenlik amaçlarıyla kullanılır. RedCake Studio bu verileri sizi tanımlayacak biçimde almaz ve başka verilerle birleştirmez.</li>
+        <li><strong>Aktarım sırasında şifreleme:</strong> AdMob SDK'sının gönderdiği veriler şifreli bağlantılar (HTTPS/TLS) üzerinden iletilir.</li>
+        <li><strong>Tarafımızca saklama yoktur:</strong> Uygulamada kullanıcı hesabı yoktur ve RedCake Studio kendi sunucularında kişisel veri saklamaz.</li>
+        <li><strong>Onay (AEA, Birleşik Krallık, İsviçre ve gerekli diğer bölgeler):</strong> Gerekli olduğu yerlerde Uygulama, reklam istemeden önce Google'ın onay formunu (Google User Messaging Platform) gösterir. Tercihlerinizi istediğiniz zaman Uygulama içinde <strong>⚙️ Ayarlar → Gizlilik ve Reklam Tercihleri</strong> bölümünden gözden geçirebilir veya değiştirebilirsiniz.</li>
+        <li><strong>Android'deki kontrolleriniz:</strong> Reklam Kimliğinizi sıfırlayabilir, silebilir veya kişiselleştirilmiş reklamları devre dışı bırakabilirsiniz: <strong>Ayarlar → Google → Reklamlar</strong> (Android sürümünüze göre "Reklam kimliğini sıfırla", "Reklam kimliğini sil" veya "Reklam kişiselleştirmeyi devre dışı bırak"). Ödüllü reklamlar her zaman isteğe bağlıdır; oyunun tamamı reklam izlemeden oynanabilir.</li>
+        <li><strong>Çevrimdışı:</strong> Cihazınız internete bağlı değilse reklam istenmez ve reklam verisi gönderilmez.</li>
+      </ul>
 
-      <h2>7. Güvenlik</h2>
+      <h2>7. Çocukların Gizliliği</h2>
       <p>
-        Fotoğraflarınız ve oyun verileriniz harici sunuculara aktarılmadığı için verilerinizin güvenliği cihazınızın işletim sistemi tarafından sağlanan korumaya dayanır.
+        SnapArcade AI, 13 yaş ve üzeri genel kitleye yöneliktir ve 13 yaşından küçük çocuklardan bilerek kişisel veri toplamaz. Fotoğraflar ve oyun kayıtları kullanıcının cihazında kalır ve tarafımıza hiçbir kişisel veri iletilmez; reklam verileri Bölüm 6'da açıklandığı şekilde Google tarafından işlenir. Destek e-postası yoluyla bir çocuğa ait kişisel verinin iletildiğini düşünüyorsanız lütfen bizimle iletişime geçin; ilgili ileti derhal silinecektir.
       </p>
 
-      <h2>8. Politika Değişiklikleri</h2>
+      <h2>8. Güvenlik</h2>
+      <p>
+        Fotoğraflarınız ve oyun verileriniz cihazınızda saklandığından güvenlikleri cihazınızın işletim sistemi korumalarına dayanır. Cihazdan çıkan tüm veriler (Google AdMob istekleri ve yalnızca siz etkinleştirirseniz Gemini API istekleri) şifreli HTTPS/TLS bağlantıları üzerinden gönderilir.
+      </p>
+
+      <h2>9. Politika Değişiklikleri</h2>
       <p>
         Yeni özellikler veya yasal gereklilikler doğrultusunda bu Gizlilik Politikası zaman zaman güncellenebilir. Güncellemeler yeni yürürlük tarihiyle birlikte bu sayfada yayınlanır.
       </p>
 
-      <h2>9. İletişim</h2>
+      <h2>10. İletişim</h2>
       <div class="contact-box">
         <p style="margin: 0;">
           Bu Gizlilik Politikası hakkında sorularınız veya talepleriniz için <strong>RedCake Studio</strong> ile iletişime geçebilirsiniz:<br />
