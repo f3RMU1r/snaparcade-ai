@@ -11,6 +11,8 @@ import { getLoadout } from '../core/loadout.js';
 import { Run } from '../core/run.js';
 import { cardUpg } from '../core/economy.js';
 import { cardUpgradeHTML, refreshEconomyHud } from './shop.js';
+import { afterRound, offerContinue, onRoundRewardShown } from './adui.js';
+import { noteRoundEnd } from '../core/ads.js';
 import { GAMES, GAME_IDS, MODE_LAUNCH_OPTS, MODE_TITLES, nextGameId } from '../games/registry.js';
 import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
 
@@ -447,6 +449,11 @@ export function renderConsoleLoadout() {
 export let rewardAction = { type: 'replay' };
 // extra: { stars: 1..3 (seviyeli galibiyette), goldMult: Boss çarpanı }
 export function finishGame(won, score, modeName, subtitle, extra = {}) {
+  // Can bitti: ödüllü reklam hazırsa "Reklam İzle ve Devam Et" teklifi (oyun başına 1 kez); bitiş ertelenir
+  if (!won && offerContinue(() => finishGameNow(won, score, modeName, subtitle, extra))) return;
+  finishGameNow(won, score, modeName, subtitle, extra);
+}
+function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   // Faz 3: tur özeti (en yüksek kombo, rekor) alt başlığa eklenir; son puan rekor kontrolünden geçer
   Run.setScore(score);
   {
@@ -525,6 +532,8 @@ export function finishGame(won, score, modeName, subtitle, extra = {}) {
   document.getElementById('rewSub').textContent = subtitle || 'Ödüllerin hesabına eklendi.';
   document.getElementById('rewScore').textContent = score;
   document.getElementById('rewGold').textContent = `+${goldEarn}`;
+  noteRoundEnd();                 // reklam sıklığı sayaçları
+  onRoundRewardShown(goldEarn);   // "🎬 2x Altın" (reklam hazırsa)
   document.getElementById('rewXp').textContent = `+${xpEarn}`;
   if (hero) {
     document.getElementById('rewHeroName').textContent = hero.name;
@@ -577,11 +586,16 @@ export function rewardMainAction() {
     replayGame();
   }
 }
+// Oyun sonu "Tekrar Oyna" / "Menü": sıklık kuralı uygunsa önce geçiş reklamı (yoksa anında devam)
 export function replayGame() {
-  document.getElementById('rewardModal').classList.add('hidden');
-  launchGame(state.lastMode, state.lastOpts);
+  afterRound(() => {
+    document.getElementById('rewardModal').classList.add('hidden');
+    launchGame(state.lastMode, state.lastOpts);
+  });
 }
 export function closeRewardToConsole() {
-  document.getElementById('rewardModal').classList.add('hidden');
-  switchTab('console');
+  afterRound(() => {
+    document.getElementById('rewardModal').classList.add('hidden');
+    switchTab('console');
+  });
 }

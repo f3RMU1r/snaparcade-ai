@@ -419,9 +419,14 @@ export function createPlatformerGame(W, H, opts = {}) {
     },
     __player() { return { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, jumps: pl.jumps, dashTimer: pl.dashTimer, dashCd: pl.dashCd, onGround: pl.onGround }; },
     __testWin() { stars.forEach((s) => { s.got = true; }); pl.x = portal.x - pl.w / 2; pl.y = portal.y - pl.h / 2; pl.vy = 0; },
+    // Reklamla devam: 2 can, 2.5 sn dokunulmazlık, fırtına oyuncunun altına geri çekilir
+    revive() {
+      pl.hp = 2; pl.inv = 2.5; pl.vy = -200;
+      stormY = Math.max(stormY, pl.y + pl.h + 220);
+    },
+    __hp() { return pl.hp; },
     // Faz 3 test kancaları
     __hurt() { return hurt('test'); },
-    __hp() { return pl.hp; },
     __score() { return score; },
     __star() { const s = stars.filter((q) => !q.got).sort((a, b) => Math.hypot(b.x - portal.x, b.y - portal.y) - Math.hypot(a.x - portal.x, a.y - portal.y))[0]; if (!s) return false; pl.x = s.x - pl.w / 2; pl.y = s.y - pl.h / 2; pl.vy = 0; return true; },
     __spawnEnemy() { const p = statics.filter((q) => !q.moving).sort((a, b) => b.w - a.w)[0]; enemies.push({ x: p.x + 4, y: p.y - 24, vx: 0, minX: p.x, maxX: p.x + p.w - 26, alive: true }); return enemies.length; },

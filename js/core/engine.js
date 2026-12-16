@@ -7,6 +7,7 @@ import { isAudioMixerOpen } from './audio.js';
 import { AudioManager } from './audio-manager.js';
 import { Juice, tint } from './juice.js';
 import { Run } from './run.js';
+import { newRound } from './ads.js';
 import { hideLoadoutBadge, showLoadoutBadge, startLoadout } from './loadout.js';
 import { getActiveMap, state } from './state.js';
 import { getCardImage, whenImageReady } from './storage.js';
@@ -171,6 +172,7 @@ export function stopGameLoop() {
   hideCtrlHint();
   document.getElementById('upgradeOverlay')?.classList.add('hidden');
   ParticlePool.clear();
+  holdContinue = false;
   Juice.reset();
   hideLoadoutBadge();
   resetInputs();
@@ -300,6 +302,27 @@ export function setHudText(id, text) {
    Döngü tamamen durur (rAF iptal: pil/ısı dostu), son kare ekranda kalır. Müzik AudioManager'da çalmaya devam eder. */
 export let paused = false;
 export function isPaused() { return paused; }
+// Reklamla devam teklifi: oyun donar (duraklatma menüsü açılmaz), karar verilene kadar ESC/geri tuşu devam ettiremez
+let holdContinue = false;
+export const isHeld = () => holdContinue;
+export function holdGame() {
+  if (!currentGame) return;
+  holdContinue = true;
+  paused = true;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  resetInputs();
+  currentGame.onBlur?.();
+}
+export function releaseGame() {
+  if (!currentGame) return;
+  holdContinue = false;
+  paused = false;
+  document.getElementById('pauseOverlay')?.classList.add('hidden');
+  resetInputs();
+  lastTime = performance.now();
+  accumulator = 0;
+  if (!rafId) rafId = requestAnimationFrame(mainLoop);
+}
 export function pauseGame() {
   if (!currentGame || paused) return;
   paused = true;
@@ -311,7 +334,7 @@ export function pauseGame() {
   AudioManager.sfx('click');
 }
 export function resumeGame() {
-  if (!currentGame || !paused) return;
+  if (!currentGame || !paused || holdContinue) return;
   paused = false;
   document.getElementById('pauseOverlay')?.classList.add('hidden');
   resetInputs();
@@ -361,6 +384,7 @@ export async function launchGame(mode, opts = {}) {
   // Oyunlar mantıksal (CSS) pikselde kurulur; piksel tamponu boyutu (dpr) fiziği etkilemez
   const LW = canvasCss.w, LH = canvasCss.h;
   // Ekipman bonusları + tur yöneticisi (tempo, ateş dalgası, kombo, güçlendirme, rekor) oyun kurulmadan önce hazır
+  newRound(); // reklam: yeni tur (bu turda ödüllü izlenmedi)
   const loadout = startLoadout();
   Run.start(mode, { best: bestScoreFor(mode, level), loadout });
   Run.hudX = LW / 2;

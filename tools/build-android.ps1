@@ -11,7 +11,8 @@
     0) Ön kontrol: proje, Node/npx, JDK (JAVA_HOME), Android SDK
     1) www/ temiz kurulur + npx cap sync android + public/ ile birebir karşılaştırma
     2) targetSdk 36, compileSdk >= 36, applicationId, versionCode 1, versionName "1.0.0", release imzası
-    3) AndroidManifest: CAMERA + camera özelliği (required=false); galeri izni eklenmez
+    3) AndroidManifest: CAMERA + camera özelliği (required=false); galeri izni eklenmez;
+       AdMob APPLICATION_ID meta-data + AD_ID izni (tekrarsız); @capacitor/app + @capacitor-community/admob kurulur
     4) İkon: legacy + yuvarlak + adaptive (mipmap-*), açılış ekranı da ikonla değişir
     5) Yükleme anahtarı: C:\Users\mert\redcake-keys\redcake-release.jks + keystore.properties
     6) gradlew bundleRelease -> imza / paket adı / targetSdk / sürüm doğrulaması, Explorer'da açılır
@@ -136,18 +137,24 @@ Ok "capacitor.config.json: '$($cfg.appName)' / $($cfg.appId) / webDir=www"
 if (Test-Path 'www') { Remove-Item 'www' -Recurse -Force }
 New-Item -ItemType Directory 'www' | Out-Null
 foreach ($i in @('index.html', 'privacy.html', 'css', 'js', 'fonts')) { if (Test-Path $i) { Copy-Item $i -Destination 'www' -Recurse } }
-# Android geri tuşu için @capacitor/app eklentisi (sürüm, @capacitor/core ana sürümüyle aynı). Kuruluysa atlanır.
-$pkg = (Read-Utf8 'package.json') | ConvertFrom-Json
-$hasApp = $pkg.dependencies -and ($pkg.dependencies.PSObject.Properties.Name -contains '@capacitor/app')
-if (-not $hasApp) {
-  $coreVer = (& node -p "require('@capacitor/core/package.json').version" 2>$null)
-  $coreMajor = [regex]::Match([string]$coreVer, '^(\d+)').Groups[1].Value
-  if (-not $coreMajor) { Fail "@capacitor/core sürümü okunamadı (npm install çalıştırıldı mı?)" }
-  Info "@capacitor/app@^$coreMajor kuruluyor (geri tuşu: duraklat / kapat / çift basışla çık)..."
-  & npm install "@capacitor/app@^$coreMajor" --save --no-fund --no-audit
-  if ($LASTEXITCODE -ne 0) { Fail "npm install @capacitor/app başarısız (çıkış kodu $LASTEXITCODE)" }
-  Ok "@capacitor/app@^$coreMajor kuruldu"
-} else { Ok "@capacitor/app zaten kurulu" }
+# Yerel eklentiler, @capacitor/core ana sürümüyle eşleşen sürümle kurulur (kuruluysa atlanır):
+#   @capacitor/app                -> Android geri tuşu (duraklat / kapat / çift basışla çık)
+#   @capacitor-community/admob    -> ödüllü + geçiş reklamları ve UMP gizlilik onayı (banner yok)
+$coreVer = (& node -p "require('@capacitor/core/package.json').version" 2>$null)
+$coreMajor = [regex]::Match([string]$coreVer, '^(\d+)').Groups[1].Value
+if (-not $coreMajor) { Fail "@capacitor/core sürümü okunamadı (npm install çalıştırıldı mı?)" }
+Info "@capacitor/core $coreVer (ana sürüm $coreMajor)"
+function Ensure-Plugin([string]$name, [string]$why) {
+  $pkg = (Read-Utf8 'package.json') | ConvertFrom-Json
+  $has = $pkg.dependencies -and ($pkg.dependencies.PSObject.Properties.Name -contains $name)
+  if ($has) { Ok "$name zaten kurulu ($why)"; return }
+  Info "$name@^$coreMajor kuruluyor ($why)..."
+  & npm install "$name@^$coreMajor" --save --no-fund --no-audit
+  if ($LASTEXITCODE -ne 0) { Fail "npm install $name@^$coreMajor başarısız (çıkış kodu $LASTEXITCODE). Capacitor $coreMajor ile uyumlu sürüm yayımlanmamış olabilir." }
+  Ok "$name@^$coreMajor kuruldu"
+}
+Ensure-Plugin '@capacitor/app' 'geri tuşu'
+Ensure-Plugin '@capacitor-community/admob' 'AdMob ödüllü/geçiş reklamı + UMP'
 Info "npx cap sync android çalışıyor..."
 & npx cap sync android
 if ($LASTEXITCODE -ne 0) { Fail "npx cap sync android başarısız (çıkış kodu $LASTEXITCODE)" }
@@ -179,8 +186,15 @@ if ($TargetSdk -lt 36) { Fail "Google Play yeni uygulamalarda targetSdk >= 36 is
 $compile = [Math]::Max($TargetSdk, $curC)
 $t = $t -replace 'compileSdkVersion\s*=\s*\d+', "compileSdkVersion = $compile"
 $t = $t -replace 'targetSdkVersion\s*=\s*\d+', "targetSdkVersion = $TargetSdk"
+# AdMob (Google Mobile Ads Next-Gen SDK) en az API 24 ister; 26 altında Java 8+ desugaring zorunlu olur.
+# Desugaring eklemek yerine minSdk 26'ya çekilir (yalnızca daha düşükse; daha yüksekse dokunulmaz).
+$curM = [int]([regex]::Match($t, 'minSdkVersion\s*=\s*(\d+)').Groups[1].Value)
+if ($curM -gt 0 -and $curM -lt 26) {
+  $t = $t -replace 'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 26'
+  Info "minSdkVersion $curM -> 26 (AdMob Next-Gen SDK; Android 8.0 ve üstü)"
+}
 Write-Utf8 $vg $t
-Ok "variables.gradle: compileSdkVersion = $compile, targetSdkVersion = $TargetSdk (önce: $curC / $curT)"
+Ok "variables.gradle: compileSdkVersion = $compile, targetSdkVersion = $TargetSdk (önce: $curC / $curT), minSdk >= 26"
 if ($compile -ne 36) { Info "compileSdk $compile kaldı (Capacitor şablonu); targetSdk istediğin gibi $TargetSdk." }
 
 $bg = 'android\app\build.gradle'
@@ -259,11 +273,28 @@ if ($t -notmatch 'android\.permission\.CAMERA"') { $add += '    <uses-permission
 if ($t -notmatch 'android\.hardware\.camera"') { $add += '    <uses-feature android:name="android.hardware.camera" android:required="false" />' }
 # Dokunuş titreşimi (navigator.vibrate) için; normal izin, kullanıcıya sorulmaz
 if ($t -notmatch 'android\.permission\.VIBRATE"') { $add += '    <uses-permission android:name="android.permission.VIBRATE" />' }
+# AdMob: reklam kimliği izni (Android 13+ için gerekli)
+if ($t -notmatch 'com\.google\.android\.gms\.permission\.AD_ID"') { $add += '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />' }
 if ($add.Count) { $pos = $t.LastIndexOf('</manifest>'); $t = $t.Insert($pos, ($add -join "`n") + "`n") }
 # Donanım hızlandırma (WebView canvas için): <application> üzerinde açıkça true
 if ($t -match 'android:hardwareAccelerated="false"') { $t = $t -replace 'android:hardwareAccelerated="false"', 'android:hardwareAccelerated="true"' }
 elseif ($t -notmatch 'android:hardwareAccelerated="true"') { $t = ([regex]'<application\b').Replace($t, '<application' + "`n        android:hardwareAccelerated=`"true`"", 1) }
+# AdMob uygulama kimliği: <application> içinde tek bir meta-data (varsa değeri güncellenir, iki kez eklenmez)
+$admobAppId = 'ca-app-pub-6832110583035636~1807552321'
+$metaRx = '<meta-data\s+android:name="com\.google\.android\.gms\.ads\.APPLICATION_ID"\s+android:value="[^"]*"\s*/>'
+if ($t -match $metaRx) {
+  $t = [regex]::Replace($t, $metaRx, "<meta-data android:name=`"com.google.android.gms.ads.APPLICATION_ID`" android:value=`"$admobAppId`"/>")
+} elseif ($t -match 'com\.google\.android\.gms\.ads\.APPLICATION_ID') {
+  Fail "Manifest'te farklı biçimde bir AdMob APPLICATION_ID meta-data'sı var; elle kontrol et (iki kez eklenmedi)"
+} else {
+  $pos = $t.LastIndexOf('</application>')
+  if ($pos -lt 0) { Fail "Manifest'te </application> bulunamadı" }
+  $t = $t.Insert($pos, "    <meta-data android:name=`"com.google.android.gms.ads.APPLICATION_ID`" android:value=`"$admobAppId`"/>`n    ")
+}
 Write-Utf8 $mf $t
+if (([regex]::Matches($t, 'com\.google\.android\.gms\.ads\.APPLICATION_ID')).Count -ne 1) { Fail "Manifest: AdMob APPLICATION_ID tam olarak bir kez olmalı" }
+if ($t -notmatch 'com\.google\.android\.gms\.permission\.AD_ID"') { Fail "Manifest: AD_ID izni doğrulanamadı" }
+Ok "AdMob: APPLICATION_ID meta-data (1 kez) + AD_ID izni"
 if ($t -match 'READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE') { Warn "Manifest'te galeri okuma izni var; gerekmiyor, silmen önerilir" }
 if (($t -notmatch 'android\.permission\.CAMERA"') -or ($t -notmatch 'android\.hardware\.camera" android:required="false"')) { Fail "Manifest doğrulanamadı" }
 if ($t -notmatch '<application[^>]*android:hardwareAccelerated="true"') { Fail "Manifest: <application> üzerinde hardwareAccelerated=true doğrulanamadı" }
@@ -440,6 +471,10 @@ if ([int]$tsdk -ne $TargetSdk) { Info "targetSdk $tsdk (istenen $TargetSdk; Play
 if ($vc -ne "$VersionCode" -or $vn -ne $VersionName) { Fail "Sürüm '$vc' / '$vn' (beklenen $VersionCode / $VersionName)" }
 if ($perms -notmatch 'android\.permission\.CAMERA') { Fail "CAMERA izni paket manifestinde yok" }
 if ($perms -match 'READ_MEDIA_IMAGES') { Warn "Pakette READ_MEDIA_IMAGES var (bir eklentiden geliyor olabilir)" }
+if ($perms -notmatch 'com\.google\.android\.gms\.permission\.AD_ID') { Fail "AD_ID izni paket manifestinde yok" }
+$metas = (Dump-Lines '/manifest/application/meta-data/@android:name') -join "`n"
+if ($metas -notmatch 'com\.google\.android\.gms\.ads\.APPLICATION_ID') { Fail "AdMob APPLICATION_ID meta-data'sı paket manifestinde yok" }
+Ok "AdMob: APPLICATION_ID meta-data ve AD_ID izni pakette"
 Ok "Paket: $pkg | targetSdk: $tsdk | minSdk: $msdk | versionCode: $vc | versionName: $vn"
 Ok ("İzinler: " + (($perms -split "`n" | ForEach-Object { $_.Trim() -replace 'android\.permission\.', '' }) -join ', '))
 

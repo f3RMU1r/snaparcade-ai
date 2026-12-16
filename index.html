@@ -46,7 +46,7 @@
           <span id="hudTrackBadge" class="hidden md:inline max-w-[115px] truncate text-[11px] text-cyan-200">Neon Chillwave</span>
         </button>
         <!-- Gemini API / ayarlar -->
-        <button data-action="openApiModal" title="Gemini AI Ayarları" aria-label="Ayarlar" class="arcade-btn w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm">⚙️</button>
+        <button data-action="openApiModal" title="Ayarlar" aria-label="Ayarlar" class="arcade-btn w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm">⚙️</button>
         <!-- Live FPS/ms Pill Badge -->
         <span id="topFpsBadge" class="hidden lg:inline-flex items-center px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-emerald-500/40 text-[11px] font-mono text-emerald-300">60 FPS • 16.6ms</span>
       </div>
@@ -450,6 +450,18 @@
     </div>
   </div>
 
+  <!-- Can bitti: ödüllü reklamla devam (oyun başına 1 kez, 8 sn içinde karar; yoksa tur biter) -->
+  <div id="continueOverlay" class="hidden fixed inset-0 z-[55] flex items-center justify-center p-5 bg-slate-950/80">
+    <div class="overlay-pop w-full max-w-xs glass-panel rounded-3xl p-5 border-2 border-rose-400/50 text-center">
+      <div class="text-4xl">💔</div>
+      <div class="font-display text-lg font-bold text-white mt-1">Canın bitti!</div>
+      <p class="text-[11px] text-slate-300 mt-1 mb-3">Kısa bir reklam izle, kaldığın yerden kalkanla devam et.</p>
+      <div class="cont-bar mb-3"><i id="contBarFill"></i></div>
+      <button id="contAdBtn" data-action="acceptContinue" class="arcade-btn btn-3d w-full py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-sm">🎬 Reklam İzle ve Devam Et</button>
+      <button data-action="declineContinue" class="arcade-btn mt-2 w-full py-2.5 rounded-2xl bg-slate-800 border border-white/15 text-slate-200 font-black text-xs">Hayır, turu bitir</button>
+    </div>
+  </div>
+
   <!-- Kapsül açılışı (yalnızca transform/opacity) -->
   <div id="capsuleReveal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/90" data-action="closeCapsule" data-self-only>
     <div class="w-full max-w-xs text-center">
@@ -485,7 +497,7 @@
   <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
     <div class="w-full max-w-md glass-panel rounded-3xl p-6 border border-cyan-400/40">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="font-display text-lg font-bold text-white">🤖 Gemini AI Vision Ayarı</h3>
+        <h3 class="font-display text-lg font-bold text-white">⚙️ Ayarlar</h3>
         <button data-action="closeApiModal" class="text-slate-400 hover:text-white font-bold">✖</button>
       </div>
       <p class="text-xs text-slate-300 leading-relaxed mb-3">
@@ -495,6 +507,12 @@
       <div class="flex justify-end gap-2">
         <button data-action="clearApiKey" class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-bold text-rose-300">Temizle</button>
         <button data-action="saveApiKey" class="arcade-btn px-4 py-2 rounded-xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-xs">Kaydet</button>
+      </div>
+      <!-- UMP / GDPR: gerekli bölgelerde Google gizlilik formunu yeniden açar, gerekmiyorsa bilgi verir -->
+      <div class="mt-4 pt-4 border-t border-white/10">
+        <div class="text-[11px] font-black text-slate-300 mb-1">🔒 Gizlilik</div>
+        <p class="text-[11px] text-slate-400 leading-relaxed mb-2">Oyunda banner yok; yalnızca isteğe bağlı ödüllü reklamlar ve seyrek geçiş reklamları var.</p>
+        <button id="privacyBtn" data-action="openPrivacyPrefs" class="arcade-btn w-full py-2.5 rounded-xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs">Gizlilik ve Reklam Tercihleri</button>
       </div>
     </div>
   </div>
@@ -535,6 +553,8 @@
         <div id="rewLevelUpNote" class="hidden text-[11px] font-black text-[#ffd166] mt-1.5 text-center animate-bounce">🎉 SEVİYE ATLADIN! Tüm istatistikler +3 arttı!</div>
       </div>
 
+      <!-- Ödüllü reklam: yalnızca o turda altın kazanıldıysa ve reklam hazırsa görünür (bir kez) -->
+      <button id="rew2xBtn" data-action="doubleGold" class="hidden arcade-btn btn-3d w-full py-3 mb-2 rounded-2xl bg-gradient-to-r from-[#ffd166] to-amber-500 text-slate-950 font-black text-sm">🎬 Reklam İzle • 2x Altın</button>
       <!-- Seviye kazanılınca öne çıkan aksiyon; diğer durumlarda gizli -->
       <button id="rewMainBtn" data-action="rewardMainAction" class="arcade-btn btn-3d w-full py-3.5 mb-2 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-sm">▶ Sonraki Seviye</button>
       <!-- Menüye zorlamadan hızlı geçiş: Tekrar Oyna / Sonraki Oyun / Menü -->

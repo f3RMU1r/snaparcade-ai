@@ -12,6 +12,7 @@ import {
 import { saveState, state } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { renderCollection, renderConsoleLoadout, renderHoloCardHTML, showToast, updateTopHud } from './ui.js';
+import { dailyCapsuleHTML } from './adui.js';
 
 let shopTabId = 'upg';
 const $ = (id) => document.getElementById(id);
@@ -80,7 +81,7 @@ function renderCapsules() {
       <button data-action="buyCapsule" data-args='["${c.id}"]' class="arcade-btn btn-3d shop-buy ${can ? '' : 'poor'}">🪙 ${fmt(c.cost)}</button>
     </div>`;
   }).join('');
-  return `${caps}
+  return `${dailyCapsuleHTML()}${caps}
     <div class="mt-3 p-3 rounded-2xl bg-slate-900/80 border border-white/10 text-[11px] text-slate-300">
       🧬 Füzyon Çekirdeği: <b id="shopCores" class="text-fuchsia-300">${state.fusionCores || 0}</b> — Füzyon Lab'da altın yerine harcanır ve yeni karta +5 istatistik verir.
     </div>

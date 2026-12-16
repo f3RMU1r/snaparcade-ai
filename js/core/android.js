@@ -12,6 +12,7 @@ import { currentGame, isPaused, pauseGame, resumeGame } from './engine.js';
 import { state } from './state.js';
 import { closeApiModal, closeLevelMap, closeRewardToConsole, showToast, switchTab } from '../ui/ui.js';
 import { closeCapsule, closeRoad, closeShop, isCapsuleOpen } from '../ui/shop.js';
+import { declineContinue, isContinueOpen } from '../ui/adui.js';
 
 const EXIT_WINDOW_MS = 2000;
 let installed = false;
@@ -29,6 +30,7 @@ const capApp = () => {
 export function handleBack() {
   stats.presses++;
   if (isAudioMixerOpen()) { closeAudioMixer(); return 'closeMixer'; }
+  if (isContinueOpen()) { declineContinue(); return 'declineContinue'; }
   if (isCapsuleOpen()) { closeCapsule(); return 'closeCapsule'; }
   if (isOpen('shopModal')) { closeShop(); return 'closeShop'; }
   if (isOpen('roadModal')) { closeRoad(); return 'closeRoad'; }

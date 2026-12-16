@@ -351,6 +351,12 @@ export function createSurvivorGame(W, H, opts = {}) {
         bullets: bullets.filter((b) => b.active).length, active: enemies.filter((e) => e.active).length, spawned: { ...spawnedTypes }, score };
     },
     __testWin() { won = true; },
+    // Reklamla devam: yarım can, 2.5 sn dokunulmazlık, yakındaki düşman ve mermiler temizlenir (ödülsüz)
+    revive() {
+      pl.hp = Math.round(pl.maxHp * 0.5); pl.inv = 2.5;
+      for (const e of enemies) if (e.active && Math.hypot(e.x - pl.x, e.y - pl.y) < 200) e.active = false;
+      for (const b of ebullets) b.active = false;
+    },
     __god(on = true) { god = on; },
     __autopilot(on = true) { autopilot = on; },
     __skipToBoss() { waveT = waveDur; },

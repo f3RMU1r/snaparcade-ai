@@ -306,3 +306,9 @@ body .via-\[\#ff2e93\] { --tw-gradient-stops: var(--tw-gradient-from), var(--neo
 body .to-\[\#00f5d4\] { --tw-gradient-to: var(--neon-cyan) var(--tw-gradient-to-position); }
 body .to-\[\#ff2e93\] { --tw-gradient-to: var(--neon-pink) var(--tw-gradient-to-position); }
 body .to-\[\#ffd166\] { --tw-gradient-to: var(--neon-amber) var(--tw-gradient-to-position); }
+
+/* v1.4.0: reklamla devam geri sayımı (yalnızca transform) */
+.cont-bar { height: 6px; border-radius: 999px; background: #1e293b; overflow: hidden; }
+.cont-bar i { display: block; height: 100%; background: linear-gradient(90deg, #fb7185, var(--neon-amber)); transform-origin: left center; transform: scaleX(1); }
+#continueOverlay.counting .cont-bar i { transform: scaleX(0); transition: transform 8s linear; }
+#contAdBtn:disabled, #rew2xBtn:disabled, #privacyBtn:disabled { opacity: .5; }

@@ -170,6 +170,13 @@ export function createSkyGame(W, H, opts = {}) {
       return { level: L, campaign, world: world.id, pattern: pattern(), patternName: LEVEL_BLUEPRINTS.sky.patterns[pattern()], bossPattern: campaign ? world.id - 1 : null,
         bossName: campaign ? LEVEL_BLUEPRINTS.sky.bosses[world.id - 1] : null, targetDist: C.targetDist, bossHp: C.bossHp, hazardSpeed: Math.round(C.hazardSpeed), spawnEvery: +C.spawnEvery.toFixed(3), spawned: { ...spawned }, hearts: pl.hp };
     },
+    // Reklamla devam: can geri gelir, yakındaki engeller temizlenir, 2.5 sn dokunulmazlık
+    revive() {
+      pl.hp = campaign ? 2 : 1; pl.inv = 2.5; pl.vy = 0;
+      for (let i = hazards.length - 1; i >= 0; i--) if (Math.abs(hazards[i].x - pl.x) < 220) hazards.splice(i, 1);
+      for (let i = rects.length - 1; i >= 0; i--) if (Math.abs(rects[i].x - pl.x) < 220) rects.splice(i, 1);
+      beams.length = 0;
+    },
     __testWin() { pl.god = true; dist = C.targetDist; if (!boss) { bossSpawned = true; spawnBoss(); } boss.hp = 0; },
     __god() { pl.god = true; },
     __player() { return { x: pl.x, y: pl.y, vy: pl.vy, dashTimer: pl.dashTimer }; },

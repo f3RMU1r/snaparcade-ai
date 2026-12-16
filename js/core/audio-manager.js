@@ -9,6 +9,7 @@ import { SoundEngine, isAudioMixerOpen, setAudioMixerOpen } from './audio.js';
 
 const PREFS_KEY = 'snaparcade_audio_prefs';
 
+let adHeld = false;
 function loadPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
@@ -63,10 +64,17 @@ export const AudioManager = {
 
   /** Arka plan / kilit: tüm sesleri dondur. */
   pauseAll() { SoundEngine.suspendAll(); },
+  /** Reklam: anında sustur (true) / tercihleri aynen koruyarak geri aç (false). Reklam açıkken yaşam döngüsü sesi açamaz. */
+  adHold(on) {
+    adHeld = !!on;
+    if (adHeld) SoundEngine.suspendAll();
+    else if (!document.hidden) SoundEngine.resumeAll();
+  },
+  isAdHeld() { return adHeld; },
   /** Ön plana dönüş: kaldığı yerden devam. */
-  resumeAll() { if (!document.hidden) SoundEngine.resumeAll(); },
+  resumeAll() { if (!document.hidden && !adHeld) SoundEngine.resumeAll(); },
   refreshUI() { ensureConfigured(); SoundEngine.updateAudioUI(); },
-  debugState() { ensureConfigured(); return { ...SoundEngine.getState(), prefs: { ...prefs } }; }
+  debugState() { ensureConfigured(); return { ...SoundEngine.getState(), prefs: { ...prefs }, adHeld }; }
 };
 
 // İlk kullanıcı etkileşiminde ses bağlamını aç (tercihler uygulanmış olarak)

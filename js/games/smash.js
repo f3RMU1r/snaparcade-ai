@@ -396,6 +396,8 @@ export function createSmashGame(W, H, opts = {}) {
       };
     },
     __testWin() { targets.forEach((tg) => { tg.alive = false; }); },
+    // Reklamla devam: +2 atış (yıldız hesabına sayılmaz)
+    revive() { shotsLeft += 2; bonusShots += 2; },
     __score() { return score; },
     __shots() { return shotsLeft; },
     __bonusShots() { return bonusShots; },
@@ -498,7 +500,7 @@ export function createSmashGame(W, H, opts = {}) {
         finishGame(true, score, 'Fizik Yıkım', `${bp.title} yerle bir edildi!${bossLevel ? ' (Boss ödülü 2x)' : ''}`, { stars, goldMult: bossLevel ? 2 : 1 });
         return;
       } else if (shotsLeft === 0 && balls.length === 0 && shards.length === 0 && pendingTNT.length === 0) {
-        cv.onpointerdown = cv.onpointermove = cv.onpointerup = null;
+        // Dokunma işleyicileri kalır: reklamla devam edilirse yeniden atış yapılabilsin (oyun bitince currentGame null -> etkisiz)
         finishGame(false, score, 'Fizik Yıkım', 'Atış hakkın bitti!');
         return;
       }

@@ -8,6 +8,8 @@ import { exitActiveGame, launchGame, pauseGame, restartGame, resumeGame } from '
 import { loadState, state } from './core/state.js';
 import { initBackButton } from './core/android.js';
 import { applyTheme } from './core/economy.js';
+import { initAds } from './core/ads.js';
+import { acceptContinue, claimDailyCapsule, declineContinue, doubleGold, initAdUI, openPrivacyPrefs } from './ui/adui.js';
 import { buyCapsule, buyTheme, buyUpgrade, claimRoad, closeCapsule, closeRoad, closeShop, equipRevealed, equipTheme, equipTitle, goCollection, openRoad, openShop, shopTab, upgradeCard } from './ui/shop.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
@@ -24,6 +26,9 @@ window.onload = async function () {
   switchTab('console');
   AudioManager.refreshUI();
   initBackButton(); // Android geri tuşu (Capacitor App eklentisi veya geçmiş yedeği)
+  initAdUI();
+  // Reklam + UMP onayı: açılışı/onboarding'i bloklamadan, arayüz oturduktan sonra (tarayıcıda sessizce devre dışı)
+  setTimeout(() => { initAds().catch(() => {}); }, 1500);
 };
 /* =========================================================================
    OLAY DELEGASYONU: ES Modules global kapsamı izole ettiği için HTML'de satır içi
@@ -33,6 +38,8 @@ window.onload = async function () {
    Satır içi işleyiciler gibi, olay hedefinden yukarı doğru tüm eşleşen öğeler sırayla çalışır.
    ========================================================================= */
 const ACTIONS = {
+  // v1.4.0 reklam
+  acceptContinue, declineContinue, doubleGold, claimDailyCapsule, openPrivacyPrefs,
   // v1.3.0 ekonomi
   openShop, closeShop, shopTab, buyUpgrade, buyCapsule, closeCapsule, buyTheme, equipTheme, equipRevealed, goCollection, upgradeCard,
   openRoad, closeRoad, claimRoad, equipTitle,
