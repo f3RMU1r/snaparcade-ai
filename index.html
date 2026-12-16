@@ -293,7 +293,7 @@
       <!-- Top Game HUD -->
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 glass-panel rounded-2xl px-3 sm:px-4 py-2">
         <div class="flex items-center gap-2">
-          <button id="pauseBtn" data-action="pauseGame" aria-label="Duraklat" class="arcade-btn btn-3d w-9 h-9 rounded-xl bg-slate-800 border border-white/15 text-sm font-black text-slate-100">⏸</button>
+          <button id="pauseBtn" data-fast data-action="pauseGame" aria-label="Duraklat" class="arcade-btn btn-3d w-9 h-9 rounded-xl bg-slate-800 border border-white/15 text-sm font-black text-slate-100">⏸</button>
           <span id="hudModeTitle" class="font-display text-sm sm:text-base font-bold text-white">🏃 Fotoğraf Parkuru</span>
           <span id="hudLevel" class="hidden px-2 py-0.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/60 text-[11px] sm:text-xs font-black text-fuchsia-100 whitespace-nowrap">Sv. 1/50</span>
         </div>
@@ -328,8 +328,8 @@
           <div class="overlay-pop w-full max-w-sm flex flex-col items-center gap-4">
             <div class="font-display text-2xl font-black text-white tracking-wide">⏸ DURAKLATILDI</div>
             <div class="grid grid-cols-3 gap-2 w-full">
-              <button data-action="resumeGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-sm">▶ Devam</button>
-              <button data-action="restartGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-sm">🔄 Yeniden</button>
+              <button data-fast data-action="resumeGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-sm">▶ Devam</button>
+              <button data-fast data-action="restartGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-sm">🔄 Yeniden</button>
               <button data-action="exitActiveGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-sm">🏠 Menü</button>
             </div>
             <div class="w-full">

@@ -3,7 +3,7 @@
  */
 import { LEVEL_BLUEPRINTS, WORLDS, clampLevel, getBlueprint, levelRng } from '../config/worlds.js';
 import { AudioManager } from '../core/audio-manager.js';
-import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText } from '../core/engine.js';
+import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, touchDist } from '../core/engine.js';
 import { Juice } from '../core/juice.js';
 import { Run } from '../core/run.js';
 import { getActiveHero, progressQuest } from '../core/state.js';
@@ -21,6 +21,15 @@ export function createSkyGame(W, H, opts = {}) {
   const bp = campaign ? getBlueprint('sky', L) : null;
   const world = campaign ? bp.world : WORLDS[0];
   const pal = world.pal;
+  // Gökyüzü degrade durakları (çizimde önbellekten tek degrade; kare başına createLinearGradient yok)
+  const SKY_STOPS_C0 = { key: `c0|${pal.bg0}|${pal.bg1}`, s: [[0, pal.bg0], [1, pal.bg1]] };
+  const SKY_STOPS_C1 = { key: `c1|${pal.bg0}|${pal.b}`, s: [[0, pal.bg0], [1, Gfx.withAlpha(pal.b, 0.55)]] };
+  const SKY_STOPS = [
+    { key: 'e0', s: [[0, '#0369a1'], [1, '#7dd3fc']] },
+    { key: 'e1', s: [[0, '#4c1d95'], [0.65, '#db2777'], [1, '#fb923c']] },
+    { key: 'e2', s: [[0, '#0b1026'], [1, '#3b2a8a']] },
+    { key: 'e3', s: [[0, '#030712'], [1, '#1e1b4b']] }
+  ];
   const rng = levelRng('sky', L);
   const chapter = campaign ? bp.chapter : 1;
   const C = {
@@ -56,7 +65,7 @@ export function createSkyGame(W, H, opts = {}) {
       if (p.t0 - lastTapT < 260) { doDash(); lastTapT = -1e9; } else lastTapT = p.t0;
     },
     move(p) {
-      if (!p.dashed && p.x - p.sx >= 45 && performance.now() - p.t0 < 350) { p.dashed = true; doDash(); }
+      if (!p.dashed && p.x - p.sx >= touchDist(45) && performance.now() - p.t0 < 350) { p.dashed = true; doDash(); }
     }
   });
   const touchThrustOn = () => { for (const p of activePointers.values()) if (p.role === 'thrust') return true; return false; };
@@ -347,18 +356,12 @@ export function createSkyGame(W, H, opts = {}) {
       Run.setScore(Math.floor(score));
     },
     draw(g, w, h) {
-      const grad = g.createLinearGradient(0, 0, 0, h);
-      if (campaign) {
-        const k = Math.min(1, dist / C.targetDist);
-        grad.addColorStop(0, pal.bg0); grad.addColorStop(1, k < 0.5 ? pal.bg1 : Gfx.withAlpha(pal.b, 0.55));
-      } else {
-        const ph = phase();
-        if (ph < 250) { grad.addColorStop(0, '#0369a1'); grad.addColorStop(1, '#7dd3fc'); }
-        else if (ph < 550) { grad.addColorStop(0, '#4c1d95'); grad.addColorStop(0.65, '#db2777'); grad.addColorStop(1, '#fb923c'); }
-        else if (ph < 900) { grad.addColorStop(0, '#0b1026'); grad.addColorStop(1, '#3b2a8a'); }
-        else { grad.addColorStop(0, '#030712'); grad.addColorStop(1, '#1e1b4b'); }
-      }
-      g.fillStyle = grad; g.fillRect(0, 0, w, h);
+      // Gökyüzü degradesi: aşama başına bir kez üretilir (önbellek), her karede yeni nesne yok
+      let stops;
+      if (campaign) stops = Math.min(1, dist / C.targetDist) < 0.5 ? SKY_STOPS_C0 : SKY_STOPS_C1;
+      else { const ph = phase(); stops = ph < 250 ? SKY_STOPS[0] : ph < 550 ? SKY_STOPS[1] : ph < 900 ? SKY_STOPS[2] : SKY_STOPS[3]; }
+      g.fillStyle = Gfx.grad(g, `sky|${stops.key}|${h}`, (c) => { const q = c.createLinearGradient(0, 0, 0, h); for (const [o, col] of stops.s) q.addColorStop(o, col); return q; });
+      g.fillRect(0, 0, w, h);
       const now = t;
       g.fillStyle = Gfx.withAlpha(campaign ? pal.c : '#ffffff', 0.1);
       for (let i = 0; i < 4; i++) {
@@ -383,9 +386,16 @@ export function createSkyGame(W, H, opts = {}) {
       // Alev sütunları ve lazer kapıları
       for (const rc of rects) {
         if (rc.kind === 'flame') {
-          const fg = g.createLinearGradient(0, h - rc.h, 0, h);
-          fg.addColorStop(0, 'rgba(255, 209, 102, 0.9)'); fg.addColorStop(0.4, 'rgba(255, 107, 26, 0.9)'); fg.addColorStop(1, 'rgba(239, 68, 68, 0.9)');
-          Gfx.rrect(g, rc.x, h - rc.h, rc.w, rc.h + 10, rc.w / 2); g.fillStyle = fg; g.fill();
+          // Degrade sütunun en büyük boyunda bir kez üretilir; çizim translate ile (kare başına tahsis yok)
+          const mh = Math.ceil(rc.maxH / 10) * 10, top = h - mh; // 10 px'e yuvarlanır: birkaç degrade yeter
+          g.fillStyle = Gfx.grad(g, `flame|${mh}`, (c) => {
+            const q = c.createLinearGradient(0, 0, 0, mh);
+            q.addColorStop(0, 'rgba(255, 209, 102, 0.9)'); q.addColorStop(0.4, 'rgba(255, 107, 26, 0.9)'); q.addColorStop(1, 'rgba(239, 68, 68, 0.9)');
+            return q;
+          });
+          g.translate(0, top);
+          Gfx.rrect(g, rc.x, mh - rc.h, rc.w, rc.h + 10, rc.w / 2); g.fill();
+          g.translate(0, -top);
         } else {
           const seg = (y0, y1) => { g.fillStyle = Gfx.withAlpha(pal.c, 0.3); g.fillRect(rc.x - 3, y0, rc.w + 6, y1 - y0); g.fillStyle = '#e0f2fe'; g.fillRect(rc.x + rc.w / 2 - 1.5, y0, 3, y1 - y0); };
           seg(0, rc.gapY); seg(rc.gapY + rc.gapH, h);
@@ -420,9 +430,11 @@ export function createSkyGame(W, H, opts = {}) {
       for (const b of bullets) { Gfx.rrect(g, b.x, b.y - 3, 16, 6, 3); g.fillStyle = pal.a; g.fill(); }
       // Boss
       if (boss) {
-        const bgr = g.createRadialGradient(boss.x - 12, boss.y - 14, 4, boss.x, boss.y, 44);
-        bgr.addColorStop(0, '#ffffff'); bgr.addColorStop(0.25, pal.b); bgr.addColorStop(1, pal.bg1);
-        g.beginPath(); g.arc(boss.x, boss.y, 42, 0, Gfx.TAU); g.fillStyle = bgr; g.fill();
+        g.fillStyle = Gfx.grad(g, `skyboss|${pal.b}|${pal.bg1}`, (c) => {
+          const q = c.createRadialGradient(-12, -14, 4, 0, 0, 44); q.addColorStop(0, '#ffffff'); q.addColorStop(0.25, pal.b); q.addColorStop(1, pal.bg1); return q;
+        });
+        g.translate(boss.x, boss.y); g.beginPath(); g.arc(0, 0, 42, 0, Gfx.TAU); g.fill(); g.translate(-boss.x, -boss.y);
+        g.beginPath(); g.arc(boss.x, boss.y, 42, 0, Gfx.TAU);
         g.lineWidth = 2; g.strokeStyle = '#ffffffcc'; g.stroke();
         if (bossPattern === 3) {
           g.lineWidth = 6; g.strokeStyle = Gfx.withAlpha(pal.c, 0.85);

@@ -590,9 +590,9 @@ export function createSurvivorGame(W, H, opts = {}) {
       for (const p of pillars) {
         if (!inView(p.x, p.y, p.r)) continue;
         Gfx.shadow(g, p.x, p.y + p.r * 0.7, p.r, p.r * 0.35, 0.35);
-        const pg = g.createLinearGradient(0, p.y - p.r, 0, p.y + p.r);
-        pg.addColorStop(0, pal.ground0); pg.addColorStop(1, pal.ground1);
-        g.beginPath(); g.arc(p.x, p.y, p.r, 0, Gfx.TAU); g.fillStyle = pg; g.fill();
+        g.fillStyle = Gfx.grad(g, `pil|${pal.ground0}|${pal.ground1}|${p.r}`, (c) => { const q = c.createLinearGradient(0, -p.r, 0, p.r); q.addColorStop(0, pal.ground0); q.addColorStop(1, pal.ground1); return q; });
+        g.translate(p.x, p.y); g.beginPath(); g.arc(0, 0, p.r, 0, Gfx.TAU); g.fill(); g.translate(-p.x, -p.y);
+        g.beginPath(); g.arc(p.x, p.y, p.r, 0, Gfx.TAU);
         g.lineWidth = 2; g.strokeStyle = Gfx.withAlpha(pal.a, 0.8); g.stroke();
       }
       // Kristaller

@@ -491,7 +491,7 @@ export function createSmashGame(W, H, opts = {}) {
       }
 
       for (const tg of targets) if (tg.cd > 0) tg.cd -= dt;
-      const aliveCount = targets.filter((tt) => tt.alive).length;
+      let aliveCount = 0; for (let i = 0; i < targets.length; i++) if (targets[i].alive) aliveCount++; // her karede dizi yok
       if (aliveCount === 0) {
         const baseLeft = Math.max(0, shotsLeft - bonusShots); // bonus atışlar yıldızı şişirmez
         const stars = baseLeft >= 2 ? 3 : baseLeft === 1 ? 2 : 1;
@@ -600,9 +600,9 @@ export function createSmashGame(W, H, opts = {}) {
       // Hedefler
       for (const tg of targets) {
         if (!tg.alive) continue;
-        const tgr = g.createRadialGradient(tg.x - tg.r * 0.3, tg.y - tg.r * 0.3, 1, tg.x, tg.y, tg.r);
-        tgr.addColorStop(0, '#ff8cc6'); tgr.addColorStop(1, '#be185d');
-        g.beginPath(); g.arc(tg.x, tg.y, tg.r, 0, Gfx.TAU); g.fillStyle = tgr; g.fill();
+        g.fillStyle = Gfx.grad(g, `tg|${tg.r}`, (c) => { const q = c.createRadialGradient(-tg.r * 0.3, -tg.r * 0.3, 1, 0, 0, tg.r); q.addColorStop(0, '#ff8cc6'); q.addColorStop(1, '#be185d'); return q; });
+        g.translate(tg.x, tg.y); g.beginPath(); g.arc(0, 0, tg.r, 0, Gfx.TAU); g.fill(); g.translate(-tg.x, -tg.y);
+        g.beginPath(); g.arc(tg.x, tg.y, tg.r, 0, Gfx.TAU);
         g.lineWidth = tg.boss ? 2.5 : 1.5; g.strokeStyle = tg.boss ? '#ffd166' : '#ffd1e8'; g.stroke();
         g.font = `bold ${Math.round(tg.r * 0.95)}px Outfit`; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText('😈', tg.x, tg.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';

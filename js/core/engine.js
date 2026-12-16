@@ -77,15 +77,28 @@ window.addEventListener('keydown', (e) => {
   }
   if (paused) return;
   keys[e.code] = true;
-  if (state.currentTab === 'game' && currentGame?.onKeyDown) currentGame.onKeyDown(e.code);
+  if (state.currentTab === 'game' && currentGame?.onKeyDown) currentGame.onKeyDown(e.code, e.repeat);
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 /* ---- Doğrudan ekran (tuval) dokunma kontrolleri ----
    Alt buton şeritleri yok: her parmak pointerId ile ayrı takip edilir, böylece sol el yürürken
    sağ el zıplayabilir. Konumlar oyun dünyası koordinatındadır (letterbox'tan bağımsız). */
 export const activePointers = new Map(); // pointerId -> { sx, sy, x, y, t0, role, ... }
+let nativeTouchBlocked = false;
+function blockNativeTouch(cv) {
+  if (nativeTouchBlocked) return;
+  nativeTouchBlocked = true;
+  // { passive: false } + preventDefault: 300 ms tıklama gecikmesi, çift dokunma yakınlaştırma ve uzun basma menüsü yok.
+  // Pointer olayları etkilenmez (oyun girdisi pointerdown/up ile anında gelir). Uygulama ömründe bir kez kurulur.
+  const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+  cv.addEventListener('touchstart', stop, { passive: false });
+  cv.addEventListener('touchmove', stop, { passive: false });
+  cv.addEventListener('touchend', stop, { passive: false });
+  cv.addEventListener('contextmenu', stop);
+}
 export function bindCanvasTouch(h) {
   const cv = document.getElementById('gameCanvas');
+  blockNativeTouch(cv);
   cv.onpointerdown = (e) => {
     if (state.currentTab !== 'game' || !currentGame) return;
     e.preventDefault();
@@ -112,21 +125,35 @@ export function bindCanvasTouch(h) {
   cv.onpointercancel = end;
 }
 // Yüzen joystick: parmak başlangıç noktasından fazla uzaklaşırsa merkez onu takip eder (yön değişimi anında)
-export const STICK_R = 56;
+/* Ekrana oranlı hassasiyet: mesafeler sabit piksel değil, ekran genişliğinin (window.innerWidth) oranıdır.
+   360 px referans telefonda değerler eskisiyle aynıdır; büyük ekranda orantılı büyür (en fazla 1.6x), küçükte
+   küçülür (en az 0.85x). Dönen değer oyun dünyası birimindedir (letterbox ölçeği dahil). */
+export const REF_WIDTH = 360;
+export const DEADZONE_PX = 4.5; // mikro kaymalar yok sayılır (ekran pikseli)
+export function screenScale() { return Math.max(0.85, Math.min(1.6, (window.innerWidth || REF_WIDTH) / REF_WIDTH)); }
+export function touchDist(refPx) { return (refPx * screenScale()) / (gameView.s || 1); }
+export const STICK_R = 56; // referans (360 px) joystick yarıçapı
+export function stickRadius() { return touchDist(STICK_R); }
 export function stickVector(ptr) {
+  const R = stickRadius();
   let dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy;
   const d = Math.hypot(dx, dy);
-  if (d > STICK_R) { ptr.sx = ptr.x - (dx / d) * STICK_R; ptr.sy = ptr.y - (dy / d) * STICK_R; dx = ptr.x - ptr.sx; dy = ptr.y - ptr.sy; }
-  const m = Math.min(1, Math.hypot(dx, dy) / STICK_R);
-  return m < 0.12 ? { x: 0, y: 0, m: 0 } : { x: dx / (Math.hypot(dx, dy) || 1) * m, y: dy / (Math.hypot(dx, dy) || 1) * m, m };
+  if (d > R) { ptr.sx = ptr.x - (dx / d) * R; ptr.sy = ptr.y - (dy / d) * R; dx = ptr.x - ptr.sx; dy = ptr.y - ptr.sy; }
+  const dd = Math.hypot(dx, dy);
+  const dz = DEADZONE_PX / (gameView.s || 1);
+  if (dd < dz) return { x: 0, y: 0, m: 0 };
+  // Ölü bölge sonrası yeniden ölçek: eşiği geçer geçmez 0'dan yumuşak başlar (ani sıçrama yok)
+  const m = Math.min(1, (dd - dz) / (R - dz));
+  return { x: (dx / dd) * m, y: (dy / dd) * m, m };
 }
 // Parmak altındaki çok hafif joystick halkası (dünya koordinatında, oyunun üstüne çizilir)
 export function drawTouchRings(g) {
   for (const p of activePointers.values()) {
     if (p.role !== 'move' && p.role !== 'stick') continue;
     g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,0.22)';
-    g.beginPath(); g.arc(p.sx, p.sy, STICK_R * 0.72, 0, Math.PI * 2); g.stroke();
-    const dx = p.x - p.sx, dy = p.y - p.sy, d = Math.hypot(dx, dy), k = d > STICK_R * 0.72 ? (STICK_R * 0.72) / d : 1;
+    const R = stickRadius() * 0.72;
+    g.beginPath(); g.arc(p.sx, p.sy, R, 0, Math.PI * 2); g.stroke();
+    const dx = p.x - p.sx, dy = p.y - p.sy, d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
     g.fillStyle = 'rgba(255,255,255,0.18)';
     g.beginPath(); g.arc(p.sx + dx * k, p.sy + dy * k, 16, 0, Math.PI * 2); g.fill();
   }
@@ -150,7 +177,10 @@ export let rafId = null;
 export let currentGame = null;
 export let lastTime = 0;
 export let accumulator = 0;
-export const FIXED_STEP = 1 / 60;
+export const FIXED_STEP = 1 / 60;     // en büyük fizik alt adımı
+export const MAX_FRAME_DT = 0.05;      // deltaTime üst sınırı (20 FPS adımı)
+let gameCanvasEl = null, gameCtx = null; // her kare DOM sorgusu / getContext çağrısı yok
+export let simSteps = 0;
 export let fpsFrames = 0, fpsTimer = 0, lastFrameMs = 16.6;
 // Basılı kalmış tuşları ve dokunmatik butonların 'active' görünümünü sıfırla
 export function resetInputs() {
@@ -207,8 +237,23 @@ export function resizeGameCanvas() {
 /* Güvenli ekran sınırı: her oyunun dünyası başladığı andaki boyutta sabit kalır (worldW/H).
    Ekran döner veya küçülürse çizim yeni tuvale oranı korunarak ölçeklenir ve ortalanır,
    böylece hiçbir mod (Parkur, Arena, Gökyüzü, Sapan) ekran dışına taşmaz. */
-export const MAX_DPR = 1.5; // Android WebView'de 60 FPS için: 3x ekranda piksel sayısı 4 kat azalır, netlik farkı küçük
-export function currentDpr() { return Math.min(window.devicePixelRatio || 1, MAX_DPR); }
+/* Keskin tuval: çizim tamponu min(devicePixelRatio, 2) ile ölçeklenir (3x ekranda 2x: net, GPU dolum yükü
+   3x'in %44'ü). Uyarlanabilir kalite: oyun sırasında kareler ~2 sn boyunca ortalama 19 ms'yi aşarsa (cihaz
+   2x'te 60 FPS tutamıyorsa) bu oturum için 1.5'e iner; böylece zayıf GPU'larda Faz 1'deki akıcılık korunur. */
+export const MAX_DPR = 2;
+export const SAFE_DPR = 1.5;
+let dprCap = MAX_DPR;
+let slowT = 0, frameAvg = 1 / 60;
+export function currentDpr() { return Math.min(window.devicePixelRatio || 1, dprCap); }
+export function dprInfo() { return { cap: dprCap, max: MAX_DPR, safe: SAFE_DPR, frameAvgMs: +(frameAvg * 1000).toFixed(2), slowT: +slowT.toFixed(2) }; }
+export function __setDprCap(v) { dprCap = v; } // test kancası
+function trackFrame(dt) {
+  frameAvg += (dt - frameAvg) * 0.05; // ~20 karelik üstel ortalama
+  if (dprCap > SAFE_DPR && (window.devicePixelRatio || 1) > SAFE_DPR) {
+    slowT = frameAvg > 0.019 ? slowT + dt : Math.max(0, slowT - dt);
+    if (slowT > 2) { dprCap = SAFE_DPR; slowT = 0; resizeGameCanvas(); console.info('[SnapArcade] DPR 1.5: cihaz 2x tamponda 60 FPS tutamadı'); }
+  }
+}
 export let canvasCss = { w: 320, h: 320, dpr: 1 };
 // gameView: dünya -> CSS pikseli dönüşümü (letterbox). dpr ayrıca çizimde uygulanır.
 export let gameView = { s: 1, ox: 0, oy: 0 };
@@ -235,30 +280,48 @@ export function fitGameViewport() {
   const over = r.bottom + 8 - window.innerHeight;
   if (Math.abs(over) > 1) window.scrollTo({ top: Math.max(0, window.scrollY + over), behavior: 'instant' });
 }
-window.addEventListener('resize', () => { if (state.currentTab === 'game') { resizeGameCanvas(); fitGameViewport(); } });
+// Yeniden boyutlandırma / yön değişimi / klavye-adres çubuğu (visualViewport): kare başına en fazla bir kez,
+// dünya boyutu sabit kalır ve letterbox ile en-boy oranı korunarak yeniden ölçülendirilir
+let resizeRaf = 0;
+function scheduleResize() {
+  if (resizeRaf) return;
+  resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; if (state.currentTab === 'game') { resizeGameCanvas(); fitGameViewport(); } });
+}
+window.addEventListener('resize', scheduleResize);
+window.addEventListener('orientationchange', () => { scheduleResize(); setTimeout(scheduleResize, 250); }); // bazı WebView'ler ölçüyü geç günceller
+if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleResize);
 export function mainLoop(now) {
   if (!currentGame || paused) return;
-  const frameDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+  // Kare süresi (deltaTime): en fazla 0.05 sn (20 FPS adımı) -> sekme/arka plan dönüşünde sıçrama yok
+  const frameDt = Math.min(MAX_FRAME_DT, Math.max(0.001, (now - lastTime) / 1000));
   lastFrameMs = now - lastTime;
   lastTime = now;
-  accumulator += frameDt;
-  if (currentGame.introT > 0) { currentGame.introT -= frameDt; accumulator = 0; } // açılış kartı: oyun donuk
+  trackFrame(frameDt);
+  let simDt = frameDt;
+  if (currentGame.introT > 0) { currentGame.introT -= frameDt; simDt = 0; } // açılış kartı: oyun donuk
   // Hitstop (30-45 ms): dünya donar, çizim + parçacık/yazı akışı sürer
-  if (Juice.step(frameDt)) accumulator = 0;
+  if (Juice.step(frameDt)) simDt = 0;
 
-  while (accumulator >= FIXED_STEP) {
-    currentGame.update(FIXED_STEP);
-    if (!currentGame) return; // game ended inside update (finishGame)
-    Run.update(FIXED_STEP);
-    ParticlePool.update(FIXED_STEP);
-    accumulator -= FIXED_STEP;
+  // Fizik her karede GERÇEK geçen süre kadar ilerler: 60 / 90 / 120 Hz ekranda oyun hızı aynı, kare atlaması
+  // (sabit adımın 90 Hz'de 1-1-0 güncelleme deseni) yok. Kararlılık için kare, en fazla 1/60 sn'lik eşit alt
+  // adımlara bölünür (20 FPS'de 3 alt adım); %10 tolerans 60 Hz'de gereksiz ikinci adımı önler.
+  if (simDt > 0) {
+    const n = Math.max(1, Math.ceil(simDt / (FIXED_STEP * 1.1)));
+    const step = simDt / n;
+    for (let i = 0; i < n; i++) {
+      currentGame.update(step);
+      if (!currentGame || paused) return; // tur update içinde bitti (finishGame) veya devam teklifi açıldı
+      Run.update(step);
+      ParticlePool.update(step);
+      simSteps++;
+    }
   }
 
-  const cv = document.getElementById('gameCanvas');
+  const cv = gameCanvasEl || (gameCanvasEl = document.getElementById('gameCanvas'));
   // Ekran yoğunluğu değiştiyse (tarayıcı yakınlaştırma, ekran değiştirme) tamponu yeniden boyutla
   if (Math.abs(currentDpr() - canvasCss.dpr) > 0.01) resizeGameCanvas();
   const dpr = canvasCss.dpr;
-  const g = cv.getContext('2d');
+  const g = gameCtx || (gameCtx = cv.getContext('2d'));
   const ww = currentGame.worldW || canvasCss.w, wh = currentGame.worldH || canvasCss.h;
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (gameView.ox > 0.5 || gameView.oy > 0.5) { g.fillStyle = '#070914'; g.fillRect(0, 0, cv.width, cv.height); }
@@ -429,8 +492,27 @@ export const Gfx = (() => {
     g.beginPath();
     g.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
   }
-  // "#rrggbb" | "rgb(r,g,b)" | "rgba(...)" -> rgba(..., a)
+  // Kare başına tahsis yok: renk dizgeleri ve degradeler önbellekte (sınırlı boyut, dolunca temizlenir).
+  // Degradeler yerel koordinatta (0..h / 0..w) bir kez oluşturulur; çizimde translate ile yerine konur.
+  const alphaCache = new Map(), gradCaches = new WeakMap(); // degrade, üretildiği bağlama (context) aittir
+  const CACHE_MAX = 512;
+  let gradCount = 0;
+  function cachePut(m, k, v) { if (m.size >= CACHE_MAX) m.clear(); m.set(k, v); return v; }
+  function cachedGrad(g, key, make) {
+    let m = gradCaches.get(g);
+    if (!m) { m = new Map(); gradCaches.set(g, m); }
+    const hit = m.get(key);
+    if (hit) return hit;
+    gradCount++;
+    return cachePut(m, key, make(g));
+  }
+  // "#rrggbb" | "rgb(r,g,b)" | "rgba(...)" -> rgba(..., a)  (sonuç önbellekte)
   function withAlpha(col, a) {
+    const key = col + '|' + a;
+    const hit = alphaCache.get(key);
+    return hit || cachePut(alphaCache, key, withAlphaRaw(col, a));
+  }
+  function withAlphaRaw(col, a) {
     if (typeof col !== 'string') return `rgba(255,255,255,${a})`;
     if (col[0] === '#' && col.length === 7) {
       const n = parseInt(col.slice(1), 16);
@@ -441,20 +523,24 @@ export const Gfx = (() => {
     return col;
   }
   // Degrade dolgulu, yuvarlak köşeli blok + ince parlak kenar + üst ışık çizgisi
-  function slab(g, x, y, w, h, r, col, opts = {}) {
-    const gr = g.createLinearGradient(0, y, 0, y + h);
-    gr.addColorStop(0, opts.top || withAlpha(col, 0.95));
-    gr.addColorStop(1, opts.bottom || withAlpha(col, 0.38));
-    rrect(g, x, y, w, h, r);
+  const NO_OPTS = {};
+  function slab(g, x, y, w, h, r, col, opts = NO_OPTS) {
+    const top = opts.top || withAlpha(col, 0.95), bottom = opts.bottom || withAlpha(col, 0.38);
+    const gr = cachedGrad(g, 's|' + top + '|' + bottom + '|' + h, (c) => {
+      const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, top); q.addColorStop(1, bottom); return q;
+    });
+    g.translate(x, y);
+    rrect(g, 0, 0, w, h, r);
     g.fillStyle = gr; g.fill();
     g.lineWidth = opts.edgeW || 1.5;
     g.strokeStyle = opts.edge || withAlpha(col, 1);
     g.stroke();
     if (opts.shine !== false && w > 10 && h > 6) {
       g.fillStyle = 'rgba(255,255,255,0.38)';
-      rrect(g, x + Math.min(r, w * 0.2), y + 1.5, Math.max(2, w - 2 * Math.min(r, w * 0.2)), 1.8, 1);
+      rrect(g, Math.min(r, w * 0.2), 1.5, Math.max(2, w - 2 * Math.min(r, w * 0.2)), 1.8, 1);
       g.fill();
     }
+    g.translate(-x, -y);
   }
   function shadow(g, cx, cy, rx, ry, a = 0.32) {
     if (rx <= 0.5) return;
@@ -474,9 +560,12 @@ export const Gfx = (() => {
     rrect(g, x, y, w, h, h / 2); g.fillStyle = 'rgba(15,23,42,0.85)'; g.fill();
     const f = Math.max(0, Math.min(1, frac));
     if (f > 0) {
-      const gr = g.createLinearGradient(x, 0, x + w, 0);
-      gr.addColorStop(0, c1); gr.addColorStop(1, c2);
-      rrect(g, x, y, Math.max(h, w * f), h, h / 2); g.fillStyle = gr; g.fill();
+      const gr = cachedGrad(g, 'b|' + c1 + '|' + c2 + '|' + w, (c) => {
+        const q = c.createLinearGradient(0, 0, w, 0); q.addColorStop(0, c1); q.addColorStop(1, c2); return q;
+      });
+      g.translate(x, 0);
+      rrect(g, 0, y, Math.max(h, w * f), h, h / 2); g.fillStyle = gr; g.fill();
+      g.translate(-x, 0);
       g.fillStyle = 'rgba(255,255,255,0.28)'; rrect(g, x + h / 2, y + 1.5, Math.max(1, w * f - h), Math.max(1, h * 0.22), 1); g.fill();
     }
     rrect(g, x, y, w, h, h / 2); g.lineWidth = 1.2; g.strokeStyle = frame; g.stroke();
@@ -494,6 +583,9 @@ export const Gfx = (() => {
     return c;
   }
   function layerStale(c) { return !c || Math.abs(c._k - Math.min(4, Math.max(1, canvasCss.dpr * gameView.s))) > 0.05; }
+  /** Ortak önbellekli degrade: key benzersiz olmalı; make(ctx) degradeyi YEREL koordinatta üretir. */
+  function grad(g, key, make) { return cachedGrad(g, key, make); }
+  function cacheStats() { return { alpha: alphaCache.size, gradientsCreated: gradCount }; }
   function vignette(g, w, h, strength = 0.85) {
     const v = g.createRadialGradient(w / 2, h * 0.48, Math.min(w, h) * 0.28, w / 2, h / 2, Math.hypot(w, h) * 0.62);
     v.addColorStop(0, 'rgba(7, 9, 20, 0)');
@@ -515,7 +607,7 @@ export const Gfx = (() => {
       g.fillRect(x, y, size, size);
     }
   }
-  return { TAU, rrect, withAlpha, slab, shadow, drawCover, bar, layer, layerStale, vignette, ambient };
+  return { TAU, rrect, withAlpha, slab, shadow, drawCover, bar, layer, layerStale, vignette, ambient, grad, cacheStats };
 })();
 // Başka modüllerin bu değişkeni güncelleyebilmesi için (ES module importları salt okunurdur)
 export function setCurrentGame(v) { currentGame = v; }

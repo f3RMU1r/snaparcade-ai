@@ -110,7 +110,22 @@ function runDelegated(e, kind) {
     el = el.parentElement ? el.parentElement.closest(sel) : null;
   }
 }
-document.addEventListener('click', (e) => runDelegated(e, 'action'));
+/* Sıfır gecikmeli oyun içi kontroller: data-fast işaretli butonlar (Duraklat, Devam, Yeniden) parmak değdiği an
+   (pointerdown) çalışır; ardından gelen click yutulur. Diğer arayüz butonları click ile çalışır (kaydırırken
+   yanlışlıkla tetiklenmesin). touch-action: manipulation sayesinde onlarda da 300 ms gecikme yoktur. */
+let fastEl = null, fastAt = 0;
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const el = e.target instanceof Element ? e.target.closest('[data-fast][data-action]') : null;
+  if (!el || el.disabled) return;
+  if (e.cancelable) e.preventDefault();
+  fastEl = el; fastAt = performance.now();
+  runDelegated(e, 'action');
+});
+document.addEventListener('click', (e) => {
+  if (fastEl && e.target instanceof Node && fastEl.contains(e.target) && performance.now() - fastAt < 800) { fastEl = null; return; }
+  runDelegated(e, 'action');
+});
 document.addEventListener('change', (e) => runDelegated(e, 'change'));
 document.addEventListener('input', (e) => runDelegated(e, 'input'));
 

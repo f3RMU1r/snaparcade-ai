@@ -312,3 +312,10 @@ body .to-\[\#ffd166\] { --tw-gradient-to: var(--neon-amber) var(--tw-gradient-to
 .cont-bar i { display: block; height: 100%; background: linear-gradient(90deg, #fb7185, var(--neon-amber)); transform-origin: left center; transform: scaleX(1); }
 #continueOverlay.counting .cont-bar i { transform: scaleX(0); transition: transform 8s linear; }
 #contAdBtn:disabled, #rew2xBtn:disabled, #privacyBtn:disabled { opacity: .5; }
+
+/* v1.4.1: oyun alanı dokunma — tarayıcı hareketleri (kaydırma, yakınlaştırma, seçim, vurgu) tamamen kapalı */
+#canvasStage, #gameCanvas {
+  touch-action: none; -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+}
+[data-fast] { touch-action: none; }

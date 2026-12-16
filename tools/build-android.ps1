@@ -134,6 +134,14 @@ $cfg = (Read-Utf8 'capacitor.config.json') | ConvertFrom-Json
 if ($cfg.appId -ne $AppId) { Fail "capacitor.config.json appId '$($cfg.appId)' (beklenen $AppId)" }
 if ($cfg.webDir -ne 'www') { Fail "capacitor.config.json webDir '$($cfg.webDir)' (beklenen www)" }
 Ok "capacitor.config.json: '$($cfg.appName)' / $($cfg.appId) / webDir=www"
+# Derleme doğrulaması (npm run build -> tools/build.mjs): sözdizimi, içe aktarma grafiği, yerel dosya başvuruları.
+# Yerel package.json'a "build" betiği yalnızca yoksa / farklıysa yazılır (Capacitor bağımlılıklarına dokunulmaz).
+if (-not (Test-Path 'tools\build.mjs')) { Fail "tools\build.mjs yok. GitHub'dan güncel ZIP'i indir." }
+$curBuild = (& npm pkg get scripts.build 2>$null | Out-String).Trim().Trim('"')
+if ($curBuild -ne 'node tools/build.mjs') { & npm pkg set "scripts.build=node tools/build.mjs"; Info "package.json: scripts.build = node tools/build.mjs" }
+& npm run build
+if ($LASTEXITCODE -ne 0) { Fail "npm run build başarısız: yukarıdaki hatayı düzelt (paket oluşturulmadı)" }
+Ok "npm run build: 0 hata"
 if (Test-Path 'www') { Remove-Item 'www' -Recurse -Force }
 New-Item -ItemType Directory 'www' | Out-Null
 foreach ($i in @('index.html', 'privacy.html', 'css', 'js', 'fonts')) { if (Test-Path $i) { Copy-Item $i -Destination 'www' -Recurse } }

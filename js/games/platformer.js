@@ -3,7 +3,7 @@
  */
 import { clampLevel, getBlueprint, levelRng, rngShuffle } from '../config/worlds.js';
 import { AudioManager } from '../core/audio-manager.js';
-import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, stickVector } from '../core/engine.js';
+import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, stickVector, touchDist } from '../core/engine.js';
 import { Juice } from '../core/juice.js';
 import { Run } from '../core/run.js';
 import { getActiveHero, getActiveMap, progressQuest } from '../core/state.js';
@@ -335,7 +335,7 @@ export function createPlatformerGame(W, H, opts = {}) {
   const minClimbTime = 14 + statics.length * 0.5 + (portal.locked ? 10 : 0) + lasers.length * 2;
   const stormSpeed = Math.min((16 + L * 0.6) * tempo, 34, climb / minClimbTime);
 
-  const pl = { x: startX, y: groundY - 40, w: 38, h: 38, vx: 0, vy: 0, jumps: 0, onGround: false, dashCd: 0, dashTimer: 0, facing: mirror ? -1 : 1, squash: 1, standOn: null, hp: 3, inv: 0, tpCd: 0 };
+  const pl = { x: startX, y: groundY - 40, w: 38, h: 38, vx: 0, vy: 0, jumps: 0, onGround: false, dashCd: 0, dashTimer: 0, facing: mirror ? -1 : 1, squash: 1, standOn: null, hp: 3, inv: 0, tpCd: 0, coyote: 0, jumpBuf: 0, cutJump: false, jumpY0: 0, minY: 0 };
   let stormY = H + 40, score = 0, t = 0, lockHintT = 0;
   let bgLayer = null;
   // Faz 3: güçlendirmeler sabit platformların üstünde belirir (aynı anda en fazla 1)
@@ -356,15 +356,34 @@ export function createPlatformerGame(W, H, opts = {}) {
     if (pl.hp <= 0) { finishGame(false, score, 'Fotoğraf Parkuru', reason); return true; }
     return false;
   }
+  /* Affedici zıplama:
+     - Coyote Time: platformdan ayrıldıktan sonraki 110 ms içinde basış hâlâ YER zıplaması sayılır (çift zıplama hakkı kalır).
+       Süre dolunca yer zıplaması düşer; havada yalnızca ikinci (hava) zıplaması kalır.
+     - Jump Buffering: zıplama hakkı yokken basılırsa 130 ms bellekte tutulur, yere değdiği karede otomatik zıplar.
+     - Değişken yükseklik: yer zıplamasında parmak/tuş erken bırakılırsa yükselirken ek yerçekimi (x1.6) uygulanır;
+       hız yumuşakça kesilir (anlık sıfırlama yok). Hava zıplaması ve trambolin kesilmez (ulaşılabilirlik korunur). */
+  const COYOTE = 0.11, JUMP_BUFFER = 0.13, JUMP_CUT = 0.6;
+  const jumpHeld = () => {
+    if (keys['Space'] || keys['ArrowUp'] || keys['KeyW']) return true;
+    for (const p of activePointers.values()) if (p.role === 'act') return true;
+    return false;
+  };
   function doJump() {
-    if (pl.onGround || pl.jumps < 2) {
-      pl.vy = pl.jumps === 0 ? -520 : -460;
-      pl.jumps++;
-      pl.onGround = false;
-      pl.squash = 1.32;
-      AudioManager.sfx(pl.jumps === 1 ? 'jump' : 'doubleJump');
-      ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h, pal.a, 8, 120, 200);
+    if (pl.jumps === 0 && (pl.onGround || pl.coyote > 0)) {
+      pl.vy = -520; pl.jumps = 1; pl.cutJump = true;
+    } else if (pl.jumps < 2 && !pl.onGround) {
+      pl.vy = -460; pl.jumps = 2; pl.cutJump = false;
+    } else {
+      pl.jumpBuf = JUMP_BUFFER; // hak yok: yere değince otomatik zıpla
+      return false;
     }
+    pl.coyote = 0; pl.jumpBuf = 0;
+    pl.jumpY0 = pl.y; pl.minY = pl.y; // test/ayar: zıplama tepe yüksekliği
+    pl.onGround = false;
+    pl.squash = 1.32;
+    AudioManager.sfx(pl.jumps === 1 ? 'jump' : 'doubleJump');
+    ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h, pal.a, 8, 120, 200);
+    return true;
   }
   function doDash() {
     if (pl.dashCd > 0) return;
@@ -381,7 +400,7 @@ export function createPlatformerGame(W, H, opts = {}) {
     move(p) {
       if (p.role !== 'act' || p.dashed) return;
       const dx = p.x - p.sx;
-      if (Math.abs(dx) >= 35 && Math.abs(dx) > Math.abs(p.y - p.sy) && performance.now() - p.t0 < 320) {
+      if (Math.abs(dx) >= touchDist(35) && Math.abs(dx) > Math.abs(p.y - p.sy) && performance.now() - p.t0 < 320) {
         p.dashed = true; pl.facing = Math.sign(dx); doDash();
       }
     }
@@ -417,7 +436,11 @@ export function createPlatformerGame(W, H, opts = {}) {
           && portal.x - portal.r >= 0 && portal.x + portal.r <= W && portal.y - portal.r >= 0
       };
     },
-    __player() { return { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, jumps: pl.jumps, dashTimer: pl.dashTimer, dashCd: pl.dashCd, onGround: pl.onGround }; },
+    __player() { return { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, jumps: pl.jumps, dashTimer: pl.dashTimer, dashCd: pl.dashCd, onGround: pl.onGround, coyote: pl.coyote, jumpBuf: pl.jumpBuf, cutJump: pl.cutJump }; },
+    __jump() { return doJump(); },
+    __apex() { return pl.jumpY0 - pl.minY; },
+    __setPlayer(o) { Object.assign(pl, o); },
+    __jumpConsts() { return { COYOTE, JUMP_BUFFER, JUMP_CUT, GRAV }; },
     __testWin() { stars.forEach((s) => { s.got = true; }); pl.x = portal.x - pl.w / 2; pl.y = portal.y - pl.h / 2; pl.vy = 0; },
     // Reklamla devam: 2 can, 2.5 sn dokunulmazlık, fırtına oyuncunun altına geri çekilir
     revive() {
@@ -432,8 +455,8 @@ export function createPlatformerGame(W, H, opts = {}) {
     __spawnEnemy() { const p = statics.filter((q) => !q.moving).sort((a, b) => b.w - a.w)[0]; enemies.push({ x: p.x + 4, y: p.y - 24, vx: 0, minX: p.x, maxX: p.x + p.w - 26, alive: true }); return enemies.length; },
     __stomp() { const e = enemies.find((q) => q.alive); if (!e) return false; pl.x = e.x - 6; pl.y = e.y - 30; pl.vy = 200; return true; },
     __spawnPower(kind) { return !!Run.spawnPickup(pl.x + pl.w / 2 + 4, pl.y + pl.h / 2, kind); },
-    onKeyDown(code) {
-      if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') doJump();
+    onKeyDown(code, repeat) {
+      if ((code === 'Space' || code === 'ArrowUp' || code === 'KeyW') && !repeat) doJump();
       if (code === 'ShiftLeft' || code === 'ShiftRight') doDash();
     },
     update(dt) {
@@ -483,9 +506,16 @@ export function createPlatformerGame(W, H, opts = {}) {
         if (slip && pl.onGround) pl.vx += (target - pl.vx) * Math.min(1, dt * 4.5);
         else pl.vx = target;
         pl.vy += GRAV * dt;
+        // Değişken zıplama: yer zıplamasında erken bırakıldıysa yükselişi yumuşakça kısalt
+        if (pl.cutJump) {
+          if (pl.vy >= 0) pl.cutJump = false;
+          else if (!jumpHeld()) pl.vy += GRAV * JUMP_CUT * dt;
+        }
       }
+      if (pl.jumpBuf > 0) pl.jumpBuf = Math.max(0, pl.jumpBuf - dt);
       pl.x += pl.vx * dt;
       pl.y += pl.vy * dt;
+      if (pl.y < pl.minY) pl.minY = pl.y;
       if (pl.x < 0) { pl.x = 0; if (!pl.onGround && pl.jumps >= 2) pl.jumps = 1; }
       if (pl.x + pl.w > W) { pl.x = W - pl.w; if (!pl.onGround && pl.jumps >= 2) pl.jumps = 1; }
 
@@ -509,13 +539,16 @@ export function createPlatformerGame(W, H, opts = {}) {
       if (pl.onGround) {
         for (const tr of tramps) {
           if (pl.standOn === tr.plat && pl.x + pl.w > tr.x + 4 && pl.x < tr.x + tr.w - 4) {
-            pl.vy = -TRAMP_V; pl.onGround = false; pl.jumps = 1; pl.squash = 1.4; tr.squash = 1;
+            pl.vy = -TRAMP_V; pl.onGround = false; pl.jumps = 1; pl.squash = 1.4; tr.squash = 1; pl.cutJump = false; pl.jumpBuf = 0;
             AudioManager.sfx('launch');
             ParticlePool.burst(tr.x + tr.w / 2, tr.y, '#22c55e', 12, 180, 200);
           }
         }
       }
       for (const tr of tramps) tr.squash = Math.max(0, tr.squash - dt * 4);
+      // Coyote: yerdeyken pencere dolu; kenardan düşünce 110 ms sayar, bitince yer zıplaması hakkı düşer
+      if (pl.onGround) { pl.coyote = COYOTE; if (pl.jumpBuf > 0) doJump(); } // bellekteki zıplama: yere değdiği karede
+      else if (pl.coyote > 0) { pl.coyote = Math.max(0, pl.coyote - dt); if (pl.coyote === 0 && pl.jumps === 0) pl.jumps = 1; }
       // Dikenler
       for (const sp of spikes) {
         if (sp.plat.fstate === 'gone') continue;
@@ -607,7 +640,8 @@ export function createPlatformerGame(W, H, opts = {}) {
       setHudText('hudStat1', `${'❤️'.repeat(Math.max(0, pl.hp))} ${score}`);
       Run.setScore(score);
       const lockTxt = bp.boss ? (portal.locked ? ' 🔒' : ' 🔓') : '';
-      setHudText('hudStat2', `⭐ ${stars.filter((s) => s.got).length}/${stars.length}${lockTxt}`);
+      let gotN = 0; for (let i = 0; i < stars.length; i++) if (stars[i].got) gotN++; // filter() dizisi yok
+      setHudText('hudStat2', `⭐ ${gotN}/${stars.length}${lockTxt}`);
     },
     draw(g, w, h) {
       // Arka plan: harita (cover, gerekirse aynalı) + dünya rengi + vinyet; bir kez hazırlanır
@@ -700,10 +734,9 @@ export function createPlatformerGame(W, H, opts = {}) {
         if (s.got) continue;
         const by = s.y + Math.sin(t * 5 + s.x) * 4;
         g.beginPath(); g.arc(s.x, by, 13, 0, Gfx.TAU); g.lineWidth = 2; g.strokeStyle = 'rgba(255, 209, 102, 0.35)'; g.stroke();
-        const cg = g.createLinearGradient(0, by - 10, 0, by + 10);
-        cg.addColorStop(0, '#fff3c4'); cg.addColorStop(1, '#f59e0b');
-        g.beginPath(); g.arc(s.x, by, 10, 0, Gfx.TAU); g.fillStyle = cg; g.fill();
-        g.lineWidth = 1.5; g.strokeStyle = '#b45309'; g.stroke();
+        g.fillStyle = Gfx.grad(g, 'star', (c) => { const q = c.createLinearGradient(0, -10, 0, 10); q.addColorStop(0, '#fff3c4'); q.addColorStop(1, '#f59e0b'); return q; });
+        g.translate(s.x, by); g.beginPath(); g.arc(0, 0, 10, 0, Gfx.TAU); g.fill();
+        g.lineWidth = 1.5; g.strokeStyle = '#b45309'; g.stroke(); g.translate(-s.x, -by);
         g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(s.x - 3.5, by - 3.5, 2.6, 0, Gfx.TAU); g.fill();
       }
       Run.drawPickups(g);
@@ -721,9 +754,16 @@ export function createPlatformerGame(W, H, opts = {}) {
       }
       // Çıkış portalı
       const pr = portal.r + Math.sin(t * 6) * 2.5;
-      const pg = g.createRadialGradient(portal.x, portal.y, 2, portal.x, portal.y, pr);
-      pg.addColorStop(0, 'rgba(255,255,255,0.75)'); pg.addColorStop(0.45, Gfx.withAlpha(pal.a, 0.45)); pg.addColorStop(1, Gfx.withAlpha(pal.b, 0.15));
-      g.beginPath(); g.arc(portal.x, portal.y, pr, 0, Gfx.TAU); g.fillStyle = portal.locked ? 'rgba(71, 85, 105, 0.55)' : pg; g.fill();
+      // Portal degradesi bir kez (yerel koordinat); nabız atışı ölçekle verilir
+      const pg = Gfx.grad(g, `portal|${pal.a}|${pal.b}|${portal.r}`, (c) => {
+        const q = c.createRadialGradient(0, 0, 2, 0, 0, portal.r);
+        q.addColorStop(0, 'rgba(255,255,255,0.75)'); q.addColorStop(0.45, Gfx.withAlpha(pal.a, 0.45)); q.addColorStop(1, Gfx.withAlpha(pal.b, 0.15)); return q;
+      });
+      const pk = pr / portal.r;
+      g.save(); g.translate(portal.x, portal.y); g.scale(pk, pk);
+      g.beginPath(); g.arc(0, 0, portal.r, 0, Gfx.TAU); g.fillStyle = portal.locked ? 'rgba(71, 85, 105, 0.55)' : pg; g.fill();
+      g.restore();
+      g.beginPath(); g.arc(portal.x, portal.y, pr, 0, Gfx.TAU);
       g.lineWidth = 3; g.strokeStyle = portal.locked ? '#94a3b8' : pal.a; g.stroke();
       if (portal.locked) {
         g.font = '900 18px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -755,9 +795,11 @@ export function createPlatformerGame(W, H, opts = {}) {
       }
       // Yükselen fırtına (dünya renginde)
       if (stormToggle.checked && stormY < h) {
-        const sg = g.createLinearGradient(0, stormY, 0, h);
-        sg.addColorStop(0, Gfx.withAlpha(pal.b, 0.55)); sg.addColorStop(1, Gfx.withAlpha(pal.bg1, 0.6));
-        g.fillStyle = sg; g.fillRect(0, stormY, w, h - stormY);
+        // Birim degrade (0..1) bir kez; fırtına yüksekliği ölçekle uygulanır
+        g.fillStyle = Gfx.grad(g, `storm|${pal.b}|${pal.bg1}`, (c) => {
+          const q = c.createLinearGradient(0, 0, 0, 1); q.addColorStop(0, Gfx.withAlpha(pal.b, 0.55)); q.addColorStop(1, Gfx.withAlpha(pal.bg1, 0.6)); return q;
+        });
+        g.save(); g.translate(0, stormY); g.scale(1, h - stormY); g.fillRect(0, 0, w, 1); g.restore();
         g.fillStyle = pal.b; g.fillRect(0, stormY, w, 3);
         g.fillStyle = 'rgba(255, 255, 255, 0.7)'; g.fillRect(0, stormY, w, 1);
       }
