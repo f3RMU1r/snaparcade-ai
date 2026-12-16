@@ -10,6 +10,8 @@ import { getActiveHero, getActiveMap, progressQuest } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { extractSobelPlatforms } from '../studio/studio.js';
 import { finishGame, showToast } from '../ui/ui.js';
+import { castShadow, createDepth, Light, styleForWorld } from '../core/depth.js';
+import { drawSkin, skinFor } from '../core/skinfx.js';
 
 // Fotoğraf segmentlerini oynanabilir bir parkura çevirir; yeterli kenar yoksa null döner (yedek düzene düşülür)
 export function buildPhotoLayout(segs, W, H, iw = W, ih = H) {
@@ -109,6 +111,9 @@ export function createPlatformerGame(W, H, opts = {}) {
   const heroImg = getCardImage(hero);
   const mapCard = getActiveMap();
   const mapImg = getCardImage(mapCard);
+  // v1.6.0 görsel: 3 katman parallax derinlik + kuşanılmış kahraman modeli
+  const depth = createDepth(styleForWorld(world.fx, 'city'), pal, L * 7 + 3);
+  const skin = skinFor('platformer');
 
   // ---- Fizik sabitleri (dünya etkileri) ----
   const GRAV = 1250 * world.phys.gravity, RUN = 290, TRAMP_V = 780;
@@ -444,10 +449,11 @@ export function createPlatformerGame(W, H, opts = {}) {
     __testWin() { stars.forEach((s) => { s.got = true; }); pl.x = portal.x - pl.w / 2; pl.y = portal.y - pl.h / 2; pl.vy = 0; },
     // Reklamla devam: 2 can, 2.5 sn dokunulmazlık, fırtına oyuncunun altına geri çekilir
     revive() {
-      pl.hp = 2; pl.inv = 2.5; pl.vy = -200;
+      pl.hp = 3; pl.inv = 3; pl.vy = -200; // reklamla devam: tam can (3/3) + 3 sn dokunulmazlık
       stormY = Math.max(stormY, pl.y + pl.h + 220);
     },
     __hp() { return pl.hp; },
+    __visual() { return { skin, depth: depth.layers, style: depth.style }; },
     // Faz 3 test kancaları
     __hurt() { return hurt('test'); },
     __score() { return score; },
@@ -527,6 +533,10 @@ export function createPlatformerGame(W, H, opts = {}) {
         const prevFeet = pl.y + pl.h - pl.vy * dt - (p.dy || 0);
         if (pl.vy >= 0 && pl.x + pl.w > p.x + 4 && pl.x < p.x + p.w - 4 && pl.y + pl.h >= p.y && prevFeet <= p.y + 14) {
           pl.y = p.y - pl.h;
+          if (!wasOnGround && pl.vy > 720) { // sert iniş: hafif sarsıntı + toz
+            Juice.shake(Math.min(2.4, pl.vy / 520), 0.1);
+            ParticlePool.burst(pl.x + pl.w / 2, p.y, 'rgba(226,232,240,0.8)', 8, 120, 200);
+          }
           pl.vy = 0;
           if (!wasOnGround && !pl.onGround) pl.squash = 0.78;
           pl.onGround = true;
@@ -588,6 +598,7 @@ export function createPlatformerGame(W, H, opts = {}) {
           score += Run.award(120, s.x, s.y - 10);
           AudioManager.sfx('coin');
           ParticlePool.burst(s.x, s.y, '#ffd166', 12, 160, 150);
+          Juice.ring(s.x, s.y, '#ffd166', 30, 0.3, 2.5);
         }
       }
       // Güçlendirmeler: yoksa belirli aralıkla yeni biri belirir
@@ -610,6 +621,7 @@ export function createPlatformerGame(W, H, opts = {}) {
             score += Run.award(200, e.x + 13, e.y - 6);
             Juice.hitstop(38); Juice.shake(3, 0.14);
             Juice.burst(e.x + 13, e.y + 12, pal.a, 10, 200);
+            Juice.ring(e.x + 13, e.y + 12, pal.b, 42, 0.32, 3);
             AudioManager.sfx('hit');
             ParticlePool.burst(e.x + 13, e.y + 12, pal.b, 16, 220, 260);
           } else if (hurt('Devriye düşmana çarptın!')) return;
@@ -665,8 +677,16 @@ export function createPlatformerGame(W, H, opts = {}) {
         bgLayer._hasMap = !!(mapImg && mapImg.complete && mapImg.naturalWidth);
       }
       g.drawImage(bgLayer, 0, 0, w, h);
+      depth.draw(g, w, h, (pl.x - w / 2) * 0.6, 0, t); // uzak siluet / orta ışıklar / yakın sis (parallax)
       Gfx.ambient(g, w, h, world.fx, t);
 
+      // Dinamik gölgeler: platformlar ışık yönüne göre kayan düşük gölge bırakır
+      const ldx = Light.dx(t) * 9;
+      g.fillStyle = 'rgba(0,0,0,0.2)';
+      for (const p of platforms) {
+        if (p.fragile && p.fstate === 'gone') continue;
+        Gfx.rrect(g, p.x + ldx + 2, p.y + 7, p.w, p.h, Math.min(7, p.h / 2)); g.fill();
+      }
       // Platformlar
       for (const p of platforms) {
         const r = Math.min(7, p.h / 2);
@@ -743,7 +763,7 @@ export function createPlatformerGame(W, H, opts = {}) {
       // Düşmanlar
       for (const e of enemies) {
         if (!e.alive) continue;
-        Gfx.shadow(g, e.x + 13, e.y + 25, 12, 3);
+        castShadow(g, e.x + 13, e.y + 24, 13, 0, t);
         Gfx.slab(g, e.x, e.y, 26, 24, 8, pal.b, { top: Gfx.withAlpha(pal.b, 1), bottom: 'rgba(30,10,40,0.9)', edge: '#ffffffaa', edgeW: 1.2 });
         const look = pl.x > e.x ? 1.5 : -1.5;
         g.fillStyle = '#ffffff';
@@ -780,18 +800,21 @@ export function createPlatformerGame(W, H, opts = {}) {
         if (p.fragile && p.fstate === 'gone') continue;
         if (cx > p.x && cx < p.x + p.w && p.y >= feet - 1 && (gy === null || p.y < gy)) gy = p.y;
       }
-      if (gy !== null) { const k = Math.max(0, 1 - (gy - feet) / 220); Gfx.shadow(g, cx, gy + 1, pl.w * 0.42 * k * (2 - pl.squash), 3.5 * k, 0.38 * k); }
+      if (gy !== null) castShadow(g, cx, gy, pl.w * 0.5 * (2 - pl.squash), gy - feet, t, 0.42); // yüksekliğe ve ışığa göre
       if (Run.has('shield')) { // süreli kalkan halkası (gölgesiz, tek çizgi)
         g.lineWidth = 2.5; g.strokeStyle = `rgba(56,189,248,${0.55 + Math.sin(t * 10) * 0.25})`;
         g.beginPath(); g.arc(pl.x + pl.w / 2, pl.y + pl.h / 2, pl.w * 0.78, 0, Gfx.TAU); g.stroke();
       }
-      if (!(pl.inv > 0 && Math.floor(t * 14) % 2)) {
+      const blink = pl.inv > 0 && Math.floor(t * 14) % 2;
+      if (!blink) drawSkin(g, skin, 'back', cx, pl.y + pl.h / 2, pl.w / 2, t, pl.facing, pl.vx, pl.vy);
+      if (!blink) {
         g.save();
         g.translate(pl.x + pl.w / 2, pl.y + pl.h);
         g.scale(pl.facing * (2 - pl.squash), pl.squash);
         if (heroImg && heroImg.complete) g.drawImage(heroImg, -pl.w / 2, -pl.h, pl.w, pl.h);
         else Gfx.slab(g, -pl.w / 2, -pl.h, pl.w, pl.h, 8, pal.a);
         g.restore();
+        drawSkin(g, skin, 'front', cx, pl.y + pl.h / 2, pl.w / 2, t, pl.facing, pl.vx, pl.vy);
       }
       // Yükselen fırtına (dünya renginde)
       if (stormToggle.checked && stormY < h) {

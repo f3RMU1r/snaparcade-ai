@@ -56,6 +56,16 @@ export const VEHICLES = [
   }
 ];
 export const VEHICLE_IDS = VEHICLES.map((v) => v.id);
+
+/* v1.6.0 Araç boyaları (tüm araçlara uygulanır). reward: yalnızca ödül (Günlük Kapsül / tur sonu bonusu) ile açılır. */
+export const APEX_PAINTS = [
+  { id: 'stock', name: 'Fabrika Boyası', icon: '🎨', cost: 0 },
+  { id: 'camo', name: 'Çöl Kamuflajı', icon: '🪖', cost: 900, col: { body: '#a3a36b', dark: '#57532e', trim: '#d6d3a8', cage: '#2b2a1a', rim: '#78716c', helmet: '#65a30d' }, pattern: 'camo' },
+  { id: 'neon', name: 'Neon Gece', icon: '🌃', cost: 1600, col: { body: '#0f172a', dark: '#020617', trim: '#22d3ee', cage: '#f0abfc', rim: '#22d3ee', helmet: '#e879f9' }, pattern: 'stripe' },
+  { id: 'gold', name: 'Altın Kaplama', icon: '👑', cost: null, reward: true, col: { body: '#facc15', dark: '#a16207', trim: '#fff7cc', cage: '#713f12', rim: '#fde68a', helmet: '#fbbf24' }, pattern: 'shine' }
+];
+export const PAINT_IDS = APEX_PAINTS.map((p) => p.id);
+export const getPaint = (id) => APEX_PAINTS.find((p) => p.id === id) || APEX_PAINTS[0];
 export const getVehicle = (id) => VEHICLES.find((v) => v.id === id) || VEHICLES[0];
 
 /* ---------------- Kayıt alanı (state.apex) ---------------- */
@@ -67,7 +77,8 @@ export function defaultApexState() {
   return {
     vehicle: 'buggy', owned: ['buggy'],
     upg: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { engine: 0, susp: 0, tires: 0, fuel: 0 }])),
-    bestDist: 0, bestByVehicle: {}, totalDist: 0, runs: 0, flips: 0
+    bestDist: 0, bestByVehicle: {}, totalDist: 0, runs: 0, flips: 0,
+    paint: 'stock', paints: ['stock'] // v1.6.0 araç boyaları
   };
 }
 /** Eski/bozuk kaydı güvenli varsayılana tamamlar (state.js sanitizeState çağırır). */
@@ -89,6 +100,9 @@ export function sanitizeApex(raw) {
   d.totalDist = Math.floor(num(a.totalDist, 0, 1e10));
   d.runs = Math.floor(num(a.runs, 0, 1e9));
   d.flips = Math.floor(num(a.flips, 0, 1e9));
+  const paints = Array.isArray(a.paints) ? a.paints.filter((id) => PAINT_IDS.includes(id)) : [];
+  d.paints = [...new Set(['stock', ...paints])];
+  d.paint = d.paints.includes(a.paint) ? a.paint : 'stock';
   return d;
 }
 
@@ -99,16 +113,45 @@ export function upgCost(vid, uid) {
   if (lv >= APEX_UPG_MAX) return null;
   return Math.round(APEX_UPG_BASE[lv] * getVehicle(vid).costMul / 10) * 10;
 }
-export function buyApexUpgrade(vid, uid) {
+/** Yükseltme satın al. coupon=true: "Ücretsiz Araç Yükseltme Kuponu" harcanır, altın düşmez. */
+export function buyApexUpgrade(vid, uid, { coupon = false } = {}) {
   const a = apexState();
   if (!a.owned.includes(vid)) return { ok: false, reason: 'kilit' };
   if (!APEX_UPGRADES.some((u) => u.id === uid)) return { ok: false, reason: 'yok' };
   const cost = upgCost(vid, uid);
   if (cost == null) return { ok: false, reason: 'maks' };
-  if (state.gold < cost) return { ok: false, reason: 'altin', need: cost - state.gold };
-  state.gold -= cost;
+  if (coupon) {
+    const c = Math.floor(Number(state.rewards?.coupons) || 0);
+    if (c <= 0) return { ok: false, reason: 'kupon' };
+    state.rewards.coupons = c - 1;
+  } else {
+    if (state.gold < cost) return { ok: false, reason: 'altin', need: cost - state.gold };
+    state.gold -= cost;
+  }
   a.upg[vid][uid] = upgLevel(vid, uid) + 1;
-  return { ok: true, level: a.upg[vid][uid], cost };
+  return { ok: true, level: a.upg[vid][uid], cost: coupon ? 0 : cost, coupon };
+}
+/* ---- Boyalar ---- */
+export const paintOwned = (id) => apexState().paints.includes(id);
+export function buyPaint(id) {
+  const p = getPaint(id);
+  if (p.id !== id || p.cost == null) return { ok: false, reason: p.reward ? 'odul' : 'yok' };
+  if (paintOwned(id)) return { ok: false, reason: 'sahip' };
+  if (state.gold < p.cost) return { ok: false, reason: 'altin', need: p.cost - state.gold };
+  state.gold -= p.cost;
+  apexState().paints.push(id);
+  apexState().paint = id;
+  return { ok: true };
+}
+export function grantPaint(id) {
+  if (!PAINT_IDS.includes(id) || paintOwned(id)) return false;
+  apexState().paints.push(id);
+  return true;
+}
+export function equipPaint(id) {
+  if (!paintOwned(id)) return false;
+  apexState().paint = id;
+  return true;
 }
 export function unlockVehicle(vid) {
   const a = apexState(), v = getVehicle(vid);
@@ -141,6 +184,9 @@ export function tunedVehicle(vid = apexState().vehicle) {
     air: v.air * (1 + 0.06 * s),
     mu: v.mu * (1 + 0.09 * t),
     fuel: v.fuel * (1 + 0.18 * f),
+    // Boya: renkleri değiştirir (fizik aynı)
+    col: getPaint(apexState().paint).col ? { ...v.col, ...getPaint(apexState().paint).col } : v.col,
+    paint: apexState().paint,
     levels: { engine: e, susp: s, tires: t, fuel: f }
   };
 }

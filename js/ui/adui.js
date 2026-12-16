@@ -16,6 +16,8 @@ import { currentGame, holdGame, isHeld, releaseGame } from '../core/engine.js';
 import { Run } from '../core/run.js';
 import { saveState, state } from '../core/state.js';
 import { showCapsuleReveal, renderShop } from './shop.js';
+import { grantBonus, rollBonus } from '../core/rewards.js';
+import { refreshBoostChip, resetRoundBonus, showRoundBonus } from './rewardui.js';
 import { showToast, updateTopHud } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -39,6 +41,10 @@ export function offerContinue(finishFn) {
   const tt = $('contTitle'), ti = $('contIcon');
   if (tt) tt.textContent = g.continueTitle || 'Canın bitti!';
   if (ti) ti.textContent = g.continueIcon || '💔';
+  const fuelGame = g.continueIcon === '⛽' || g.continueIcon === '🪖'; // Apex Climb: depo
+  const pf = $('contPerkFull'), pt = $('contPerkFullTxt');
+  if (pf) pf.textContent = fuelGame ? '⛽' : '❤️';
+  if (pt) pt.textContent = fuelGame ? 'Tam depo' : 'Tam can';
   $('continueOverlay').classList.remove('hidden');
   startContinueCountdown(); // geri sayım çubuğu: transform scaleX 1 -> 0 (CSS geçişi)
   ensureRewarded(); // hazır değilse karar verilirken arka planda yüklenmeye başlasın
@@ -83,10 +89,11 @@ export async function acceptContinue() {
     pendingFinish = null;
     closeContinueUI();
     g.__continued = true;
-    try { g.revive(); } catch (e) { console.warn('revive', e); }
-    Run.power('shield', 3);
+    try { g.revive(); } catch (e) { console.warn('revive', e); } // her oyunda tam can / tam yakıt
+    Run.power('shield', CONT_SHIELD_S, null, null, { exact: true }); // 3 sn dokunulmazlık kalkanı
+    Run.power('magnet', CONT_MAGNET_S);                               // aktif mıknatıs
     releaseGame();
-    showToast('🎬 Devam! Kısa süre dokunulmazsın.');
+    showToast(`🎬 Devam! ${g.continueIcon === '⛽' || g.continueIcon === '🪖' ? '⛽ Depo dolu' : '❤️ Can dolu'} + 🛡️ ${CONT_SHIELD_S} sn kalkan + 🧲 mıknatıs`);
     return;
   }
   // Reklam izlenmedi / yarıda kapatıldı / hata: ödül yok, normal bitiş
@@ -94,11 +101,16 @@ export async function acceptContinue() {
   declineContinue();
 }
 
+/** Reklamla devam ödülü: tam can/yakıt (oyunun revive'ı) + kalkan + mıknatıs */
+export const CONT_SHIELD_S = 3;
+export const CONT_MAGNET_S = 10;
+
 /* ---------------- 1) Oyun sonu 2x altın ---------------- */
 let roundGold = 0, doubled = false;
 export function onRoundRewardShown(goldEarned) {
   roundGold = Math.max(0, Math.round(goldEarned || 0));
   doubled = false;
+  resetRoundBonus();
   if (roundGold > 0) ensureRewarded(); // 2x butonu görünür; reklam hazır değilse şimdiden yüklensin
   refreshAdButtons();
 }
@@ -114,9 +126,12 @@ export async function doubleGold() {
   doubled = true;
   state.gold += roundGold;
   $('rewGold').textContent = `+${roundGold * 2} (2x)`;
-  AudioManager.sfx('coin');
-  showToast(`🪙 +${roundGold} ek altın!`);
-  saveState(); updateTopHud();
+  // v1.6.0: 2x altına ek sürpriz bonus (altın paketi / kupon / 15 dk 2x altın / özel görünüm)
+  const bonus = grantBonus(rollBonus('round'));
+  showRoundBonus(bonus);
+  AudioManager.sfx('record');
+  showToast(`🪙 +${roundGold} ek altın + 🎁 bonus ödül!`);
+  saveState(); updateTopHud(); refreshBoostChip();
   refreshAdButtons();
 }
 
@@ -140,8 +155,9 @@ export async function claimDailyCapsule() {
   if (!earned) { showToast('Reklam tamamlanmadı — kapsül açılmadı.'); renderShop(); return; }
   state.ads.dailyCapsuleDay = todayKey();
   const res = openCapsuleCore('std', { free: true });
-  saveState(); updateTopHud(); renderShop();
-  if (res.ok) showCapsuleReveal('std', res);
+  const bonus = grantBonus(rollBonus('daily')); // v1.6.0: kapsüle ek bonus ödül
+  saveState(); updateTopHud(); renderShop(); refreshBoostChip();
+  if (res.ok) showCapsuleReveal('std', res, bonus);
 }
 /** Dükkan > Kapsül sekmesindeki günlük satır (reklam yoksa hiç görünmez). */
 export function dailyCapsuleHTML() {
@@ -151,7 +167,7 @@ export function dailyCapsuleHTML() {
     <div class="cap-icon">🎁</div>
     <div class="min-w-0 flex-1">
       <div class="text-[13px] font-black text-white">Ücretsiz Günlük Kapsül</div>
-      <div class="text-[10px] text-slate-400 leading-snug">Kısa bir reklam izle, Standart Kapsül bedava açılsın • günde 1</div>
+      <div class="text-[10px] text-slate-400 leading-snug">Reklam izle: Standart Kapsül + 🎁 bonus (💰 altın paketi / 🎟️ yükseltme kuponu / ⚡ 15 dk 2x altın / 👑 özel görünüm) • günde 1</div>
     </div>
     ${used ? '<span class="shop-max on">✓ Yarın tekrar</span>'
       : '<button data-action="claimDailyCapsule" class="arcade-btn btn-3d shop-buy">🎬 İzle &amp; Aç</button>'}

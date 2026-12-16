@@ -9,6 +9,8 @@ import { Run } from '../core/run.js';
 import { getActiveHero, progressQuest, state } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { finishGame } from '../ui/ui.js';
+import { castShadow, createDepth, styleForWorld } from '../core/depth.js';
+import { drawSkin, skinFor } from '../core/skinfx.js';
 
 /* =========================================================================
    13. GAME MODE 4: FİZİK YIKIM — SAPAN ARENASI (SLINGSHOT + TNT + 3x SPLIT)
@@ -16,6 +18,8 @@ import { finishGame } from '../ui/ui.js';
 export function createSmashGame(W, H, opts = {}) {
   const hero = getActiveHero();
   const heroImg = getCardImage(hero);
+  // v1.6.0 görsel: parallax derinlik + kuşanılmış top modeli (meteor / plazma / altın)
+  const skin = skinFor('smash');
   const sc = Math.max(0.5, Math.min(1, W / 700));
   const anchor = { x: Math.max(W * 0.17, 92), y: H - 115 };
   const floorY = H - 32;
@@ -30,7 +34,7 @@ export function createSmashGame(W, H, opts = {}) {
   let dragging = false, dragPt = { x: anchor.x, y: anchor.y };
   let balls = [], blocks = [], targets = [], bumpers = [], shards = [], pendingTNT = [];
   let shield = null;
-  let bgLayer = null;
+  let bgLayer = null, depth = null;
 
   /* ---- Kale üreteci (12 şablon) ----
      Her yapı DW x DH birimlik kutuda tanımlanır (y = zeminden yükseklik). Kutu sapanın sağındaki alana
@@ -275,6 +279,9 @@ export function createSmashGame(W, H, opts = {}) {
     b.hp = 0;
     Run.hit(b.x + b.w / 2, b.y);
     score += Run.award(60, b.x + b.w / 2, b.y);
+    const bc = b.type === 'wood' ? '#f59e0b' : b.type === 'glass' ? '#7dd3fc' : b.type === 'ice' ? '#e0f2fe' : b.type === 'tnt' ? '#f87171' : '#d6d3d1';
+    Juice.ring(b.x + b.w / 2, b.y + b.h / 2, bc, Math.max(b.w, b.h) * 0.9 + 10, 0.28, 2.5);
+    Juice.shake(b.type === 'stone' ? 2 : 1.2, 0.08); // hafif sarsıntı
     if (b.type === 'ice') spawnShard(b);
   }
   // Buz: kırılınca kayan buz parçası alttaki/yandaki hedeflere ek hasar verir
@@ -397,8 +404,9 @@ export function createSmashGame(W, H, opts = {}) {
     },
     __testWin() { targets.forEach((tg) => { tg.alive = false; }); },
     // Reklamla devam: +2 atış (yıldız hesabına sayılmaz)
-    revive() { shotsLeft += 2; bonusShots += 2; },
+    revive() { shotsLeft += 3; bonusShots += 3; }, // reklamla devam: +3 atış (tam şarjör)
     __score() { return score; },
+    __visual() { return { skin, depth: depth ? depth.layers : 0, style: depth ? depth.style : null }; },
     __shots() { return shotsLeft; },
     __bonusShots() { return bonusShots; },
     __shootAt(x, y) { shotsLeft--; shotsFired++; Run.resetCombo(); balls.push({ x, y, vx: 0, vy: 0, r: ballR, splitDone: true, life: 0.2, idle: 0, hits: new Map() }); },
@@ -526,7 +534,13 @@ export function createSmashGame(W, H, opts = {}) {
         });
       }
       g.drawImage(bgLayer, 0, 0, w, h);
+      if (!depth) depth = createDepth(styleForWorld(world.fx, 'city'), pal, world.id * 17 + 5);
+      const fb = balls[0];
+      depth.draw(g, w, floorY, fb ? (fb.x - w / 2) * 0.35 : 0, 0, t); // zemin çizgisine kadar; topu hafifçe izler
       Gfx.ambient(g, w, h, world.fx, t);
+      // Dinamik gölgeler: bloklar ve hedefler zemine, ışıkla kayan gölge düşürür
+      for (const blk of blocks) if (blk.hp > 0) castShadow(g, blk.x + blk.w / 2, floorY, blk.w * 0.6, floorY - (blk.y + blk.h), t, 0.26);
+      for (const tg of targets) if (tg.alive) castShadow(g, tg.x, floorY, tg.r, floorY - (tg.y + tg.r), t, 0.28);
 
       // Sapan
       g.lineCap = 'round';
@@ -534,7 +548,7 @@ export function createSmashGame(W, H, opts = {}) {
       g.beginPath(); g.moveTo(anchor.x, floorY); g.lineTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x - 14, anchor.y - 4); g.moveTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
       g.lineWidth = 6; g.strokeStyle = '#b45309';
       g.beginPath(); g.moveTo(anchor.x, floorY); g.lineTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x - 14, anchor.y - 4); g.moveTo(anchor.x, anchor.y + 26); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
-      Gfx.shadow(g, anchor.x, floorY + 1, 12, 3);
+      castShadow(g, anchor.x, floorY, 14, 0, t);
       if (dragging) {
         g.lineWidth = 3.5; g.strokeStyle = pal.b;
         g.beginPath(); g.moveTo(anchor.x - 14, anchor.y - 4); g.lineTo(dragPt.x, dragPt.y); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
@@ -548,7 +562,9 @@ export function createSmashGame(W, H, opts = {}) {
       g.lineCap = 'butt';
       if (balls.length === 0 && shotsLeft > 0) {
         const hx = dragging ? dragPt.x : anchor.x, hy = dragging ? dragPt.y : anchor.y;
+        drawSkin(g, skin, 'back', hx, hy, ballR, t, 1, 0, 0);
         if (heroImg && heroImg.complete) g.drawImage(heroImg, hx - ballR, hy - ballR, ballR * 2, ballR * 2);
+        drawSkin(g, skin, 'front', hx, hy, ballR, t, 1, 0, 0);
       }
 
       // Bloklar
@@ -617,10 +633,11 @@ export function createSmashGame(W, H, opts = {}) {
       const heavyOn = Run.has('heavy');
       for (const b of balls) {
         if (heavyOn) { g.beginPath(); g.arc(b.x, b.y, b.r + 4, 0, Gfx.TAU); g.lineWidth = 3; g.strokeStyle = '#fb923c'; g.stroke(); }
-        const kk = Math.max(0.2, 1 - (floorY - (b.y + b.r)) / 260);
-        Gfx.shadow(g, b.x, floorY + 1, b.r * 0.9 * kk, 3.5 * kk, 0.35 * kk);
+        castShadow(g, b.x, floorY, b.r * 0.95, floorY - (b.y + b.r), t, 0.36);
+        drawSkin(g, skin, 'back', b.x, b.y, b.r, t, 1, b.vx, b.vy);
         if (heroImg && heroImg.complete) g.drawImage(heroImg, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
         else { g.fillStyle = pal.a; g.beginPath(); g.arc(b.x, b.y, b.r, 0, Gfx.TAU); g.fill(); }
+        drawSkin(g, skin, 'front', b.x, b.y, b.r, t, 1, b.vx, b.vy);
       }
     }
   };

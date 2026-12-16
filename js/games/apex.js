@@ -321,6 +321,12 @@ export function createApexGame(W, H, opts = {}) {
         AudioManager.sfx('powerup');
       }
     }
+    // Mıknatıs (reklamla devam / güçlendirme): yakındaki altın ve bidonlar araca uçar
+    if (Run.has('magnet')) {
+      const R = 190 * (Run.loadout.magnetMul || 1), k = Math.min(1, dt * 7);
+      for (const co of coinsArr) if (!co.got && Math.abs(co.x - body.x) < R && Math.hypot(co.x - body.x, co.y - body.y) < R) { co.x += (body.x - co.x) * k; co.y += (body.y - co.y) * k; }
+      for (const cn of cans) if (!cn.got && Math.abs(cn.x - body.x) < R && Math.hypot(cn.x - body.x, cn.y - body.y) < R) { cn.x += (body.x - cn.x) * k; cn.y += (body.y - cn.y) * k; }
+    }
     for (const co of coinsArr) {
       if (co.got || Math.abs(co.x - body.x) > 70) continue;
       if (Math.hypot(co.x - body.x, co.y - body.y) < 44 || wheels.some((wh) => Math.hypot(co.x - wh.x, co.y - wh.y) < V.r + 12)) {
@@ -580,6 +586,19 @@ export function createApexGame(W, H, opts = {}) {
       g.strokeStyle = 'rgba(165,243,252,0.9)'; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = col.trim; for (let i = -2; i <= 2; i++) { g.beginPath(); g.arc(i * 12, 4, 2, 0, Math.PI * 2); g.fill(); }
     }
+    // v1.6.0 boya deseni (kamuflaj lekeleri / neon şerit / altın parlama)
+    if (V.paint === 'camo') {
+      g.fillStyle = 'rgba(63,58,30,0.55)';
+      for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(-cw / 2 + 8 + i * (cw - 16) / 5, ((i * 7) % 5 - 2) * ch * 0.12, 7, 4, i, 0, Math.PI * 2); g.fill(); }
+    } else if (V.paint === 'neon') {
+      g.strokeStyle = col.trim; g.lineWidth = 2; g.beginPath(); g.moveTo(-cw / 2 + 4, 2); g.lineTo(cw / 2 - 4, 2); g.stroke();
+      g.strokeStyle = col.cage; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-cw / 2 + 4, 6); g.lineTo(cw / 2 - 8, 6); g.stroke();
+    } else if (V.paint === 'gold') {
+      g.fillStyle = 'rgba(255,255,255,0.45)';
+      g.beginPath(); g.moveTo(-cw / 4, -ch / 2 + 3); g.lineTo(-cw / 4 + 10, -ch / 2 + 3); g.lineTo(-cw / 4 - 2, ch / 2 - 3); g.lineTo(-cw / 4 - 12, ch / 2 - 3); g.closePath(); g.fill();
+      const tw = 0.5 + 0.5 * Math.sin(t * 6);
+      g.fillStyle = `rgba(255,255,255,${0.4 + 0.5 * tw})`; g.fillRect(cw / 4 - 1, -ch / 2 + 1, 2, 7); g.fillRect(cw / 4 - 3.5, -ch / 2 + 3.5, 7, 2);
+    }
     // sürücü gövdesi (kafa ayrı: yaylı boyunla)
     g.fillStyle = '#334155'; Gfx.rrect(g, V.head.x - 7, V.head.y + 8, 14, 18, 5); g.fill();
   }
@@ -757,9 +776,9 @@ export function createApexGame(W, H, opts = {}) {
     // Reklamla devam: kasa doğrulur, depo en az %60, kısa dokunulmazlık
     revive() {
       ended = false; crashedFlag = false; noFuelT = 0; fuelOutT = 0;
-      fuel = Math.max(fuel, V.fuel * 0.6); lowFuelWarned = false;
+      fuel = V.fuel; lowFuelWarned = false; // reklamla devam: tam depo
       placeCar(body.x + 30, 0);
-      headImmune = 2.5;
+      headImmune = 3; // + Run kalkanı (3 sn) ve mıknatıs adui'den gelir
       acc = 0;
     },
     destroy() {

@@ -9,6 +9,8 @@ import { Run } from '../core/run.js';
 import { getActiveHero, progressQuest } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { finishGame, showToast } from '../ui/ui.js';
+import { castShadow, createDepth, styleForWorld } from '../core/depth.js';
+import { drawSkin, skinFor } from '../core/skinfx.js';
 
 /* =========================================================================
    12. GAME MODE 3: GÖKYÜZÜ HÜCUMU (SKY RUSH + FEVER + DEV BOSS)
@@ -21,6 +23,9 @@ export function createSkyGame(W, H, opts = {}) {
   const bp = campaign ? getBlueprint('sky', L) : null;
   const world = campaign ? bp.world : WORLDS[0];
   const pal = world.pal;
+  // v1.6.0 görsel: parallax derinlik (uzak dağ/ada, orta ışıklar, yakın bulut sisi) + kahraman modeli
+  const depth = createDepth(styleForWorld(campaign ? world.fx : null, 'clouds'), pal, L * 5 + 11);
+  const skin = skinFor('sky');
   // Gökyüzü degrade durakları (çizimde önbellekten tek degrade; kare başına createLinearGradient yok)
   const SKY_STOPS_C0 = { key: `c0|${pal.bg0}|${pal.bg1}`, s: [[0, pal.bg0], [1, pal.bg1]] };
   const SKY_STOPS_C1 = { key: `c1|${pal.bg0}|${pal.b}`, s: [[0, pal.bg0], [1, Gfx.withAlpha(pal.b, 0.55)]] };
@@ -181,13 +186,14 @@ export function createSkyGame(W, H, opts = {}) {
     },
     // Reklamla devam: can geri gelir, yakındaki engeller temizlenir, 2.5 sn dokunulmazlık
     revive() {
-      pl.hp = campaign ? 2 : 1; pl.inv = 2.5; pl.vy = 0;
+      pl.hp = campaign ? 3 : 1; pl.inv = 3; pl.vy = 0; // reklamla devam: tam can + 3 sn dokunulmazlık
       for (let i = hazards.length - 1; i >= 0; i--) if (Math.abs(hazards[i].x - pl.x) < 220) hazards.splice(i, 1);
       for (let i = rects.length - 1; i >= 0; i--) if (Math.abs(rects[i].x - pl.x) < 220) rects.splice(i, 1);
       beams.length = 0;
     },
     __testWin() { pl.god = true; dist = C.targetDist; if (!boss) { bossSpawned = true; spawnBoss(); } boss.hp = 0; },
     __god() { pl.god = true; },
+    __visual() { return { skin, depth: depth.layers, style: depth.style }; },
     __player() { return { x: pl.x, y: pl.y, vy: pl.vy, dashTimer: pl.dashTimer }; },
     __autopilot() { pl.god = true; pl.auto = true; }, // test kancası: oyuncu Boss hizasını takip eder
     __hurt() { return hurt(); },
@@ -250,6 +256,7 @@ export function createSkyGame(W, H, opts = {}) {
           score += Run.award(fever > 0 ? 70 : 35, r.x, r.y - 8);
           AudioManager.sfx('coin');
           ParticlePool.burst(r.x, r.y, '#ffd166', 10, 160, 0);
+          Juice.ring(r.x, r.y, '#ffd166', r.r + 18, 0.3, 2.5);
           if (combo >= 5 && fever <= 0) { fever = 6.0; combo = 0; AudioManager.setIntensity(1); AudioManager.sfx('ulti'); showToast('🌈 FEVER MODU! 2x SKOR & DOKUNULMAZLIK!'); }
         } else if (r.x < -30) { rings.splice(i, 1); combo = 0; Run.breakCombo(); }
       }
@@ -271,6 +278,7 @@ export function createSkyGame(W, H, opts = {}) {
           if (shielded()) {
             hazards.splice(i, 1); score += Run.award(40, hz.x, hz.y);
             Juice.hitstop(30); Juice.burst(hz.x, hz.y, pal.a, 8, 180);
+            Juice.ring(hz.x, hz.y, pal.a, hz.r + 26, 0.3, 3); Juice.shake(1.6, 0.1);
             AudioManager.sfx('hit'); ParticlePool.burst(hz.x, hz.y, pal.a, 12, 200, 0);
           }
           else { hazards.splice(i, 1); if (hurt()) return; }
@@ -369,7 +377,13 @@ export function createSkyGame(W, H, opts = {}) {
         const x = cx < -220 ? cx + w + 220 : cx;
         Gfx.rrect(g, x, h * (0.18 + i * 0.2), 160 + i * 20, 26 + i * 4, 14); g.fill();
       }
+      depth.draw(g, w, h, t * 110, 0, t); // dünya akış hızıyla parallax
       Gfx.ambient(g, w, h, campaign ? world.fx : null, t);
+      // Dinamik gölgeler: bulut denizine düşen, yükseklikle küçülen ve ışıkla kayan gölgeler
+      const floorY = h - 12;
+      castShadow(g, pl.x, floorY, 22, floorY - pl.y, t, 0.3);
+      for (const hz of hazards) castShadow(g, hz.x, floorY, hz.r, floorY - hz.y, t, 0.2);
+      if (boss) castShadow(g, boss.x, floorY, 40, floorY - boss.y, t, 0.26);
 
       // Rüzgâr bölgeleri
       for (const wz of winds) {
@@ -464,8 +478,10 @@ export function createSkyGame(W, H, opts = {}) {
         g.lineWidth = 1.5; g.strokeStyle = Gfx.withAlpha(pal.b, 0.8); g.beginPath(); g.arc(pl.x, pl.y, 35, now * 4, now * 4 + Math.PI * 1.2); g.stroke();
       }
       if (!(pl.inv > 0 && Math.floor(t * 14) % 2)) {
+        drawSkin(g, skin, 'back', pl.x, pl.y, 24, t, 1, 260, pl.vy);
         if (heroImg && heroImg.complete) g.drawImage(heroImg, pl.x - 24, pl.y - 24, 48, 48);
         else { g.fillStyle = '#ffd166'; g.beginPath(); g.arc(pl.x, pl.y, 20, 0, Gfx.TAU); g.fill(); }
+        drawSkin(g, skin, 'front', pl.x, pl.y, 24, t, 1, 260, pl.vy);
       }
     }
   };

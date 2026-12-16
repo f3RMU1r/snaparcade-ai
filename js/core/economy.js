@@ -177,7 +177,9 @@ export const THEMES = {
   gold: { id: 'gold', name: 'Altın Siber', cost: 1500, c: ['#ffd166', '#fb923c', '#fde68a'] },
   emerald: { id: 'emerald', name: 'Zümrüt Retro', cost: 1800, c: ['#34d399', '#a3e635', '#facc15'] },
   crimson: { id: 'crimson', name: 'Kızıl Plazma', cost: 2500, c: ['#ff4d6d', '#a855f7', '#ffb703'] },
-  aurora: { id: 'aurora', name: 'Aurora Efsane', cost: null, road: true, c: ['#7dd3fc', '#c084fc', '#f0abfc'] }
+  aurora: { id: 'aurora', name: 'Aurora Efsane', cost: null, road: true, c: ['#7dd3fc', '#c084fc', '#f0abfc'] },
+  // v1.6.0: yalnızca ödüllü reklam bonusuyla (Günlük Kapsül / tur sonu) açılır
+  prism: { id: 'prism', name: 'Prizma Efsane', cost: null, reward: true, c: ['#f472b6', '#60a5fa', '#fde047'] }
 };
 export const themeOwned = (id) => id === 'neon' || (state.themesOwned || []).includes(id);
 /** Temayı uygular: CSS değişkenleri (arayüz vurguları) + oyun içi parçacık/yazı paleti. Kare başına maliyet yok. */

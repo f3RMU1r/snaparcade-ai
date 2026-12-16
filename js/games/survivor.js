@@ -9,6 +9,8 @@ import { Run } from '../core/run.js';
 import { getActiveHero, getActiveWeapon, progressQuest, state } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { finishGame } from '../ui/ui.js';
+import { castShadowTop, createDepth } from '../core/depth.js';
+import { drawSkin, skinFor } from '../core/skinfx.js';
 
 /* =========================================================================
    11. GAME MODE 2: 🧟 SİBER HAYATTA KALMA (CYBER SURVIVOR)
@@ -43,6 +45,9 @@ export function createSurvivorGame(W, H, opts = {}) {
   const rng = levelRng('arena', L, 11);
   const rnd = () => (campaign ? rng() : Math.random());
   const heroImg = getCardImage(hero);
+  // v1.6.0 görsel: arenanın altında iki parallax katman (yıldız/nebula + yüzen paneller) + kahraman modeli
+  let depth = null, depthWorld = null;
+  const skin = skinFor('arena');
   const weaponImg = getCardImage(weapon);
   const others = state.cards.filter((c) => c.role === 'hero' && c.id !== hero.id);
   const bossCard = others[Math.floor(rnd() * others.length)] || hero;
@@ -160,6 +165,8 @@ export function createSurvivorGame(W, H, opts = {}) {
     Run.hit(sx, sy, { window: 1.4 });
     score += Run.award(e.mini ? 300 : e.xp * 10, sx, sy - e.r, { popup: !!e.mini });
     if (e.mini) { Juice.hitstop(40); Juice.burst(sx, sy, '#ffd166', 12, 220); }
+    Juice.ring(sx, sy, e.mini ? '#ffd166' : e.col, e.r + (e.mini ? 40 : 14), e.mini ? 0.4 : 0.24, e.mini ? 4 : 2);
+    if (e.mini || e.type === 'tank') addShake(e.mini ? 5 : 2); // hafif kamera sarsıntısı
     if (Math.random() < 0.02 && Run.activePickups() < 2) Run.spawnPickup(e.x - 8, e.y, SV_POWERS[powerIdx++ % SV_POWERS.length], 14);
     ParticlePool.burst(e.x, e.y, e.col, e.mini ? 26 : 10, e.mini ? 300 : 200, 0);
     const g = take(gems);
@@ -353,11 +360,13 @@ export function createSurvivorGame(W, H, opts = {}) {
     __testWin() { won = true; },
     // Reklamla devam: yarım can, 2.5 sn dokunulmazlık, yakındaki düşman ve mermiler temizlenir (ödülsüz)
     revive() {
-      pl.hp = Math.round(pl.maxHp * 0.5); pl.inv = 2.5;
+      pl.hp = pl.maxHp; pl.inv = 3; // reklamla devam: tam can + 3 sn dokunulmazlık
       for (const e of enemies) if (e.active && Math.hypot(e.x - pl.x, e.y - pl.y) < 200) e.active = false;
       for (const b of ebullets) b.active = false;
     },
     __god(on = true) { god = on; },
+    __hpInfo() { return [pl.hp, pl.maxHp]; },
+    __visual() { return { skin, depth: depth ? depth.layers : 0, style: depth ? depth.style : null }; },
     __autopilot(on = true) { autopilot = on; },
     __skipToBoss() { waveT = waveDur; },
     __gainXp(n) { xp += n; },
@@ -571,10 +580,14 @@ export function createSurvivorGame(W, H, opts = {}) {
         });
       }
       g.drawImage(bgLayer, 0, 0, w, h);
+      if (depthWorld !== world.id) { depthWorld = world.id; depth = createDepth('top', pal, (L + 3) * 13); }
+      depth.draw(g, w, h, camX, camY, t); // arenanın altındaki boşluk: yavaş kayan katmanlar
       const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
       const cx = Math.round(camX - sx), cy = Math.round(camY - sy);
       g.save();
       g.translate(-cx, -cy);
+      // Arena zemini: alttaki parallax katmanların üstünde yarı saydam platform
+      g.fillStyle = Gfx.withAlpha(pal.bg1, 0.42); g.fillRect(0, 0, AW, AH);
 
       // Zemin ızgarası (yalnızca görünen kısım) ve arena sınırı
       const GS = 64;
@@ -589,7 +602,7 @@ export function createSurvivorGame(W, H, opts = {}) {
 
       for (const p of pillars) {
         if (!inView(p.x, p.y, p.r)) continue;
-        Gfx.shadow(g, p.x, p.y + p.r * 0.7, p.r, p.r * 0.35, 0.35);
+        castShadowTop(g, p.x, p.y, p.r, p.r * 0.45, t, 0.36); // ışıkla kayan dinamik gölge
         g.fillStyle = Gfx.grad(g, `pil|${pal.ground0}|${pal.ground1}|${p.r}`, (c) => { const q = c.createLinearGradient(0, -p.r, 0, p.r); q.addColorStop(0, pal.ground0); q.addColorStop(1, pal.ground1); return q; });
         g.translate(p.x, p.y); g.beginPath(); g.arc(0, 0, p.r, 0, Gfx.TAU); g.fill(); g.translate(-p.x, -p.y);
         g.beginPath(); g.arc(p.x, p.y, p.r, 0, Gfx.TAU);
@@ -611,6 +624,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       // Düşmanlar
       for (const e of enemies) {
         if (!e.active || !inView(e.x, e.y, e.r + 4)) continue;
+        castShadowTop(g, e.x, e.y, e.r * 0.9, 5, t, 0.28);
         const flash = e.flash > 0 || (e.fuse > 0 && Math.floor(e.fuse * 16) % 2 === 0);
         const col = flash ? '#ffffff' : e.col;
         const a = Math.atan2(pl.y - e.y, pl.x - e.x);
@@ -645,7 +659,7 @@ export function createSurvivorGame(W, H, opts = {}) {
           g.setLineDash([8, 6]); g.lineWidth = 3; g.strokeStyle = 'rgba(239,68,68,0.85)';
           g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x + b.cdx * 200, b.y + b.cdy * 200); g.stroke(); g.setLineDash([]);
         }
-        Gfx.shadow(g, b.x, b.y + b.r * 0.8, b.r, b.r * 0.3, 0.4);
+        castShadowTop(g, b.x, b.y, b.r, 12, t, 0.4);
         const aura = b.phase2 ? '#ef4444' : b.mega ? '#ffd166' : pal.b;
         g.lineWidth = b.mega ? 4 : 3; g.strokeStyle = aura;
         g.beginPath(); g.arc(b.x, b.y, b.r + 7, t * 3, t * 3 + Math.PI * 1.3); g.stroke();
@@ -660,16 +674,18 @@ export function createSurvivorGame(W, H, opts = {}) {
       }
       Run.drawPickups(g);
       // Kahraman
-      Gfx.shadow(g, pl.x, pl.y + 18, 16, 5, 0.38);
+      castShadowTop(g, pl.x, pl.y + 8, 16, 8, t, 0.38);
       if (Run.has('shield')) {
         g.lineWidth = 2.5; g.strokeStyle = `rgba(56,189,248,${0.55 + Math.sin(t * 10) * 0.25})`;
         g.beginPath(); g.arc(pl.x, pl.y, 30, 0, Gfx.TAU); g.stroke();
       }
       if (!(pl.inv > 0 && Math.floor(pl.inv * 20) % 2 === 0)) {
+        drawSkin(g, skin, 'back', pl.x, pl.y - 2, 23, t, pl.face, pl.vx, pl.vy);
         g.save(); g.translate(pl.x, pl.y); g.scale(pl.face, 1);
         if (heroImg && heroImg.complete) g.drawImage(heroImg, -23, -25, 46, 46);
         else { g.fillStyle = pal.a; g.beginPath(); g.arc(0, 0, pl.r, 0, Gfx.TAU); g.fill(); }
         g.restore();
+        drawSkin(g, skin, 'front', pl.x, pl.y - 2, 23, t, pl.face, pl.vx, pl.vy);
       }
       for (let k = 0; k < up.orb; k++) {
         const a = orbA + (k / up.orb) * Math.PI * 2, ox = pl.x + Math.cos(a) * 62, oy = pl.y + Math.sin(a) * 62;

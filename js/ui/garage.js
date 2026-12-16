@@ -7,9 +7,10 @@ import { AudioManager } from '../core/audio-manager.js';
 import { launchGame } from '../core/engine.js';
 import { saveState, state } from '../core/state.js';
 import {
-  APEX_UPGRADES, APEX_UPG_MAX, VEHICLES, apexState, buyApexUpgrade, getVehicle, selectVehicle, tunedVehicle, unlockVehicle,
-  upgCost, upgLevel, vehicleBars
+  APEX_PAINTS, APEX_UPGRADES, APEX_UPG_MAX, VEHICLES, apexState, buyApexUpgrade, buyPaint, equipPaint, getVehicle, paintOwned, selectVehicle,
+  tunedVehicle, unlockVehicle, upgCost, upgLevel, vehicleBars
 } from '../config/apex.js';
+import { coupons } from '../core/rewards.js';
 import { showToast, updateTopHud } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,6 +36,8 @@ export function renderGarage() {
   const a = apexState();
   $('garageGold').textContent = fmt(state.gold);
   $('garageBest').textContent = fmt(a.bestDist || 0);
+  const cp = $('garageCoupons');
+  if (cp) cp.textContent = coupons();
   $('garageVehicles').innerHTML = VEHICLES.map((v) => {
     const owned = a.owned.includes(v.id), on = a.vehicle === v.id, look = viewId === v.id;
     const b = vehicleBars(v.id);
@@ -57,7 +60,11 @@ export function renderGarage() {
     let btn;
     if (!owned) btn = '<span class="shop-max">🔒 Kilitli</span>';
     else if (cost == null) btn = '<span class="shop-max">MAKS</span>';
-    else btn = `<button data-action="garageUpgrade" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">🪙 ${fmt(cost)}</button>`;
+    else {
+      btn = `<button data-action="garageUpgrade" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">🪙 ${fmt(cost)}</button>`;
+      // 🎟️ Ücretsiz Araç Yükseltme Kuponu (reklam bonusu): altın yerine
+      if (coupons() > 0) btn = `<div class="flex flex-col gap-1">${btn}<button data-action="garageCoupon" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy coupon">🎟️ Kupon</button></div>`;
+    }
     return `<div class="shop-row" data-upg="${u.id}">
       <div class="text-2xl leading-none">${u.icon}</div>
       <div class="min-w-0 flex-1">
@@ -67,6 +74,14 @@ export function renderGarage() {
       </div>
       ${btn}
     </div>`;
+  }).join('');
+  const pr = $('garagePaints');
+  if (pr) pr.innerHTML = APEX_PAINTS.map((p) => {
+    const owned = paintOwned(p.id), on = a.paint === p.id;
+    const sw = p.col ? p.col.body : '#f97316';
+    const tag = on ? '✓' : owned ? '' : p.reward ? '🎁' : `🪙${fmt(p.cost)}`;
+    return `<button data-action="garagePaint" data-args='["${p.id}"]' data-paint="${p.id}" class="paint-chip ${on ? 'on' : ''} ${owned ? '' : 'locked'}" title="${p.name}">
+      <i style="background:${sw}"></i><span>${p.icon}</span><em>${tag}</em></button>`;
   }).join('');
   $('garageDriveBtn').textContent = `▶ Sür • ${getVehicle(a.vehicle).name}`;
 }
@@ -94,6 +109,28 @@ export function garageUpgrade(vid, uid) {
   const u = APEX_UPGRADES.find((x) => x.id === uid);
   showToast(`${u.icon} ${getVehicle(vid).name}: ${u.name} Lv. ${r.level}`);
   changed();
+}
+/** 🎟️ Kuponla bedava yükseltme */
+export function garageCoupon(vid, uid) {
+  const r = buyApexUpgrade(vid, uid, { coupon: true });
+  if (!r.ok) { if (r.reason === 'kupon') { AudioManager.sfx('hit'); showToast('🎟️ Kuponun yok — Günlük Kapsül veya tur sonu bonusundan kazan'); } return; }
+  AudioManager.sfx('powerup');
+  const u = APEX_UPGRADES.find((x) => x.id === uid);
+  showToast(`🎟️ Kupon kullanıldı: ${u.name} Lv. ${r.level} (bedava)`);
+  changed();
+}
+/** Boya: sahipse kuşan, değilse satın al (ödül boyaları yalnızca bonusla) */
+export function garagePaint(id) {
+  const p = APEX_PAINTS.find((x) => x.id === id);
+  if (!p) return;
+  if (paintOwned(id)) { equipPaint(id); AudioManager.sfx('click'); showToast(`🎨 Boya: ${p.name}`); changed(); return; }
+  const r = buyPaint(id);
+  if (!r.ok) {
+    AudioManager.sfx('hit');
+    showToast(r.reason === 'altin' ? `🪙 ${fmt(r.need)} altın daha gerekiyor` : `🎁 ${p.name} yalnızca reklam bonus ödülüyle açılır`);
+    return;
+  }
+  AudioManager.sfx('record'); showToast(`🎨 ${p.name} açıldı ve kuşanıldı!`); changed();
 }
 export function garageDrive() {
   closeGarage();

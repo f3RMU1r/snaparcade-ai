@@ -15,6 +15,8 @@ import { afterRound, offerContinue, onRoundRewardShown } from './adui.js';
 import { noteRoundEnd } from '../core/ads.js';
 import { GAMES, GAME_IDS, MODE_LAUNCH_OPTS, MODE_TITLES, nextGameId } from '../games/registry.js';
 import { apexState, getVehicle } from '../config/apex.js';
+import { goldBoostMul } from '../core/rewards.js';
+import { refreshBoostChip, showBoostNote } from './rewardui.js';
 import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
 
 /* =========================================================================
@@ -288,6 +290,7 @@ export function updateTopHud() {
   if (hsA) hsA.textContent = `${apexState().bestDist || 0}m`;
   renderLevelUI();
   refreshEconomyHud(); // 🪙/⭐ bildirim noktaları + kuşanılan unvan
+  refreshBoostChip();  // ⚡ 2x Altın Çarpanı rozeti
 }
 export function claimQuest(id) {
   const q = state.quests.find((x) => x.id === id);
@@ -509,7 +512,8 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
     }
   }
 
-  const goldMult = (extra.goldMult || 1) * (getLoadout().coinMul || 1); // harita kartı: altın çarpanı
+  const boostMul = goldBoostMul(); // v1.6.0: ⚡ 15 dk 2x Altın Çarpanı (reklam bonusu)
+  const goldMult = (extra.goldMult || 1) * (getLoadout().coinMul || 1) * boostMul; // harita kartı: altın çarpanı
   // goldBonus: turda toplanan altınlar (Apex Climb) — altın çarpanından geçer, 2x reklam ödülüne dahildir
   const goldEarn = Math.round((Math.max(10, Math.round(score / 18) + (won ? 25 : 8)) + (extra.goldBonus || 0)) * goldMult) + championBonus;
   const xpEarn = Math.max(15, Math.round(score / 12) + (won ? 35 : 12)) + (championBonus ? 300 : 0);
@@ -540,6 +544,7 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   document.getElementById('rewGold').textContent = `+${goldEarn}`;
   noteRoundEnd();                 // reklam sıklığı sayaçları
   onRoundRewardShown(goldEarn);   // "🎬 2x Altın" (reklam hazırsa)
+  showBoostNote(boostMul > 1);
   document.getElementById('rewXp').textContent = `+${xpEarn}`;
   if (hero) {
     document.getElementById('rewHeroName').textContent = hero.name;

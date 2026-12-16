@@ -13,6 +13,7 @@ import { saveState, state } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { renderCollection, renderConsoleLoadout, renderHoloCardHTML, showToast, updateTopHud } from './ui.js';
 import { dailyCapsuleHTML } from './adui.js';
+import { bonusCardHTML, renderLooks } from './rewardui.js';
 
 let shopTabId = 'upg';
 const $ = (id) => document.getElementById(id);
@@ -46,6 +47,7 @@ export function renderShop() {
   const body = $('shopBody');
   if (shopTabId === 'upg') body.innerHTML = renderUpgrades();
   else if (shopTabId === 'cap') body.innerHTML = renderCapsules();
+  else if (shopTabId === 'look') body.innerHTML = renderLooks();
   else body.innerHTML = renderThemes();
 }
 
@@ -98,6 +100,7 @@ function renderThemes() {
     if (on) btn = '<span class="shop-max on">✓ Kuşanıldı</span>';
     else if (owned) btn = `<button data-action="equipTheme" data-args='["${t.id}"]' class="arcade-btn btn-3d shop-buy">Kuşan</button>`;
     else if (t.road) btn = '<span class="shop-max">⭐ Ödül Yolu</span>';
+    else if (t.reward) btn = '<span class="shop-max">🎁 Reklam Ödülü</span>';
     else btn = `<button data-action="buyTheme" data-args='["${t.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= t.cost ? '' : 'poor'}">🪙 ${fmt(t.cost)}</button>`;
     return `<div class="theme-card ${on ? 'on' : ''}" data-theme-id="${t.id}">
       <div class="theme-swatch">${t.c.map((c) => `<i style="background:${c}"></i>`).join('')}</div>
@@ -138,7 +141,8 @@ export function buyCapsule(kind) {
   showCapsuleReveal(kind, res);
   afterChange(); renderShop();
 }
-export function showCapsuleReveal(kind, res) {
+/** bonus: Günlük Kapsül'ün reklam bonus ödülü (v1.6.0), kartın altında gösterilir. */
+export function showCapsuleReveal(kind, res, bonus = null) {
   const ov = $('capsuleReveal');
   if (!ov) return;
   if (res.type === 'card') getCardImage(res.card);
@@ -149,6 +153,7 @@ export function showCapsuleReveal(kind, res) {
        <button data-action="equipRevealed" data-args='["${res.card.id}"]' class="arcade-btn btn-3d mt-2 w-full py-2.5 rounded-xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-xs">✅ Hemen Kuşan</button>`
     : `<div class="text-6xl">🧬</div><div class="text-base font-black text-fuchsia-200 mt-2">+${res.n} Füzyon Çekirdeği</div>
        <div class="text-[11px] text-slate-300 mt-1">Toplam: ${state.fusionCores} — Füzyon Lab'da bedava ve güçlü füzyon!</div>`;
+  if (bonus) $('capResult').insertAdjacentHTML('beforeend', `<div class="mt-2">${bonusCardHTML(bonus, '🎁 GÜNLÜK BONUS')}</div>`);
   ov.classList.remove('hidden', 'revealed');
   void ov.offsetWidth; // animasyonu baştan başlat
   ov.classList.add('opening');

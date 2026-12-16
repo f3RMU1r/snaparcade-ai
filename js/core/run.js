@@ -104,7 +104,10 @@ function makeRun() {
       const mul = comboMul * (s.fever > 0 ? 2 : 1) * (timers.x2 > 0 ? 2 : 1) * s.lo.scoreMul;
       const pts = Math.max(1, Math.round(base * mul));
       s.stats.awards++;
-      if (x != null && opts.popup !== false) Juice.text(x, y, `+${pts}`, { color: opts.color || (mul >= 2 ? '#fb923c' : '#ffd166'), size: mul >= 2 ? 16 : 13 });
+      if (x != null && opts.popup !== false) {
+        Juice.text(x, y, `+${pts}`, { color: opts.color || (mul >= 2 ? '#fb923c' : '#ffd166'), size: mul >= 2 ? 16 : 13 });
+        Juice.spark(x, y + 6, opts.color || '#ffd166', mul >= 2 ? 7 : 4); // v1.6.0 puan kıvılcımı
+      }
       return pts;
     },
     /** Kombo artır (başarılı vuruş/toplama). Her 3 kademede ve x3+ seviyede yazı + tonu yükselen efekt. */
@@ -144,10 +147,10 @@ function makeRun() {
       }
       return false;
     },
-    /** Güçlendirme etkinleştir (süreler üst üste eklenmez, yenilenir). */
-    power(kind, dur, x, y) {
+    /** Güçlendirme etkinleştir (süreler üst üste eklenmez, yenilenir). opts.exact: süre yükseltmeyle uzamaz (ör. devam kalkanı 3 sn). */
+    power(kind, dur, x, y, opts = {}) {
       if (!POWERS[kind]) return;
-      const d = (dur || POWERS[kind].dur) * s.lo.powerDurMul; // kalıcı yükseltme: +%15 / seviye
+      const d = (dur || POWERS[kind].dur) * (opts.exact ? 1 : s.lo.powerDurMul); // kalıcı yükseltme: +%15 / seviye
       timers[kind] = Math.max(timers[kind], d);
       timerMax[kind] = Math.max(timers[kind], 0.01);
       s.stats.powerups++;

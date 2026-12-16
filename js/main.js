@@ -11,7 +11,8 @@ import { applyTheme } from './core/economy.js';
 import { initAds } from './core/ads.js';
 import { acceptContinue, claimDailyCapsule, declineContinue, doubleGold, initAdUI, openPrivacyPrefs } from './ui/adui.js';
 import { buyCapsule, buyTheme, buyUpgrade, claimRoad, closeCapsule, closeRoad, closeShop, equipRevealed, equipTheme, equipTitle, goCollection, openRoad, openShop, shopTab, upgradeCard } from './ui/shop.js';
-import { closeGarage, garageDrive, garageSelect, garageUnlock, garageUpgrade, garageView, openGarage } from './ui/garage.js';
+import { closeGarage, garageCoupon, garageDrive, garagePaint, garageSelect, garageUnlock, garageUpgrade, garageView, openGarage } from './ui/garage.js';
+import { buyPaintLook, buySkin, equipPaintLook, equipSkin } from './ui/rewardui.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
 import { changeLevel, claimQuest, clearApiKey, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, saveApiKey, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
@@ -46,6 +47,8 @@ const ACTIONS = {
   openRoad, closeRoad, claimRoad, equipTitle,
   // v1.5.0 Apex Climb garajı
   openGarage, closeGarage, garageView, garageSelect, garageUnlock, garageUpgrade, garageDrive,
+  // v1.6.0 kupon, boya, görünümler
+  garageCoupon, garagePaint, buySkin, equipSkin, buyPaintLook, equipPaintLook,
   openLastLevelMap,
   pauseGame,
   playNextGame,

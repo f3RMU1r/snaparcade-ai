@@ -6,14 +6,17 @@ import { ImageStore, idbReady, imgSyncChain, isQuotaError, makePlaceholderImg, p
 import { STARTER_SPRITES, drawStarterSprite } from '../studio/studio.js';
 import { showToast, updateTopHud } from '../ui/ui.js';
 import { sanitizeApex } from '../config/apex.js';
+import { sanitizeCosmetics } from '../config/cosmetics.js';
+import { sanitizeRewards } from './rewards.js';
 
 
 export const STORAGE_KEY = 'snaparcade_ai_32_state';
 // Kayıt şeması: 1 = v1.0.x (alan yok), 2 = v1.1 (seviye/yıldız), 3 = v1.2.0 (seviye rekorları + güvenli varsayılan katmanı),
 // 4 = v1.3.0 (ekonomi: kalıcı yükseltmeler, temalar, Ödül Yolu, unvanlar, kart Güç seviyesi, Füzyon Çekirdeği),
 // 5 = v1.4.0 (reklam: günlük kapsül günü + geçiş reklamı sıklık sayaçları),
-// 6 = v1.5.0 (Apex Climb: araçlar, garaj yükseltmeleri, mesafe rekorları)
-export const SCHEMA_VERSION = 6;
+// 6 = v1.5.0 (Apex Climb: araçlar, garaj yükseltmeleri, mesafe rekorları),
+// 7 = v1.6.0 (ödüllü reklam bonusları: kupon, 2x altın süresi; oyun skinleri, araç boyaları)
+export const SCHEMA_VERSION = 7;
 export const BACKUP_KEY = STORAGE_KEY + '_backup';
 export const DEFAULT_QUESTS = [
   { id: 'q_play_plat', title: 'Parkur Koşucusu', desc: 'Fotoğraf Parkuru modunu 1 kez oyna', target: 1, prog: 0, gold: 40, xp: 30, claimed: false },
@@ -84,6 +87,10 @@ export let state = {
   ads: { dailyCapsuleDay: '', totalGames: 0, gamesSinceInterstitial: 0, lastInterstitialAt: 0 },
   // v1.5.0 Apex Climb (araç, sahip olunanlar, araç başına 4 yükseltme, mesafe rekorları)
   apex: null, // loadState -> sanitizeApex ile doldurulur (modül döngüsünde üst düzey çağrı yok)
+  // v1.6.0 bonus ödüller + görünümler
+  rewards: { coupons: 0, goldBoostUntil: 0, bonusesGot: 0 }, // 🎟️ kupon, ⚡ 2x altın bitiş zamanı (ms)
+  skins: { platformer: 'default', arena: 'default', sky: 'default', smash: 'default' }, // kuşanılan model
+  skinsOwned: [], // 'oyun:skin' anahtarları
   schemaVersion: SCHEMA_VERSION
 };
 // Eski kayıtlarla geriye dönük uyum: eksik/bozuk alanlar varsayılanla tamamlanır, diğer veriler korunur
@@ -160,7 +167,7 @@ export function sanitizeState() {
   const upg = (state.upgrades && typeof state.upgrades === 'object') ? state.upgrades : {};
   state.upgrades = {};
   ['powerDur', 'comboWin', 'feverDur', 'goldMul'].forEach((k) => { state.upgrades[k] = Math.floor(finiteNum(upg[k], 0, 0, 5)); });
-  const THEME_IDS = ['neon', 'gold', 'emerald', 'crimson', 'aurora'];
+  const THEME_IDS = ['neon', 'gold', 'emerald', 'crimson', 'aurora', 'prism'];
   state.themesOwned = [...new Set(['neon', ...(Array.isArray(state.themesOwned) ? state.themesOwned : []).filter((t) => THEME_IDS.includes(t))])];
   if (!state.themesOwned.includes(state.theme)) state.theme = 'neon';
   state.roadClaimed = [...new Set((Array.isArray(state.roadClaimed) ? state.roadClaimed : []).map(Number).filter((n) => Number.isFinite(n) && n > 0))];
@@ -180,6 +187,9 @@ export function sanitizeState() {
   state.apex = sanitizeApex(state.apex);
   if (!state.highScores || typeof state.highScores !== 'object') state.highScores = {};
   state.highScores.apex = Math.floor(finiteNum(state.highScores.apex, 0, 0, 1e9));
+  // v1.6.0: bonus ödüller (kupon, 2x altın süresi) ve görünümler (skin, boya)
+  state.rewards = sanitizeRewards(state.rewards);
+  sanitizeCosmetics(state);
   ensureLevelState();
   normalizeQuests();
   state.schemaVersion = SCHEMA_VERSION;

@@ -26,10 +26,12 @@ export function tint(col) { return tintMap.get(col) || col; }
 export const Juice = (() => {
   const parts = Array.from({ length: MAX_PARTS }, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 4, col: '#fff', shape: 0, rot: 0, vr: 0, grav: 0 }));
   const texts = Array.from({ length: MAX_TEXTS }, () => ({ active: false, x: 0, y: 0, vy: 0, life: 0, max: 1, str: '', col: '#fff', size: 14, scale: 1 }));
-  let partCursor = 0, textCursor = 0;
+  // v1.6.0: genişleyen çarpışma halkaları (sabit havuz)
+  const rings = Array.from({ length: 12 }, () => ({ active: false, x: 0, y: 0, r0: 4, r1: 36, life: 0, max: 0.35, col: '#fff', w: 3 }));
+  let partCursor = 0, textCursor = 0, ringCursor = 0;
   let hitstop = 0, shakeAmp = 0, shakeT = 0, shakeX = 0, shakeY = 0, clock = 0;
   let winStart = 0, winCount = 0; // yazı yağmurunu sınırla: 0.3 sn'de en fazla 5 sıradan yazı
-  const stats = { hitstops: 0, shakes: 0, bursts: 0, texts: 0 };
+  const stats = { hitstops: 0, shakes: 0, bursts: 0, texts: 0, rings: 0, sparks: 0 };
 
   // Havuz doluysa en eski nesne yeniden kullanılır (asla yeni nesne ayrılmaz)
   function takePart() { const p = parts[partCursor]; partCursor = (partCursor + 1) % MAX_PARTS; return p; }
@@ -58,6 +60,25 @@ export const Juice = (() => {
         p.shape = i % 3; p.rot = Math.random() * 6.28; p.vr = (Math.random() - 0.5) * 12; p.grav = 380;
       }
       stats.bursts++;
+    },
+    /** Çarpışma halkası: noktadan genişleyip solan halka (v1.6.0). */
+    ring(x, y, col = '#ffffff', r1 = 36, life = 0.35, w = 3) {
+      const q = rings[ringCursor]; ringCursor = (ringCursor + 1) % rings.length;
+      q.active = true; q.x = x; q.y = y; q.r0 = 4; q.r1 = r1; q.life = q.max = life; q.col = tint(col); q.w = w;
+      stats.rings++;
+    },
+    /** Puan kıvılcımı: küçük, hızlı, yukarı saçılan parıltılar (Run.award çağırır). */
+    spark(x, y, col = '#ffd166', n = 5) {
+      col = tint(col);
+      for (let i = 0; i < n; i++) {
+        const p = takePart();
+        const a = -Math.PI / 2 + (i / Math.max(1, n - 1) - 0.5) * 2.2;
+        const sp = 90 + Math.random() * 80;
+        p.active = true; p.x = x; p.y = y; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
+        p.max = p.life = 0.28 + Math.random() * 0.18; p.size = 2 + Math.random() * 2; p.col = col;
+        p.shape = 0; p.rot = Math.random() * 6.28; p.vr = 8; p.grav = 260;
+      }
+      stats.sparks++;
     },
     /** Yükselen kısa yazı. opts: { color, size, life } */
     text(x, y, str, opts = {}) {
@@ -97,6 +118,7 @@ export const Juice = (() => {
         if (p.life <= 0) { p.active = false; continue; }
         p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
       }
+      for (const q of rings) { if (q.active && (q.life -= dt) <= 0) q.active = false; }
       for (let i = 0; i < MAX_TEXTS; i++) {
         const tx = texts[i];
         if (!tx.active) continue;
@@ -111,6 +133,13 @@ export const Juice = (() => {
     get shakeY() { return shakeY; },
     /** Oyun çiziminin üstüne (dünya koordinatında) çizer. */
     draw(g) {
+      for (const q of rings) {
+        if (!q.active) continue;
+        const k = 1 - q.life / q.max;
+        g.globalAlpha = Math.max(0, 1 - k) * 0.9;
+        g.lineWidth = q.w * (1 - k * 0.6); g.strokeStyle = q.col;
+        g.beginPath(); g.arc(q.x, q.y, q.r0 + (q.r1 - q.r0) * (1 - (1 - k) * (1 - k)), 0, Math.PI * 2); g.stroke();
+      }
       for (let i = 0; i < MAX_PARTS; i++) {
         const p = parts[i];
         if (!p.active) continue;
@@ -141,10 +170,11 @@ export const Juice = (() => {
     reset() {
       for (const p of parts) p.active = false;
       for (const tx of texts) tx.active = false;
+      for (const q of rings) q.active = false;
       hitstop = 0; shakeAmp = 0; shakeT = 0; shakeX = shakeY = 0;
     },
     debug() {
-      return { activeParts: parts.filter((p) => p.active).length, activeTexts: texts.filter((t) => t.active).length,
+      return { activeParts: parts.filter((p) => p.active).length, activeTexts: texts.filter((t) => t.active).length, activeRings: rings.filter((q) => q.active).length,
         poolParts: MAX_PARTS, poolTexts: MAX_TEXTS, hitstop: +hitstop.toFixed(3), reducedMotion: reducedMotion(), texts: texts.filter((t) => t.active).map((t) => t.str), ...stats };
     }
   };

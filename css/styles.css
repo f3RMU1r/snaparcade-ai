@@ -246,7 +246,7 @@ body.in-game main { padding-bottom: max(8px, var(--sab)); }
 .eco-dot { position: absolute; top: 2px; right: 1px; width: 7px; height: 7px; border-radius: 999px; background: #fb7185; border: 1.5px solid #0b1020; animation: eco-pulse 1.4s ease-in-out infinite; }
 @keyframes eco-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: .7; } }
 .eco-panel { max-height: calc(100dvh - 24px - var(--sat) - var(--sab)); }
-.shop-tab { padding: 8px 4px; border-radius: 12px; font-size: 11px; font-weight: 900; color: #cbd5e1; background: rgba(15, 23, 42, .85); border: 1px solid rgba(255,255,255,.1); }
+.shop-tab { padding: 8px 2px; border-radius: 12px; font-size: 10.5px; white-space: nowrap; font-weight: 900; color: #cbd5e1; background: rgba(15, 23, 42, .85); border: 1px solid rgba(255,255,255,.1); }
 .shop-tab.active { color: #0b1020; background: var(--neon-amber); border-color: transparent; }
 .shop-row { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: rgba(15, 23, 42, .85); border: 1px solid rgba(255,255,255,.08); }
 .shop-buy { flex-shrink: 0; padding: 8px 10px; border-radius: 12px; font-size: 11px; font-weight: 900; color: #0b1020; background: linear-gradient(90deg, var(--neon-amber), #f59e0b); white-space: nowrap; }
@@ -327,3 +327,16 @@ body .to-\[\#ffd166\] { --tw-gradient-to: var(--neon-amber) var(--tw-gradient-to
 .g-card.locked .text-3xl { opacity: .55; }
 .g-bar { flex: 1; height: 5px; border-radius: 3px; background: #1e293b; overflow: hidden; }
 .g-bar i { display: block; height: 100%; transform-origin: left center; }
+
+/* v1.6.0: bonus ödül kartı, görünüm kartları, 2x altın rozeti */
+.bonus-card { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 16px; background: linear-gradient(135deg, rgba(251,191,36,.16), rgba(236,72,153,.12)); border: 1.5px solid rgba(253,224,71,.45); }
+.bonus-icon { font-size: 28px; line-height: 1; flex-shrink: 0; }
+.look-card { padding: 8px; border-radius: 14px; background: rgba(15, 23, 42, .85); border: 1.5px solid rgba(255,255,255,.08); }
+.look-card.on { border-color: var(--neon-amber); }
+.boost-chip { margin-left: 3px; padding: 0 4px; border-radius: 6px; font-size: 9px; line-height: 14px; color: #0b1020; background: linear-gradient(90deg, #fde047, #f59e0b); }
+.shop-buy.coupon { background: linear-gradient(90deg, #f0abfc, #a78bfa); color: #1e0b3a; }
+.paint-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px 4px 4px; border-radius: 12px; font-size: 11px; font-weight: 900; color: #e2e8f0; background: rgba(15,23,42,.85); border: 1.5px solid rgba(255,255,255,.1); }
+.paint-chip i { width: 16px; height: 16px; border-radius: 6px; display: block; }
+.paint-chip em { font-style: normal; font-size: 9px; color: #fde68a; }
+.paint-chip.on { border-color: #a3e635; }
+.paint-chip.locked { opacity: .7; }

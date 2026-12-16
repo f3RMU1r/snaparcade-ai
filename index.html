@@ -33,7 +33,7 @@
         <!-- Toplam yıldız (-> Ödül Yolu) + altın (-> Dükkan & Yükseltme); alınabilir ödülde bildirim noktası -->
         <div class="flex items-center rounded-xl bg-slate-900/90 border border-white/10 text-[11px] sm:text-xs font-black whitespace-nowrap">
           <button id="hudStarsBtn" data-action="openRoad" aria-label="Ödül Yolu" class="hud-eco relative text-amber-300">⭐ <span id="hudStarsTotal">0</span><span id="roadDot" class="eco-dot hidden"></span></button>
-          <button id="hudGoldBtn" data-action="openShop" aria-label="Dükkan ve Yükseltme" class="hud-eco relative text-[#ffd166]">🪙 <span id="hudGold">150</span><span id="shopDot" class="eco-dot hidden"></span></button>
+          <button id="hudGoldBtn" data-action="openShop" aria-label="Dükkan ve Yükseltme" class="hud-eco relative text-[#ffd166]">🪙 <span id="hudGold">150</span><span id="boostChip" class="boost-chip hidden" title="2x Altın Çarpanı aktif">2x</span><span id="shopDot" class="eco-dot hidden"></span></button>
         </div>
         <button data-action="switchTab" data-args='["quests"]' aria-label="Görevler" class="arcade-btn relative w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm">
           🏆<span id="navQuestDot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400"></span>
@@ -444,9 +444,10 @@
         </div>
         <button data-action="closeShop" aria-label="Kapat" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 text-sm font-bold text-slate-300">✖</button>
       </div>
-      <div class="grid grid-cols-3 gap-1.5 px-4 pb-2" role="tablist">
-        <button data-tab="upg" data-action="shopTab" data-args='["upg"]' class="shop-tab arcade-btn">⚡ Yükseltme</button>
+      <div class="grid grid-cols-4 gap-1.5 px-4 pb-2" role="tablist">
+        <button data-tab="upg" data-action="shopTab" data-args='["upg"]' class="shop-tab arcade-btn">⚡ Güç</button>
         <button data-tab="cap" data-action="shopTab" data-args='["cap"]' class="shop-tab arcade-btn">🎁 Kapsül</button>
+        <button data-tab="look" data-action="shopTab" data-args='["look"]' class="shop-tab arcade-btn">🎭 Görünüm</button>
         <button data-tab="thm" data-action="shopTab" data-args='["thm"]' class="shop-tab arcade-btn">🎨 Tema</button>
       </div>
       <div id="shopBody" class="overflow-y-auto overscroll-contain px-4 pb-4 space-y-2"></div>
@@ -458,7 +459,12 @@
     <div class="overlay-pop w-full max-w-xs glass-panel rounded-3xl p-5 border-2 border-rose-400/50 text-center">
       <div id="contIcon" class="text-4xl">💔</div>
       <div id="contTitle" class="font-display text-lg font-bold text-white mt-1">Canın bitti!</div>
-      <p class="text-[11px] text-slate-300 mt-1 mb-3">Kısa bir reklam izle, kaldığın yerden kalkanla devam et.</p>
+      <p class="text-[11px] text-slate-300 mt-1 mb-2">Kısa bir reklam izle, kaldığın yerden devam et:</p>
+      <div class="cont-perks grid grid-cols-3 gap-1.5 mb-3 text-[10px] font-black">
+        <div class="rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 py-1.5"><div id="contPerkFull" class="text-base leading-none">❤️</div><span id="contPerkFullTxt">Tam can</span></div>
+        <div class="rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 py-1.5"><div class="text-base leading-none">🛡️</div>3 sn kalkan</div>
+        <div class="rounded-xl bg-pink-500/15 border border-pink-400/40 text-pink-200 py-1.5"><div class="text-base leading-none">🧲</div>Mıknatıs</div>
+      </div>
       <div class="cont-bar mb-3"><i id="contBarFill"></i></div>
       <button id="contAdBtn" data-action="acceptContinue" class="arcade-btn btn-3d w-full py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-sm">🎬 Reklam İzle ve Devam Et</button>
       <button data-action="declineContinue" class="arcade-btn mt-2 w-full py-2.5 rounded-2xl bg-slate-800 border border-white/15 text-slate-200 font-black text-xs">Hayır, turu bitir</button>
@@ -486,7 +492,12 @@
       </div>
       <div class="overflow-y-auto overscroll-contain px-4 pb-3">
         <div id="garageVehicles" class="grid grid-cols-2 gap-2"></div>
-        <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mt-3 mb-1.5">⚙️ <span id="garageUpgTitle">Yükseltmeler</span></div>
+        <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mt-3 mb-1.5">🎨 Boya</div>
+        <div id="garagePaints" class="flex flex-wrap gap-1.5"></div>
+        <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mt-3 mb-1.5 flex items-center justify-between">
+          <span>⚙️ <span id="garageUpgTitle">Yükseltmeler</span></span>
+          <span class="normal-case tracking-normal text-amber-200">🎟️ Kupon: <b id="garageCoupons">0</b></span>
+        </div>
         <div id="garageUpgrades" class="space-y-2"></div>
       </div>
       <div class="px-4 pb-4">
@@ -577,8 +588,11 @@
         <div id="rewLevelUpNote" class="hidden text-[11px] font-black text-[#ffd166] mt-1.5 text-center animate-bounce">🎉 SEVİYE ATLADIN! Tüm istatistikler +3 arttı!</div>
       </div>
 
+      <!-- v1.6.0: ⚡ 2x Altın Çarpanı notu ve reklam bonus ödül kartı -->
+      <p id="rewBoostNote" class="hidden -mt-2 mb-3 text-[11px] font-bold text-amber-200"></p>
+      <div id="rewBonus" class="hidden mb-3"></div>
       <!-- Ödüllü reklam: yalnızca o turda altın kazanıldıysa ve reklam hazırsa görünür (bir kez) -->
-      <button id="rew2xBtn" data-action="doubleGold" class="hidden arcade-btn btn-3d w-full py-3 mb-2 rounded-2xl bg-gradient-to-r from-[#ffd166] to-amber-500 text-slate-950 font-black text-sm">🎬 Reklam İzle • 2x Altın</button>
+      <button id="rew2xBtn" data-action="doubleGold" class="hidden arcade-btn btn-3d w-full py-3 mb-2 rounded-2xl bg-gradient-to-r from-[#ffd166] to-amber-500 text-slate-950 font-black text-sm">🎬 Reklam İzle • 2x Altın + 🎁 Bonus</button>
       <!-- Seviye kazanılınca öne çıkan aksiyon; diğer durumlarda gizli -->
       <button id="rewMainBtn" data-action="rewardMainAction" class="arcade-btn btn-3d w-full py-3.5 mb-2 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-sm">▶ Sonraki Seviye</button>
       <!-- Menüye zorlamadan hızlı geçiş: Tekrar Oyna / Sonraki Oyun / Menü -->
