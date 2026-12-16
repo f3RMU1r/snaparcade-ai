@@ -5,10 +5,12 @@
  *  3) Dükkan > Kapsül: günde 1 "Ücretsiz Günlük Kapsül"
  *  4) Geçiş reklamı: oyun sonu "Tekrar Oyna" / "Menü" (sıklık kuralları core/ads.js)
  *  + Ayarlar: "Gizlilik ve Reklam Tercihleri"
- * Reklam hazır değilse (tarayıcı / çevrimdışı / yüklenemedi) butonlar gizli; akış hiç beklemez.
+ * Android uygulamasında ödüllü butonlar reklam yüklenmemiş olsa da görünür kalır (kapalı testte No Fill sık olur):
+ * dokunuşta reklam hazır değilse kısa bir uyarı gösterilir ve arka planda yeniden yükleme başlar.
+ * Tarayıcı/web sürümünde reklam eklentisi yok: butonlar gizli. Hiçbir durumda akış beklemez.
  */
 import { AudioManager } from '../core/audio-manager.js';
-import { dailyCapsuleUsed, maybeInterstitial, onAdsChange, openPrivacyOptions, rewardedAvailable, showRewarded, todayKey } from '../core/ads.js';
+import { dailyCapsuleUsed, ensureRewarded, lastRewardedFailed, maybeInterstitial, onAdsChange, openPrivacyOptions, rewardedPlacementVisible, showRewarded, todayKey } from '../core/ads.js';
 import { openCapsuleCore } from '../core/economy.js';
 import { currentGame, holdGame, isHeld, releaseGame } from '../core/engine.js';
 import { Run } from '../core/run.js';
@@ -18,25 +20,36 @@ import { showToast, updateTopHud } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const CONTINUE_SECONDS = 8;
+export const NOT_READY_MSG = 'Reklam şu an hazır değil, biraz sonra tekrar dene';
+/** Reklam hazır değil / gösterilemedi: kısa uyarı (çevrimdışıysa ipucu eklenir). Yeniden yükleme ensureRewarded'da başladı. */
+function warnNotReady() {
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  showToast(`🎬 ${NOT_READY_MSG}${offline ? ' (internet bağlantını kontrol et)' : ''}`);
+}
 
 /* ---------------- 2) Reklamla devam ---------------- */
 let pendingFinish = null, contTimer = null, contBusy = false;
 /** finishGame(false, ...) çağrılınca: teklif edilebiliyorsa oyunu dondurur ve true döner (bitiş ertelenir). */
 export function offerContinue(finishFn) {
   const g = currentGame;
-  if (!g || typeof g.revive !== 'function' || g.__continued || !rewardedAvailable()) return false;
+  if (!g || typeof g.revive !== 'function' || g.__continued || !rewardedPlacementVisible()) return false;
   pendingFinish = finishFn;
   holdGame();
-  const ov = $('continueOverlay');
-  ov.classList.remove('hidden', 'counting');
-  void ov.offsetWidth;
-  ov.classList.add('counting'); // geri sayım çubuğu: transform scaleX 1 -> 0 (CSS geçişi)
-  clearTimeout(contTimer);
-  contTimer = setTimeout(() => declineContinue(), CONTINUE_SECONDS * 1000);
+  $('continueOverlay').classList.remove('hidden');
+  startContinueCountdown(); // geri sayım çubuğu: transform scaleX 1 -> 0 (CSS geçişi)
+  ensureRewarded(); // hazır değilse karar verilirken arka planda yüklenmeye başlasın
   AudioManager.sfx('hit');
   return true;
 }
 export function isContinueOpen() { const ov = $('continueOverlay'); return !!ov && !ov.classList.contains('hidden'); }
+function startContinueCountdown() {
+  const ov = $('continueOverlay');
+  ov.classList.remove('counting');
+  void ov.offsetWidth;
+  ov.classList.add('counting');
+  clearTimeout(contTimer);
+  contTimer = setTimeout(() => declineContinue(), CONTINUE_SECONDS * 1000);
+}
 function closeContinueUI() {
   clearTimeout(contTimer); contTimer = null;
   $('continueOverlay')?.classList.add('hidden');
@@ -49,12 +62,19 @@ export function declineContinue() {
 }
 export async function acceptContinue() {
   if (contBusy || !pendingFinish) return;
+  // Reklam hazır değil: uyarı + arka planda yeniden yükleme; teklif ekranı ve geri sayım sürer
+  if (!ensureRewarded()) { warnNotReady(); return; }
   contBusy = true;
   clearTimeout(contTimer); contTimer = null;
   $('continueOverlay').classList.remove('counting');
   const g = currentGame;
   const earned = await showRewarded('devam');
   contBusy = false;
+  if (!earned && lastRewardedFailed() && g && g === currentGame && isHeld()) {
+    // Gösterim hatası (ör. No Fill / süresi dolmuş reklam): tur bitmez, uyarı + yeni geri sayım
+    ensureRewarded(); warnNotReady(); startContinueCountdown();
+    return;
+  }
   if (earned && g && g === currentGame && isHeld()) {
     pendingFinish = null;
     closeContinueUI();
@@ -75,14 +95,17 @@ let roundGold = 0, doubled = false;
 export function onRoundRewardShown(goldEarned) {
   roundGold = Math.max(0, Math.round(goldEarned || 0));
   doubled = false;
+  if (roundGold > 0) ensureRewarded(); // 2x butonu görünür; reklam hazır değilse şimdiden yüklensin
   refreshAdButtons();
 }
 export async function doubleGold() {
-  if (doubled || roundGold <= 0 || !rewardedAvailable()) return;
+  if (doubled || roundGold <= 0) return;
+  if (!ensureRewarded()) { warnNotReady(); return; }
   const btn = $('rew2xBtn');
   btn.disabled = true;
   const earned = await showRewarded('2x-altin');
   btn.disabled = false;
+  if (!earned && lastRewardedFailed()) { ensureRewarded(); warnNotReady(); refreshAdButtons(); return; }
   if (!earned || doubled) { refreshAdButtons(); return; }
   doubled = true;
   state.gold += roundGold;
@@ -106,8 +129,10 @@ export async function afterRound(action) {
 
 /* ---------------- 3) Günlük ücretsiz kapsül ---------------- */
 export async function claimDailyCapsule() {
-  if (dailyCapsuleUsed() || !rewardedAvailable()) return;
+  if (dailyCapsuleUsed()) return;
+  if (!ensureRewarded()) { warnNotReady(); return; }
   const earned = await showRewarded('gunluk-kapsul');
+  if (!earned && lastRewardedFailed()) { ensureRewarded(); warnNotReady(); renderShop(); return; }
   if (!earned) { showToast('Reklam tamamlanmadı — kapsül açılmadı.'); renderShop(); return; }
   state.ads.dailyCapsuleDay = todayKey();
   const res = openCapsuleCore('std', { free: true });
@@ -116,7 +141,7 @@ export async function claimDailyCapsule() {
 }
 /** Dükkan > Kapsül sekmesindeki günlük satır (reklam yoksa hiç görünmez). */
 export function dailyCapsuleHTML() {
-  if (!rewardedAvailable() && !dailyCapsuleUsed()) return '';
+  if (!rewardedPlacementVisible() && !dailyCapsuleUsed()) return ''; // yalnızca web sürümünde gizli
   const used = dailyCapsuleUsed();
   return `<div class="shop-row daily-cap" data-cap="daily">
     <div class="cap-icon">🎁</div>
@@ -141,9 +166,10 @@ export async function openPrivacyPrefs() {
 /* ---------------- Görünürlük ---------------- */
 export function refreshAdButtons() {
   const b = $('rew2xBtn');
-  if (b) b.classList.toggle('hidden', !(roundGold > 0 && !doubled && rewardedAvailable()));
+  // Android'de reklam yüklenmemiş olsa da görünür (dokununca uyarı + yeniden yükleme); web'de gizli
+  if (b) b.classList.toggle('hidden', !(roundGold > 0 && !doubled && rewardedPlacementVisible()));
   const c = $('contAdBtn');
-  if (c) c.disabled = !rewardedAvailable() && !contBusy;
+  if (c) c.disabled = contBusy;
   if (!$('shopModal')?.classList.contains('hidden')) renderShop();
 }
 let uiInit = false;

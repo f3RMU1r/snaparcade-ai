@@ -54,6 +54,8 @@ const st = {
   privacyRequired: false,
   consentStatus: 'UNKNOWN',
   rewardedReady: false,
+  lastShowFailed: false, // son gösterim denemesi hata verdi (FailedToShow / söz reddedildi)
+  notReadyTaps: 0,
   interstitialReady: false,
   showing: false,
   roundRewarded: false,  // bu turda ödüllü izlendi -> geçiş reklamı yok
@@ -178,8 +180,23 @@ if (typeof window !== 'undefined') {
 }
 
 /* ---------------- Gösterim ---------------- */
-/** Ödüllü reklam hazır ve gösterilebilir mi? (buton görünürlüğü) */
+/** Ödüllü reklam şu an gösterilebilir mi? (yüklü + çevrimiçi + başka reklam açık değil) */
 export function rewardedAvailable() { return !!plugin() && st.status === 'ready' && st.rewardedReady && !st.showing && online(); }
+/** Android uygulamasında mı (AdMob eklentisi var)? Ödüllü butonlar burada reklam hazır olmasa da GÖRÜNÜR kalır;
+ *  tarayıcı/web sürümünde reklam yok, butonlar gizli. */
+export function adsNative() { return !!plugin(); }
+export const rewardedPlacementVisible = adsNative;
+/** Dokunuşta: reklam hazırsa true. Değilse (yüklenmedi / No Fill / çevrimdışı / onay hatası) arka planda hemen
+ *  yeniden yüklemeyi başlatır ve false döner; arayüz kısa bir uyarı gösterir. */
+export function ensureRewarded() {
+  if (rewardedAvailable()) return true;
+  if (!plugin() || st.showing) return false;
+  st.notReadyTaps++;
+  clearTimeout(retryTimers.R); st.retryR = 0;
+  if (st.status === 'error' || st.status === 'idle') { initPromise = null; st.status = 'idle'; initAds(); }
+  else if (st.status === 'ready') loadRewarded();
+  return false;
+}
 
 /** Ödüllü reklam gösterir. true: ödül kazanıldı (rewarded olayı geldi). Asla reddetmez/asılı kalmaz. */
 export async function showRewarded(placement = 'genel') {
@@ -187,6 +204,7 @@ export async function showRewarded(placement = 'genel') {
   if (!rewardedAvailable()) return false;
   let earned = false;
   const handles = [];
+  st.lastShowFailed = false;
   enterAd();
   st.stats.rewardedShown++;
   st.rewardedReady = false;
@@ -198,16 +216,19 @@ export async function showRewarded(placement = 'genel') {
       Promise.all([
         add(EV.R_REWARD, () => { earned = true; }),
         add(EV.R_DISMISSED, finish),
-        add(EV.R_FAIL_SHOW, finish)
+        add(EV.R_FAIL_SHOW, () => { st.lastShowFailed = true; finish(); })
       ]).then(() => {
         // Söz ödül kazanılınca çözülür (ödül işareti); bitiş HER ZAMAN kapanma/hata olayıyla (reklam ekrandayken ses açılmaz)
-        P.showRewardVideoAd().then((item) => { if (item && (item.amount != null || item.type != null)) earned = true; }, finish);
+        P.showRewardVideoAd().then((item) => { if (item && (item.amount != null || item.type != null)) earned = true; },
+          () => { if (!earned) st.lastShowFailed = true; finish(); });
       });
       setTimeout(finish, AD_CONFIG.SHOW_TIMEOUT_MS);
     });
-  } catch (e) { st.stats.failures++; }
+  } catch (e) { st.stats.failures++; st.lastShowFailed = true; }
   handles.forEach((h) => { try { h.remove(); } catch (e) { /* zaten kaldırıldı */ } });
   leaveAd();
+  if (earned) st.lastShowFailed = false;
+  if (st.lastShowFailed) st.stats.failures++;
   if (earned) { st.stats.rewardedEarned++; st.roundRewarded = true; }
   st.lastPlacement = placement;
   loadRewarded(); // bir sonrakini hazırla
@@ -304,6 +325,8 @@ export async function openPrivacyOptions() {
 export const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const dailyCapsuleUsed = () => (state.ads?.dailyCapsuleDay || '') === todayKey();
 
+/** Son ödüllü gösterim hata mı verdi (izlenip erken kapatılmaktan farklı)? */
+export const lastRewardedFailed = () => st.lastShowFailed;
 export function onAdsChange(fn) { changeSubs.add(fn); return () => changeSubs.delete(fn); }
 export function adsDebug() {
   return { ...st, stats: { ...st.stats }, native: !!plugin(), online: online(), sessionMs: sessionElapsed(),
