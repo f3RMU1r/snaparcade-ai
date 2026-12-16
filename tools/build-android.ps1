@@ -9,6 +9,8 @@
 
   Adımlar (her biri doğrulanır; hata olursa hangi adımda durduğu yazılır):
     0) Ön kontrol: proje, Node/npx, JDK (JAVA_HOME), Android SDK
+   0b) Capacitor projesi yoksa sıfırdan kurulur (temiz ZIP için): package.json, @capacitor/core+cli+android,
+       capacitor.config.json (appId com.redcakestudio.snaparcadeai, webDir www) ve npx cap add android
     1) www/ temiz kurulur + npx cap sync android + public/ ile birebir karşılaştırma
     2) targetSdk 36, compileSdk >= 36, applicationId, versionCode 1, versionName "1.0.0", release imzası
     3) AndroidManifest: CAMERA + camera özelliği (required=false); galeri izni eklenmez;
@@ -68,9 +70,6 @@ Step "0) Ön kontrol (proje, Node, JDK, Android SDK)"
 if ($PSVersionTable.PSVersion.Major -lt 5) { Fail "PowerShell 5.1 veya üstü gerekli" }
 if (-not (Test-Path $ProjectDir)) { Fail "Proje klasörü yok: $ProjectDir" }
 Set-Location $ProjectDir
-foreach ($f in @('capacitor.config.json', 'android\app\build.gradle', 'android\variables.gradle', 'android\gradlew.bat', 'android\app\src\main\AndroidManifest.xml')) {
-  if (-not (Test-Path $f)) { Fail "'$f' bulunamadı. Proje klasöründe 'npx cap add android' çalıştırıldı mı?" }
-}
 if (-not $IconPath) {
   Info "İkon aranıyor: snaparcade_icon_512x512.png / snaparcade*512*.png"
   $homeDir = $env:USERPROFILE
@@ -125,6 +124,73 @@ if (-not (Test-Path (Join-Path $sdkDir 'platforms'))) {
 }
 $env:ANDROID_HOME = $sdkDir
 Ok "Android SDK: $sdkDir"
+
+# =====================================================================================
+Step "0b) Capacitor projesi (yoksa sıfırdan kurulur)"
+# GitHub ZIP'i yalnızca oyun dosyalarını içerir. package.json, node_modules, capacitor.config.json ve android/
+# bu bilgisayarda üretilir; eksik olan oluşturulur, var olana dokunulmaz.
+$nodeMajor = [int]([regex]::Match((Run-Capture { node -v }), 'v(\d+)').Groups[1].Value)
+if ($nodeMajor -lt 24) { Fail "Node $nodeMajor bulundu; Capacitor 9 için Node 24 veya üstü gerekli (nodejs.org). Kurduktan sonra PowerShell'i kapatıp aç." }
+foreach ($alt in @('capacitor.config.ts', 'capacitor.config.js')) {
+  if (Test-Path $alt) { Fail "'$alt' var. Capacitor bunu capacitor.config.json yerine okur; sil ve tekrar çalıştır: Remove-Item $alt" }
+}
+if (-not (Test-Path 'package.json')) {
+  $pj = [ordered]@{ name = 'snaparcade-ai'; version = '1.0.0'; private = $true; scripts = [ordered]@{ build = 'node tools/build.mjs' } }
+  Write-Utf8 'package.json' (($pj | ConvertTo-Json -Depth 5) + "`n")
+  Ok "package.json oluşturuldu"
+}
+function Has-Dep([string]$name) {
+  $p = (Read-Utf8 'package.json') | ConvertFrom-Json
+  $listed = $p.dependencies -and ($p.dependencies.PSObject.Properties.Name -contains $name)
+  return ($listed -and (Test-Path (Join-Path 'node_modules' $name)))
+}
+$pjNow = (Read-Utf8 'package.json') | ConvertFrom-Json
+if ($pjNow.dependencies -and -not (Test-Path 'node_modules')) {
+  Info "node_modules yok: npm install çalışıyor..."
+  & npm install --no-fund --no-audit
+  if ($LASTEXITCODE -ne 0) { Fail "npm install başarısız (çıkış kodu $LASTEXITCODE). İnternet bağlantısını kontrol et." }
+}
+$capPkgs = @('@capacitor/core', '@capacitor/cli', '@capacitor/android')
+$missing = @($capPkgs | Where-Object { -not (Has-Dep $_) })
+if ($missing.Count) {
+  # Üçü aynı ana sürümde olmalı: core kuruluysa onun ana sürümü, değilse npm'deki güncel sürüm
+  if (Has-Dep '@capacitor/core') { $capVer = (Run-Capture { node -p "require('@capacitor/core/package.json').version" }) }
+  else { $capVer = (Run-Capture { npm view '@capacitor/core' version }) }
+  # npm uyarı satırları karışabilir: yalnızca tek başına duran sürüm satırı (ör. 9.2.0) alınır
+  $capMajor = [regex]::Match([string]$capVer, '(?m)^\s*(\d+)\.\d+\.\d+\s*$').Groups[1].Value
+  if (-not $capMajor) { Fail "Capacitor sürümü belirlenemedi (npm view @capacitor/core version: '$capVer'). İnternet bağlantısını kontrol et." }
+  $specs = @($capPkgs | ForEach-Object { "$_@^$capMajor" })
+  Info ("Kuruluyor: " + ($specs -join ' '))
+  & npm install @specs --save --no-fund --no-audit
+  if ($LASTEXITCODE -ne 0) { Fail "npm install Capacitor $capMajor başarısız (çıkış kodu $LASTEXITCODE)" }
+  Ok "Capacitor $capMajor kuruldu (core + cli + android)"
+} else { Ok "Capacitor paketleri kurulu" }
+if (-not (Test-Path 'capacitor.config.json')) {
+  $cfgNew = [ordered]@{
+    appId = $AppId
+    appName = 'SnapArcade AI'
+    webDir = 'www'
+    android = [ordered]@{ backgroundColor = '#070914'; allowMixedContent = $false }
+  }
+  Write-Utf8 'capacitor.config.json' (($cfgNew | ConvertTo-Json -Depth 5) + "`n")
+  Ok "capacitor.config.json oluşturuldu: SnapArcade AI / $AppId / webDir=www"
+}
+if (-not (Test-Path 'android\app\build.gradle')) {
+  if (Test-Path 'android') { Fail "'android' klasörü var ama eksik (android\app\build.gradle yok). Klasörü sil ve tekrar çalıştır: Remove-Item android -Recurse -Force" }
+  # cap add android, webDir'in dolu olmasını ister (asıl www/ 1. adımda temiz kurulur)
+  if (-not (Test-Path 'www\index.html')) {
+    New-Item -ItemType Directory 'www' -Force | Out-Null
+    foreach ($i in @('index.html', 'css', 'js', 'fonts')) { if (Test-Path $i) { Copy-Item $i 'www' -Recurse -Force } }
+  }
+  Info "npx cap add android çalışıyor (ilk kurulum birkaç dakika sürebilir)..."
+  & npx cap add android
+  if ($LASTEXITCODE -ne 0) { Fail "npx cap add android başarısız (çıkış kodu $LASTEXITCODE)" }
+  Ok "android/ oluşturuldu (imza, sürüm, izinler ve ikon sonraki adımlarda uygulanır)"
+}
+foreach ($f in @('capacitor.config.json', 'android\app\build.gradle', 'android\variables.gradle', 'android\gradlew.bat', 'android\app\src\main\AndroidManifest.xml')) {
+  if (-not (Test-Path $f)) { Fail "'$f' bulunamadı (otomatik kurulumdan sonra da yok). 'npx cap add android' çıktısını kontrol et." }
+}
+Ok "Capacitor projesi hazır"
 
 # =====================================================================================
 Step "1) Web dosyaları: www/ + npx cap sync android"
