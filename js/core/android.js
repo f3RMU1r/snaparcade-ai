@@ -11,6 +11,7 @@ import { closeAudioMixer, isAudioMixerOpen } from './audio.js';
 import { currentGame, isPaused, pauseGame, resumeGame } from './engine.js';
 import { state } from './state.js';
 import { closeApiModal, closeLevelMap, closeRewardToConsole, showToast, switchTab } from '../ui/ui.js';
+import { closeCapsule, closeRoad, closeShop, isCapsuleOpen } from '../ui/shop.js';
 
 const EXIT_WINDOW_MS = 2000;
 let installed = false;
@@ -28,6 +29,9 @@ const capApp = () => {
 export function handleBack() {
   stats.presses++;
   if (isAudioMixerOpen()) { closeAudioMixer(); return 'closeMixer'; }
+  if (isCapsuleOpen()) { closeCapsule(); return 'closeCapsule'; }
+  if (isOpen('shopModal')) { closeShop(); return 'closeShop'; }
+  if (isOpen('roadModal')) { closeRoad(); return 'closeRoad'; }
   if (isOpen('apiModal')) { closeApiModal(); return 'closeApi'; }
   if (isOpen('levelMapModal')) { closeLevelMap(); return 'closeMap'; }
   if (isOpen('rewardModal')) { closeRewardToConsole(); return 'closeReward'; }

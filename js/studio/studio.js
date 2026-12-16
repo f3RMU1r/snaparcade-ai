@@ -650,6 +650,8 @@ export function renderFusionLab() {
   const opts = heroes.map((h) => `<option value="${h.id}">${h.name} (${h.rarity})</option>`).join('');
   s1.innerHTML = opts; s2.innerHTML = opts;
   if (heroes.length > 1) s2.selectedIndex = 1;
+  const cores = state.fusionCores || 0;
+  document.getElementById('fuseBtn').textContent = cores > 0 ? `⚡ FÜZYON (🧬 Çekirdek: ${cores})` : '⚡ FÜZYONU BAŞLAT!';
   updateFusionPreview();
 }
 export function updateFusionPreview() {
@@ -662,8 +664,12 @@ export function runFusion() {
   const id1 = document.getElementById('fusSel1').value;
   const id2 = document.getElementById('fusSel2').value;
   if (!id1 || !id2 || id1 === id2) { showToast('⚠️ Lütfen 2 farklı kahraman seç!'); return; }
-  const cost = state.fusionsDone === 0 ? 0 : 50;
+  // Füzyon Çekirdeği (Dükkan kapsülü) varsa altın yerine harcanır ve yeni karta +5 istatistik verir
+  const useCore = (state.fusionCores || 0) > 0;
+  const cost = useCore || state.fusionsDone === 0 ? 0 : 50;
   if (state.gold < cost) { showToast('🪙 Yeterli Altın yok (50 Altın gerekli)!'); return; }
+  if (useCore) state.fusionCores--;
+  const coreBonus = useCore ? 5 : 0;
 
   const h1 = state.cards.find((c) => c.id === id1);
   const h2 = state.cards.find((c) => c.id === id2);
@@ -700,9 +706,9 @@ export function runFusion() {
       name: `${n1}-${n2} Prime`,
       rarity: 'MİTİK',
       element: '🌌 Füzyon',
-      atk: Math.min(99, Math.round((h1.atk + h2.atk) / 2) + 8),
-      def: Math.min(99, Math.round((h1.def + h2.def) / 2) + 8),
-      spd: Math.min(99, Math.round((h1.spd + h2.spd) / 2) + 8),
+      atk: Math.min(99, Math.round((h1.atk + h2.atk) / 2) + 8 + coreBonus),
+      def: Math.min(99, Math.round((h1.def + h2.def) / 2) + 8 + coreBonus),
+      spd: Math.min(99, Math.round((h1.spd + h2.spd) / 2) + 8 + coreBonus),
       lvl: 1, xp: 0,
       img: cv.toDataURL('image/png'),
       special: `${h1.special.split(' ')[0]} + ${h2.special.split(' ').slice(-1)[0]}`,
@@ -718,7 +724,7 @@ export function runFusion() {
     renderFusionLab();
     document.getElementById('fusionResultSlot').innerHTML = renderHoloCardHTML(fused, false);
     bindHoloTilt();
-    showToast(`🧬 MİTİK ${fused.name} oluşturuldu!`);
+    showToast(`🧬 MİTİK ${fused.name} oluşturuldu!${coreBonus ? ' (Füzyon Çekirdeği: +5 istatistik)' : ''}`);
   }, 950);
 }
 /* =========================================================================

@@ -10,7 +10,7 @@
  * Tahsis yok denecek kadar az: güçlendirme nesneleri sabit havuzdan (8) gelir. shadowBlur kullanılmaz.
  */
 import { AudioManager } from './audio-manager.js';
-import { Juice } from './juice.js';
+import { Juice, tint } from './juice.js';
 
 export const POWERS = {
   shield: { icon: '🛡️', label: 'Kalkan', col: '#38bdf8', dur: 7 },
@@ -25,18 +25,19 @@ const COMBO_WINDOW = 2.6;
 
 function makeRun() {
   const timers = Object.fromEntries(POWER_KEYS.map((k) => [k, 0]));
+  const timerMax = Object.fromEntries(POWER_KEYS.map((k) => [k, 1]));
   const pickups = Array.from({ length: MAX_PICKUPS }, () => ({ active: false, x: 0, y: 0, vx: 0, kind: 'shield', t: 0, life: 0 }));
   let s = null;
 
   function fresh(mode, opts) {
-    const lo = opts.loadout || { shields: 0, scoreMul: 1, magnetMul: 1, coinMul: 1, comboGuard: 0 };
+    const lo = { shields: 0, scoreMul: 1, magnetMul: 1, coinMul: 1, comboGuard: 0, powerDurMul: 1, comboBonus: 0, feverBonus: 0, ...(opts.loadout || {}) };
     for (const k of POWER_KEYS) timers[k] = 0;
     for (const p of pickups) p.active = false;
     s = {
       mode, lo, t: 0, best: Math.max(0, Math.round(opts.best || 0)), score: 0,
       shields: lo.shields || 0, comboGuard: lo.comboGuard || 0,
-      combo: 0, comboT: 0, maxCombo: 0,
-      fever: 0, nextFever: 30 + Math.random() * 10, feverCount: 0,
+      combo: 0, comboT: 0, comboMax: COMBO_WINDOW, maxCombo: 0,
+      fever: 0, feverMax: 6, nextFever: 30 + Math.random() * 10, feverCount: 0,
       nearShown: false, recordShown: false,
       stats: { awards: 0, powerups: 0, absorbed: 0, guardUsed: 0, nearMiss: 0 }
     };
@@ -80,7 +81,7 @@ function makeRun() {
         s.fever -= dt;
         if (s.fever <= 0) { s.fever = 0; s.nextFever = s.t + 30 + Math.random() * 10; }
       } else if (s.t >= s.nextFever) {
-        s.fever = 6; s.feverCount++;
+        s.fever = s.feverMax = 6 + s.lo.feverBonus; s.feverCount++; // kalıcı yükseltme: +1 sn / seviye
         AudioManager.sfx('fever');
         Juice.text(api.hudX, 120, '🔥 ATEŞ DALGASI!', { color: '#fb923c', size: 18, life: 1.3, force: true });
         Juice.shake(2.5, 0.2);
@@ -108,7 +109,7 @@ function makeRun() {
     },
     /** Kombo artır (başarılı vuruş/toplama). Her 3 kademede ve x3+ seviyede yazı + tonu yükselen efekt. */
     hit(x, y, opts = {}) {
-      s.combo++; s.comboT = opts.window || COMBO_WINDOW;
+      s.combo++; s.comboT = s.comboMax = (opts.window || COMBO_WINDOW) + s.lo.comboBonus; // kalıcı yükseltme: daha uzun pencere
       if (s.combo > s.maxCombo) s.maxCombo = s.combo;
       if (s.combo >= 2) {
         Juice.comboSfx(s.combo);
@@ -146,7 +147,9 @@ function makeRun() {
     /** Güçlendirme etkinleştir (süreler üst üste eklenmez, yenilenir). */
     power(kind, dur, x, y) {
       if (!POWERS[kind]) return;
-      timers[kind] = Math.max(timers[kind], dur || POWERS[kind].dur);
+      const d = (dur || POWERS[kind].dur) * s.lo.powerDurMul; // kalıcı yükseltme: +%15 / seviye
+      timers[kind] = Math.max(timers[kind], d);
+      timerMax[kind] = Math.max(timers[kind], 0.01);
       s.stats.powerups++;
       AudioManager.sfx('powerup');
       if (x != null) { Juice.burst(x, y, POWERS[kind].col, 14, 210); Juice.text(x, y - 22, `${POWERS[kind].icon} ${POWERS[kind].label.toLocaleUpperCase('tr-TR')}`, { color: POWERS[kind].col, size: 14, force: true }); }
@@ -231,7 +234,7 @@ function makeRun() {
         y += 24;
       };
       for (const k of POWER_KEYS) {
-        if (timers[k] > 0) chip(POWERS[k].icon, `${Math.ceil(timers[k])} sn`, POWERS[k].col, timers[k] / POWERS[k].dur);
+        if (timers[k] > 0) chip(POWERS[k].icon, `${Math.ceil(timers[k])} sn`, POWERS[k].col, timers[k] / timerMax[k]);
       }
       if (s.shields > 0) chip('🛡️', `x${s.shields}`, '#38bdf8', null);
       g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -239,8 +242,9 @@ function makeRun() {
         g.font = '900 14px Outfit, sans-serif';
         g.lineWidth = 3; g.strokeStyle = 'rgba(7,10,22,0.9)';
         const txt = `x${s.combo} KOMBO`;
-        g.strokeText(txt, w / 2, 62); g.fillStyle = '#00f5d4'; g.fillText(txt, w / 2, 62);
-        g.fillStyle = 'rgba(0,245,212,0.85)'; g.fillRect(w / 2 - 30, 72, 60 * Math.max(0, s.comboT / COMBO_WINDOW), 2);
+        const cc = tint('#00f5d4'); // tema vurgusu
+        g.strokeText(txt, w / 2, 62); g.fillStyle = cc; g.fillText(txt, w / 2, 62);
+        g.fillRect(w / 2 - 30, 72, 60 * Math.max(0, s.comboT / s.comboMax), 2);
       }
       if (s.fever > 0) {
         g.font = '900 13px Outfit, sans-serif';
@@ -252,7 +256,7 @@ function makeRun() {
     },
     onFever: null,
     debug() {
-      return { mode: s.mode, t: +s.t.toFixed(2), tempo: +api.tempo.toFixed(3), phase: api.phase, fever: +s.fever.toFixed(2), nextFever: +s.nextFever.toFixed(1),
+      return { mode: s.mode, t: +s.t.toFixed(2), tempo: +api.tempo.toFixed(3), phase: api.phase, fever: +s.fever.toFixed(2), feverMax: s.feverMax, comboMax: +s.comboMax.toFixed(2), timerMax: { ...timerMax }, nextFever: +s.nextFever.toFixed(1),
         feverCount: s.feverCount, combo: s.combo, maxCombo: s.maxCombo, shields: s.shields, comboGuard: s.comboGuard, best: s.best, score: s.score,
         nearShown: s.nearShown, recordShown: s.recordShown, timers: { ...timers }, pickups: api.activePickups(), pickupList: pickups.filter((p) => p.active).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), kind: p.kind })), loadout: { ...s.lo }, stats: { ...s.stats } };
     },

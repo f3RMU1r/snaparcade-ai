@@ -9,6 +9,8 @@ import { getActiveHero, getActiveMap, getActiveWeapon, levelStarTotal, progressQ
 import { imageCache } from '../core/storage.js';
 import { getLoadout } from '../core/loadout.js';
 import { Run } from '../core/run.js';
+import { cardUpg } from '../core/economy.js';
+import { cardUpgradeHTML, refreshEconomyHud } from './shop.js';
 import { GAMES, GAME_IDS, MODE_LAUNCH_OPTS, MODE_TITLES, nextGameId } from '../games/registry.js';
 import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
 
@@ -278,6 +280,7 @@ export function updateTopHud() {
   document.getElementById('hsSky').textContent = state.highScores.sky;
   document.getElementById('hsSmash').textContent = state.highScores.smash;
   renderLevelUI();
+  refreshEconomyHud(); // 🪙/⭐ bildirim noktaları + kuşanılan unvan
 }
 export function claimQuest(id) {
   const q = state.quests.find((x) => x.id === id);
@@ -360,7 +363,7 @@ export function renderHoloCardHTML(c, withActions = true) {
         <div class="holo-foil"></div>
         <div class="flex items-center justify-between mb-2">
           <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r ${rarityStyle(c.rarity)}">${c.rarity}</span>
-          <span class="text-[11px] font-bold text-slate-300">${c.element} • Sv.${c.lvl || 1}</span>
+          <span class="text-[11px] font-bold text-slate-300">${c.element} • Sv.${c.lvl || 1}${cardUpg(c) > 1 ? ` • <span class="text-amber-300">Güç ${cardUpg(c)}</span>` : ''}</span>
         </div>
         <div class="w-full h-36 rounded-2xl bg-slate-950/90 border border-white/10 flex items-center justify-center overflow-hidden mb-3">
           <img src="${c.img}" class="max-h-full max-w-full object-contain" />
@@ -375,6 +378,7 @@ export function renderHoloCardHTML(c, withActions = true) {
             <div class="bg-slate-900/90 rounded-xl py-1 border border-white/5"><span class="text-amber-400">SPD</span> ${c.spd}</div>
           </div>` : ''}
         ${withActions ? `
+          ${cardUpgradeHTML(c)}
           <div class="flex items-center gap-1.5">
             <button data-action="selectCard" data-args='["${c.id}"]' class="arcade-btn flex-1 py-2 rounded-xl ${isSelected ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/50' : 'bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950'} font-black text-xs">
               ${isSelected ? '✓ Aktif' : 'Seç'}
@@ -529,6 +533,8 @@ export function finishGame(won, score, modeName, subtitle, extra = {}) {
     document.getElementById('rewXpBar').style.width = `${pct}%`;
   }
   document.getElementById('rewLevelUpNote').classList.toggle('hidden', !leveledUp);
+  const pt = document.getElementById('rewPlayerTitle'); // kuşanılan unvan (Ödül Yolu)
+  if (pt) { pt.textContent = state.title ? `🏷️ ${state.title}` : ''; pt.classList.toggle('hidden', !state.title); }
 
   // Yıldızlar, şampiyonluk ve ana buton
   const starsEl = document.getElementById('rewStars');

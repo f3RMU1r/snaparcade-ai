@@ -5,7 +5,7 @@
 import { MAX_LEVEL, clampLevel, getBlueprint, isBossLevel } from '../config/worlds.js';
 import { isAudioMixerOpen } from './audio.js';
 import { AudioManager } from './audio-manager.js';
-import { Juice } from './juice.js';
+import { Juice, tint } from './juice.js';
 import { Run } from './run.js';
 import { hideLoadoutBadge, showLoadoutBadge, startLoadout } from './loadout.js';
 import { getActiveMap, state } from './state.js';
@@ -29,6 +29,7 @@ export const ParticlePool = (() => {
     p.col = col; p.size = size; p.life = life; p.maxLife = life; p.grav = grav;
   }
   function burst(x, y, col, count = 12, speed = 220, grav = 280) {
+    col = tint(col); // tema paleti
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = speed * (0.35 + Math.random() * 0.85);

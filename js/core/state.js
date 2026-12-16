@@ -7,8 +7,9 @@ import { STARTER_SPRITES, drawStarterSprite } from '../studio/studio.js';
 import { showToast, updateTopHud } from '../ui/ui.js';
 
 export const STORAGE_KEY = 'snaparcade_ai_32_state';
-// Kayıt şeması: 1 = v1.0.x (alan yok), 2 = v1.1 (seviye/yıldız), 3 = v1.2.0 (seviye rekorları + güvenli varsayılan katmanı)
-export const SCHEMA_VERSION = 3;
+// Kayıt şeması: 1 = v1.0.x (alan yok), 2 = v1.1 (seviye/yıldız), 3 = v1.2.0 (seviye rekorları + güvenli varsayılan katmanı),
+// 4 = v1.3.0 (ekonomi: kalıcı yükseltmeler, temalar, Ödül Yolu, unvanlar, kart Güç seviyesi, Füzyon Çekirdeği)
+export const SCHEMA_VERSION = 4;
 export const BACKUP_KEY = STORAGE_KEY + '_backup';
 export const DEFAULT_QUESTS = [
   { id: 'q_play_plat', title: 'Parkur Koşucusu', desc: 'Fotoğraf Parkuru modunu 1 kez oyna', target: 1, prog: 0, gold: 40, xp: 30, claimed: false },
@@ -66,6 +67,15 @@ export let state = {
   bestByLevel: { platformer: {}, arena: {}, sky: {}, smash: {} }, // seviye -> en iyi skor (rekor hedefi)
   lastMode: 'platformer',
   lastOpts: {},
+  // v1.3.0 ekonomi
+  upgrades: { powerDur: 0, comboWin: 0, feverDur: 0, goldMul: 0 }, // kalıcı yükseltmeler (Lv.0-5)
+  themesOwned: ['neon'],
+  theme: 'neon',
+  roadClaimed: [],   // alınan Ödül Yolu basamakları (yıldız eşikleri)
+  titles: [],        // açılan unvanlar
+  title: '',         // kuşanılan unvan
+  fusionCores: 0,    // Füzyon Çekirdeği (kapsülden)
+  capsulesOpened: 0,
   schemaVersion: SCHEMA_VERSION
 };
 // Eski kayıtlarla geriye dönük uyum: eksik/bozuk alanlar varsayılanla tamamlanır, diğer veriler korunur
@@ -114,6 +124,7 @@ export function sanitizeState() {
     ['atk', 'def', 'spd'].forEach((k) => { c[k] = Math.round(finiteNum(c[k], 50, 0, 999)); });
     c.lvl = Math.floor(finiteNum(c.lvl, 1, 1, 999));
     c.xp = Math.floor(finiteNum(c.xp, 0, 0, 1e9));
+    c.upg = Math.floor(finiteNum(c.upg, 1, 1, 5)); // kart Güç seviyesi (v1.3.0)
     if (typeof c.img !== 'string') c.img = '';
   });
   const starters = buildStarterCards();
@@ -137,6 +148,18 @@ export function sanitizeState() {
     });
     state.bestByLevel[m] = out;
   });
+  // v1.3.0 ekonomi alanları (eski kayıtta yok -> güvenli varsayılan; altın/yıldız/kartlar korunur)
+  const upg = (state.upgrades && typeof state.upgrades === 'object') ? state.upgrades : {};
+  state.upgrades = {};
+  ['powerDur', 'comboWin', 'feverDur', 'goldMul'].forEach((k) => { state.upgrades[k] = Math.floor(finiteNum(upg[k], 0, 0, 5)); });
+  const THEME_IDS = ['neon', 'gold', 'emerald', 'crimson', 'aurora'];
+  state.themesOwned = [...new Set(['neon', ...(Array.isArray(state.themesOwned) ? state.themesOwned : []).filter((t) => THEME_IDS.includes(t))])];
+  if (!state.themesOwned.includes(state.theme)) state.theme = 'neon';
+  state.roadClaimed = [...new Set((Array.isArray(state.roadClaimed) ? state.roadClaimed : []).map(Number).filter((n) => Number.isFinite(n) && n > 0))];
+  state.titles = [...new Set((Array.isArray(state.titles) ? state.titles : []).filter((t) => typeof t === 'string' && t && t.length <= 40))];
+  if (typeof state.title !== 'string' || (state.title && !state.titles.includes(state.title))) state.title = '';
+  state.fusionCores = Math.floor(finiteNum(state.fusionCores, 0, 0, 9999));
+  state.capsulesOpened = Math.floor(finiteNum(state.capsulesOpened, 0, 0, 1e7));
   ensureLevelState();
   normalizeQuests();
   state.schemaVersion = SCHEMA_VERSION;

@@ -7,6 +7,8 @@ import { AudioManager, selectJukeboxTrack, setMusicVolume, setSfxVolume, toggleA
 import { exitActiveGame, launchGame, pauseGame, restartGame, resumeGame } from './core/engine.js';
 import { loadState, state } from './core/state.js';
 import { initBackButton } from './core/android.js';
+import { applyTheme } from './core/economy.js';
+import { buyCapsule, buyTheme, buyUpgrade, claimRoad, closeCapsule, closeRoad, closeShop, equipRevealed, equipTheme, equipTitle, goCollection, openRoad, openShop, shopTab, upgradeCard } from './ui/shop.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
 import { changeLevel, claimQuest, clearApiKey, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, saveApiKey, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
@@ -17,6 +19,7 @@ import { changeLevel, claimQuest, clearApiKey, closeApiModal, closeLevelMap, clo
 window.onload = async function () {
   renderGameCards();   // vitrin kartları (skor/seviye öğeleri updateTopHud'dan önce var olmalı)
   await loadState();
+  applyTheme(); // kuşanılan tema (CSS değişkenleri + oyun içi palet)
   state.cards.forEach((c) => getCardImage(c));
   switchTab('console');
   AudioManager.refreshUI();
@@ -30,6 +33,9 @@ window.onload = async function () {
    Satır içi işleyiciler gibi, olay hedefinden yukarı doğru tüm eşleşen öğeler sırayla çalışır.
    ========================================================================= */
 const ACTIONS = {
+  // v1.3.0 ekonomi
+  openShop, closeShop, shopTab, buyUpgrade, buyCapsule, closeCapsule, buyTheme, equipTheme, equipRevealed, goCollection, upgradeCard,
+  openRoad, closeRoad, claimRoad, equipTitle,
   openLastLevelMap,
   pauseGame,
   playNextGame,

@@ -7,6 +7,7 @@
  * Oyun başında etkin bonuslar 1.5 sn'lik bir rozetle gösterilir (yalnızca transform/opacity animasyonu).
  */
 import { getActiveHero, getActiveMap, getActiveWeapon } from './state.js';
+import { cardUpg, upgradeEffects } from './economy.js';
 
 const RARITY_TIER = { 'NADİR': 1, 'EPİK': 2, 'EFSANEVİ': 3, 'MİTİK': 4 };
 const tierOf = (c) => (c && RARITY_TIER[c.rarity]) || 0;
@@ -17,12 +18,16 @@ let last = null;
 
 /** Etkin ekipmandan bonusları hesaplar (saf fonksiyon; kart verisi bozuksa güvenli varsayılanlar). */
 export function computeLoadout(hero = getActiveHero(), weapon = getActiveWeapon(), map = getActiveMap()) {
-  const shields = hero ? 1 + (num(hero.def) >= 85 ? 1 : 0) : 0;
-  const scoreMul = weapon ? +(1 + Math.min(200, Math.max(0, num(weapon.atk))) / 400 + tierOf(weapon) * 0.03).toFixed(2) : 1;
-  const magnetMul = map ? +(1.15 + tierOf(map) * 0.1).toFixed(2) : 1;
-  const coinMul = map ? +(1 + tierOf(map) * 0.05).toFixed(2) : 1;
+  // Kart Güç seviyesi (1-5, Dükkan/Koleksiyon'dan altınla yükseltilir) bonusları büyütür
+  const hu = cardUpg(hero), wu = cardUpg(weapon), mu = cardUpg(map);
+  const up = upgradeEffects(); // kalıcı yükseltmeler
+  const shields = hero ? 1 + (num(hero.def) >= 85 ? 1 : 0) + (hu >= 4 ? 1 : 0) : 0;
+  const scoreMul = weapon ? +(1 + Math.min(200, Math.max(0, num(weapon.atk))) / 400 + tierOf(weapon) * 0.03 + (wu - 1) * 0.04).toFixed(2) : 1;
+  const magnetMul = map ? +(1.15 + tierOf(map) * 0.1 + (mu - 1) * 0.06).toFixed(2) : 1;
+  const coinMul = +((map ? 1 + tierOf(map) * 0.05 + (mu - 1) * 0.03 : 1) * up.goldMul).toFixed(2);
   const comboGuard = [hero, weapon, map].some(isFusion) ? 1 : 0;
-  return { shields, scoreMul, magnetMul, coinMul, comboGuard, heroName: hero?.name || '', weaponName: weapon?.name || '', mapName: map?.name || '' };
+  return { shields, scoreMul, magnetMul, coinMul, comboGuard, powerDurMul: up.powerDurMul, comboBonus: up.comboBonus, feverBonus: up.feverBonus,
+    heroName: hero?.name || '', weaponName: weapon?.name || '', mapName: map?.name || '' };
 }
 
 /** Oyun başlarken çağrılır; son hesap finishGame (altın çarpanı) için saklanır. */
@@ -36,6 +41,9 @@ export function loadoutBadgeItems(lo, mode) {
   if (lo.magnetMul > 1) items.push(`🧲 Mıknatıs +${Math.round((lo.magnetMul - 1) * 100)}%`);
   if (lo.coinMul > 1) items.push(`🪙 Altın x${lo.coinMul}`);
   if (lo.comboGuard) items.push('🧬 Kombo koruması');
+  if (lo.powerDurMul > 1) items.push(`⏱️ Güç +%${Math.round((lo.powerDurMul - 1) * 100)}`);
+  if (lo.comboBonus > 0) items.push(`🔗 Kombo +${lo.comboBonus} sn`);
+  if (lo.feverBonus > 0) items.push(`🔥 Ateş +${lo.feverBonus} sn`);
   return items;
 }
 

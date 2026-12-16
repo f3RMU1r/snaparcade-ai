@@ -25,15 +25,15 @@
         </div>
         <div class="min-w-0">
           <div class="font-display text-[14px] sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-[#00f5d4] via-white to-[#ff2e93] bg-clip-text text-transparent leading-none whitespace-nowrap">SnapArcade AI</div>
-          <p class="text-[10px] text-slate-400 font-bold mt-0.5 whitespace-nowrap">Oyuncu <span id="hudRank">Sv. 1</span></p>
+          <p class="text-[10px] text-slate-400 font-bold mt-0.5 whitespace-nowrap max-w-[112px] truncate"><span id="hudTitle" class="text-amber-200/90">Oyuncu</span> <span id="hudRank">Sv. 1</span></p>
         </div>
       </button>
 
       <div class="flex items-center gap-1 shrink-0">
-        <!-- Toplam puan: tüm oyunlardaki yıldızlar + altın -->
-        <div class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-900/90 border border-white/10 text-[11px] sm:text-xs font-black whitespace-nowrap" title="Toplam yıldız ve altın">
-          <span class="text-amber-300">⭐ <span id="hudStarsTotal">0</span></span>
-          <span class="text-[#ffd166]">🪙 <span id="hudGold">150</span></span>
+        <!-- Toplam yıldız (-> Ödül Yolu) + altın (-> Dükkan & Yükseltme); alınabilir ödülde bildirim noktası -->
+        <div class="flex items-center rounded-xl bg-slate-900/90 border border-white/10 text-[11px] sm:text-xs font-black whitespace-nowrap">
+          <button id="hudStarsBtn" data-action="openRoad" aria-label="Ödül Yolu" class="hud-eco relative text-amber-300">⭐ <span id="hudStarsTotal">0</span><span id="roadDot" class="eco-dot hidden"></span></button>
+          <button id="hudGoldBtn" data-action="openShop" aria-label="Dükkan ve Yükseltme" class="hud-eco relative text-[#ffd166]">🪙 <span id="hudGold">150</span><span id="shopDot" class="eco-dot hidden"></span></button>
         </div>
         <button data-action="switchTab" data-args='["quests"]' aria-label="Görevler" class="arcade-btn relative w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm">
           🏆<span id="navQuestDot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400"></span>
@@ -431,6 +431,56 @@
     </div>
   </div>
 
+  <!-- ================= 🛒 DÜKKAN & YÜKSELTME (üst bardaki 🪙) ================= -->
+  <div id="shopModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md" data-action="closeShop" data-self-only>
+    <div role="dialog" aria-label="Dükkan ve Yükseltme" class="eco-panel w-full max-w-md glass-panel rounded-3xl border-2 border-amber-400/40 shadow-2xl flex flex-col">
+      <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+        <div class="min-w-0">
+          <div class="font-display text-base font-bold text-white">🛒 Dükkan &amp; Yükseltme</div>
+          <div class="text-[11px] text-slate-400">Bakiye: <b class="text-[#ffd166]">🪙 <span id="shopGold">0</span></b></div>
+        </div>
+        <button data-action="closeShop" aria-label="Kapat" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 text-sm font-bold text-slate-300">✖</button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 px-4 pb-2" role="tablist">
+        <button data-tab="upg" data-action="shopTab" data-args='["upg"]' class="shop-tab arcade-btn">⚡ Yükseltme</button>
+        <button data-tab="cap" data-action="shopTab" data-args='["cap"]' class="shop-tab arcade-btn">🎁 Kapsül</button>
+        <button data-tab="thm" data-action="shopTab" data-args='["thm"]' class="shop-tab arcade-btn">🎨 Tema</button>
+      </div>
+      <div id="shopBody" class="overflow-y-auto overscroll-contain px-4 pb-4 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Kapsül açılışı (yalnızca transform/opacity) -->
+  <div id="capsuleReveal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/90" data-action="closeCapsule" data-self-only>
+    <div class="w-full max-w-xs text-center">
+      <div id="capPod" class="cap-pod">🟦</div>
+      <div id="capResult" class="cap-reveal"></div>
+      <button data-action="closeCapsule" class="cap-reveal arcade-btn btn-3d mt-3 w-full py-2.5 rounded-xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs">Tamam</button>
+    </div>
+  </div>
+
+  <!-- ================= ⭐ ÖDÜL YOLU (üst bardaki ⭐) ================= -->
+  <div id="roadModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md" data-action="closeRoad" data-self-only>
+    <div role="dialog" aria-label="Ödül Yolu" class="eco-panel w-full max-w-md glass-panel rounded-3xl border-2 border-amber-300/40 shadow-2xl flex flex-col">
+      <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-1">
+        <div class="min-w-0">
+          <div class="font-display text-base font-bold text-white">⭐ Ödül Yolu</div>
+          <div class="text-[11px] text-slate-400">Toplam yıldız: <b class="text-amber-300"><span id="roadStars">0</span> ⭐</b></div>
+        </div>
+        <button data-action="closeRoad" aria-label="Kapat" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 text-sm font-bold text-slate-300">✖</button>
+      </div>
+      <div class="px-4 pb-2">
+        <div class="road-bar"><div id="roadBarFill" class="road-bar-fill"></div></div>
+        <div id="roadNext" class="text-[11px] font-bold text-slate-300 mt-1"></div>
+      </div>
+      <div class="overflow-y-auto overscroll-contain px-4 pb-4">
+        <div id="roadBody" class="space-y-2"></div>
+        <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mt-3 mb-1.5">🏷️ Unvanlar</div>
+        <div id="roadTitles" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= GEMINI API KEY MODAL ================= -->
   <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
     <div class="w-full max-w-md glass-panel rounded-3xl p-6 border border-cyan-400/40">
@@ -454,6 +504,7 @@
     <div class="overlay-pop w-full max-w-md glass-panel rounded-3xl p-6 border-2 border-cyan-400/50 text-center shadow-2xl">
       <div id="rewEmoji" class="text-5xl mb-1">🏆</div>
       <h3 id="rewTitle" class="font-display text-2xl font-bold text-white">HARİKA OYUN!</h3>
+      <p id="rewPlayerTitle" class="hidden text-[11px] font-black text-amber-300 mt-0.5"></p>
       <p id="rewSub" class="text-xs text-slate-300 mt-1 mb-3">Ödüllerin kahramanına aktarıldı.</p>
       <div id="rewStars" class="hidden text-3xl leading-none mb-3 tracking-widest" aria-label="Yıldız"></div>
       <div id="rewChampion" class="hidden mb-3 px-3 py-2 rounded-2xl bg-gradient-to-r from-[#ffd166] via-[#ff2e93] to-[#00f5d4] text-slate-950 text-sm font-black animate-pulse">👑 50/50 USTA ŞAMPİYON!</div>

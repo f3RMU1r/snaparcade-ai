@@ -18,6 +18,11 @@ const reducedMQ = typeof window !== 'undefined' && window.matchMedia ? window.ma
 const reducedMotion = () => !!(reducedMQ && reducedMQ.matches);
 export const prefersReducedMotion = reducedMotion;
 
+// Tema paleti: oyunların kullandığı kanonik vurgu renkleri temaya göre eşlenir (Map araması; kare başına maliyet yok)
+const CANON = ['#00f5d4', '#ff2e93', '#ffd166'];
+const tintMap = new Map();
+export function tint(col) { return tintMap.get(col) || col; }
+
 export const Juice = (() => {
   const parts = Array.from({ length: MAX_PARTS }, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 4, col: '#fff', shape: 0, rot: 0, vr: 0, grav: 0 }));
   const texts = Array.from({ length: MAX_TEXTS }, () => ({ active: false, x: 0, y: 0, vy: 0, life: 0, max: 1, str: '', col: '#fff', size: 14, scale: 1 }));
@@ -42,6 +47,7 @@ export const Juice = (() => {
     },
     /** Hafif geometrik parçacık patlaması (en fazla 16 adet / çağrı). */
     burst(x, y, col = '#ffd166', n = 10, speed = 170) {
+      col = tint(col);
       const count = Math.min(16, n);
       for (let i = 0; i < count; i++) {
         const p = takePart();
@@ -61,9 +67,15 @@ export const Juice = (() => {
       }
       const tx = takeText();
       tx.active = true; tx.x = x; tx.y = y; tx.vy = -(opts.rise || 46); tx.str = String(str);
-      tx.col = opts.color || '#ffffff'; tx.size = opts.size || 14; tx.max = tx.life = opts.life || 0.85; tx.scale = 1.35;
+      tx.col = tint(opts.color || '#ffffff'); tx.size = opts.size || 14; tx.max = tx.life = opts.life || 0.85; tx.scale = 1.35;
       stats.texts++;
     },
+    /** Tema paleti: [birincil, ikincil, altın]. Varsayılan Neon'da eşleme boş kalır. */
+    setPalette(cols) {
+      tintMap.clear();
+      CANON.forEach((c, i) => { if (cols && cols[i] && cols[i].toLowerCase() !== c) tintMap.set(c, cols[i]); });
+    },
+    tint,
     /** Kombo efekti: her kademede ton yükselir (üst sınırlı). */
     comboSfx(combo) { AudioManager.sfx('combo', { pitch: 1 + Math.min(14, Math.max(0, combo - 1)) * 0.07 }); },
 
