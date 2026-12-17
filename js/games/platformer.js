@@ -117,6 +117,7 @@ export function createPlatformerGame(W, H, opts = {}) {
 
   // ---- Fizik sabitleri (dünya etkileri) ----
   const GRAV = 1250 * world.phys.gravity, RUN = 290, TRAMP_V = 780;
+  let superT = 0;
   const tempo = world.phys.tempo, slip = world.phys.slip;
   // Ulaşılabilirlik sınırları (karakter menzilinin güvenli altı): çift zıplama ~190px, dash +100px
   const MAX_UP = 115, MAX_UP_TRAMP = 220, MAX_GAP_UP = 165, MAX_GAP_DOWN = 240;
@@ -448,6 +449,9 @@ export function createPlatformerGame(W, H, opts = {}) {
     __jumpConsts() { return { COYOTE, JUMP_BUFFER, JUMP_CUT, GRAV }; },
     __testWin() { stars.forEach((s) => { s.got = true; }); pl.x = portal.x - pl.w / 2; pl.y = portal.y - pl.h / 2; pl.vy = 0; },
     // Reklamla devam: 2 can, 2.5 sn dokunulmazlık, fırtına oyuncunun altına geri çekilir
+    /** v1.6.1 🎬 Süper Başlangıç: 6 sn %35 hızlı koşu (kalkan adui'den) */
+    superStart() { superT = 6; ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h / 2, '#38bdf8', 14, 220, 0); return true; },
+    __superT() { return superT; },
     revive() {
       pl.hp = 3; pl.inv = 3; pl.vy = -200; // reklamla devam: tam can (3/3) + 3 sn dokunulmazlık
       stormY = Math.max(stormY, pl.y + pl.h + 220);
@@ -467,6 +471,7 @@ export function createPlatformerGame(W, H, opts = {}) {
     },
     update(dt) {
       t += dt;
+      if (superT > 0) superT -= dt;
       if (lockHintT > 0) lockHintT -= dt;
       if (pl.inv > 0) pl.inv -= dt;
       if (pl.tpCd > 0) pl.tpCd -= dt;
@@ -507,7 +512,7 @@ export function createPlatformerGame(W, H, opts = {}) {
       } else {
         const move = Math.max(-1, Math.min(1, (keys['ArrowRight'] || keys['KeyD'] ? 1 : 0) - (keys['ArrowLeft'] || keys['KeyA'] ? 1 : 0) + touchMove()));
         if (move !== 0) pl.facing = move;
-        const target = move * RUN;
+        const target = move * RUN * (superT > 0 ? 1.35 : 1); // v1.6.1 Süper Başlangıç: hızlı koşu
         // Buzul: zeminde kayma (ivmeli hız); havada normal kontrol
         if (slip && pl.onGround) pl.vx += (target - pl.vx) * Math.min(1, dt * 4.5);
         else pl.vx = target;

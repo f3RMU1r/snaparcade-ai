@@ -77,7 +77,8 @@ export function createSurvivorGame(W, H, opts = {}) {
   const up = { multi: 0, dmg: 0, rate: 0, speed: 0, orb: 0, magnet: 0, heal: 0 };
   const baseDmg = (9 + Math.round((weapon?.atk || 24) / 3)) * (1 + (L - 1) * 0.03);
   const dmgNow = () => baseDmg * Math.pow(1.25, up.dmg);
-  const speedNow = () => 175 * (1 + 0.15 * up.speed);
+  let superT = 0; // v1.6.1 Süper Başlangıç
+  const speedNow = () => 175 * (1 + 0.15 * up.speed) * (superT > 0 ? 1.4 : 1);
   const fireCd = () => Math.max(0.12, 0.6 / (1 + 0.2 * up.rate));
   const magnetR = () => 72 * (1 + 0.6 * up.magnet) * Run.magnetMul; // harita kartı + Mıknatıs güçlendirmesi
   // İleri bölümlerde sefer birkaç başlangıç gücüyle açılır (her 8 seviyede +1 seçim)
@@ -366,6 +367,9 @@ export function createSurvivorGame(W, H, opts = {}) {
     },
     __god(on = true) { god = on; },
     __hpInfo() { return [pl.hp, pl.maxHp]; },
+    /** v1.6.1 🎬 Süper Başlangıç: 6 sn %40 hızlı hareket (kalkan adui'den) */
+    superStart() { superT = 6; return true; },
+    __superT() { return superT; },
     __visual() { return { skin, depth: depth ? depth.layers : 0, style: depth ? depth.style : null }; },
     __autopilot(on = true) { autopilot = on; },
     __skipToBoss() { waveT = waveDur; },
@@ -380,6 +384,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       if (paused) return;
       if (won) { endRun(true); return; }
       t += dt;
+      if (superT > 0) superT -= dt;
       if (pl.inv > 0) pl.inv -= dt;
       if (shake > 0) shake = Math.max(0, shake - dt * 30);
       const k = runK();

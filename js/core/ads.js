@@ -66,6 +66,7 @@ const st = {
 let listeners = [];
 let initPromise = null;
 const changeSubs = new Set();
+const earnedSubs = new Set(); // v1.6.1: ödül kazanılınca (garanti sayaç + reklamsız süre)
 
 const plugin = () => {
   const C = window.Capacitor;
@@ -231,6 +232,7 @@ export async function showRewarded(placement = 'genel') {
   if (st.lastShowFailed) st.stats.failures++;
   if (earned) { st.stats.rewardedEarned++; st.roundRewarded = true; }
   st.lastPlacement = placement;
+  if (earned) earnedSubs.forEach((fn) => { try { fn(placement); } catch (e) { console.warn('rewarded hook', e); } });
   loadRewarded(); // bir sonrakini hazırla
   notify();
   return earned;
@@ -243,6 +245,7 @@ export function interstitialDecision(now = Date.now()) {
   if (!st.interstitialReady) return { show: false, why: 'hazır değil' };
   if (!online()) return { show: false, why: 'çevrimdışı' };
   if (st.roundRewarded) return { show: false, why: 'turda ödüllü izlendi' };
+  if ((Number(state.rewards?.adFreeUntil) || 0) > now) return { show: false, why: 'reklamsız süre' }; // v1.6.1: ödüllü izleyince 30 dk
   if (sessionElapsed() < AD_CONFIG.INTERSTITIAL_MIN_SESSION_MS) return { show: false, why: 'ilk 10 dakika' };
   if ((a.totalGames || 0) <= AD_CONFIG.INTERSTITIAL_MIN_TOTAL_GAMES) return { show: false, why: 'ilk 3 oyun' };
   if ((a.gamesSinceInterstitial || 0) < AD_CONFIG.INTERSTITIAL_EVERY_GAMES) return { show: false, why: '3 oyun dolmadı' };
@@ -328,6 +331,8 @@ export const dailyCapsuleUsed = () => (state.ads?.dailyCapsuleDay || '') === tod
 /** Son ödüllü gösterim hata mı verdi (izlenip erken kapatılmaktan farklı)? */
 export const lastRewardedFailed = () => st.lastShowFailed;
 export function onAdsChange(fn) { changeSubs.add(fn); return () => changeSubs.delete(fn); }
+/** Ödüllü reklam tamamlanınca (ödül kazanıldı) çağrılır: fn(placement). */
+export function onRewardEarned(fn) { earnedSubs.add(fn); return () => earnedSubs.delete(fn); }
 export function adsDebug() {
   return { ...st, stats: { ...st.stats }, native: !!plugin(), online: online(), sessionMs: sessionElapsed(),
     decision: interstitialDecision(), test: AD_CONFIG.USE_TEST_ADS, rewardedId: rewardedId(), interstitialId: interstitialId(), listeners: listeners.length };

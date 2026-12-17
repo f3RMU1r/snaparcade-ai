@@ -6,7 +6,7 @@ import { createSkyGame } from './sky.js';
 import { createSmashGame } from './smash.js';
 import { createSurvivorGame } from './survivor.js';
 import { createApexGame } from './apex.js';
-import { apexState, getVehicle } from '../config/apex.js';
+import { apexState, getTestDrive, getVehicle } from '../config/apex.js';
 
 /* =========================================================================
    OYUN KAYIT DEFTERİ: her oyun tek bir kayıtla tanıtılır.
@@ -95,7 +95,7 @@ export const GAMES = {
     },
     create: createApexGame,
     mapTitle: '🏔️ Apex Climb',
-    hudTitle: () => `🏔️ Apex Climb • ${getVehicle(apexState().vehicle).name}`,
+    hudTitle: () => (getTestDrive() ? `🎬 Test Sürüşü • ${getVehicle(getTestDrive()).name}` : `🏔️ Apex Climb • ${getVehicle(apexState().vehicle).name}`),
     launchOpts: {},
     isLevelRun: () => false,
     hints: ['Sağ yarı: GAZ • Sol yarı: FREN — Havada: Gaz arkaya, Fren öne yatırır', '→ / D: Gaz • ← / A: Fren — Havada yatırarak takla at']

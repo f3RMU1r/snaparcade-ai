@@ -10,14 +10,14 @@
  * Tarayıcı/web sürümünde reklam eklentisi yok: butonlar gizli. Hiçbir durumda akış beklemez.
  */
 import { AudioManager } from '../core/audio-manager.js';
-import { dailyCapsuleUsed, ensureRewarded, lastRewardedFailed, maybeInterstitial, onAdsChange, openPrivacyOptions, rewardedPlacementVisible, showRewarded, todayKey } from '../core/ads.js';
+import { dailyCapsuleUsed, ensureRewarded, lastRewardedFailed, maybeInterstitial, onAdsChange, onRewardEarned, openPrivacyOptions, rewardedPlacementVisible, showRewarded, todayKey } from '../core/ads.js';
 import { openCapsuleCore } from '../core/economy.js';
-import { currentGame, holdGame, isHeld, releaseGame } from '../core/engine.js';
+import { currentGame, holdGame, isHeld, onGameLaunch, onGameStop, releaseGame } from '../core/engine.js';
 import { Run } from '../core/run.js';
 import { saveState, state } from '../core/state.js';
 import { showCapsuleReveal, renderShop } from './shop.js';
-import { grantBonus, rollBonus } from '../core/rewards.js';
-import { refreshBoostChip, resetRoundBonus, showRoundBonus } from './rewardui.js';
+import { addAdFree, grantBonus, notePityAd, rollBonus } from '../core/rewards.js';
+import { flushPity, refreshBoostChip, refreshPityBars, resetRoundBonus, showPityReward, showRoundBonus } from './rewardui.js';
 import { showToast, updateTopHud } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -113,6 +113,8 @@ export function onRoundRewardShown(goldEarned) {
   resetRoundBonus();
   if (roundGold > 0) ensureRewarded(); // 2x butonu görünür; reklam hazır değilse şimdiden yüklensin
   refreshAdButtons();
+  refreshPityBars(); refreshBoostChip(); // 🎯 garanti çubuğu + 🔕 reklamsız süre
+  flushPity();                           // oyun sırasında kazanılan garanti ödül
 }
 export async function doubleGold() {
   if (doubled || roundGold <= 0) return;
@@ -192,6 +194,77 @@ export function refreshAdButtons() {
   if (c) c.disabled = contBusy;
   if (!$('shopModal')?.classList.contains('hidden')) renderShop();
 }
+/* ---------------- v1.6.1 ortak reklam izleme ---------------- */
+/** Ödüllü reklam: hazır değilse uyarı + arka planda yeniden yükleme (false). true yalnızca reklam tamamlanınca. */
+export async function watchAd(placement) {
+  if (!rewardedPlacementVisible()) return false;      // tarayıcı: eklenti yok
+  if (!ensureRewarded()) { warnNotReady(); return false; }
+  const earned = await showRewarded(placement);
+  if (!earned && lastRewardedFailed()) { ensureRewarded(); warnNotReady(); return false; } // No Fill / gösterim hatası
+  if (!earned) showToast('Reklam tamamlanmadı — ödül verilmedi.');
+  return earned;
+}
+/** Her tamamlanan ödüllü reklam: 🔕 30 dk geçiş reklamı kapalı + 🎯 garanti sayaç (+1). */
+function onEarned() {
+  addAdFree();
+  const pity = notePityAd();
+  saveState(); updateTopHud(); refreshBoostChip(); refreshPityBars();
+  if (pity) showPityReward(pity);
+}
+
+/* ---------------- v1.6.1 🎬 Süper Başlangıç ---------------- */
+export const SUPER_WINDOW_S = 7;
+export const SUPER_SHIELD_S = 6;
+let superTimer = null, superGame = null, superBusy = false;
+function hideSuperStart() {
+  clearTimeout(superTimer); superTimer = null; superGame = null;
+  const b = $('superStart');
+  if (b) { b.classList.add('hidden'); b.classList.remove('counting'); }
+}
+/** Oyun başında: isteğe bağlı teklif (oyun beklemez); 7 sn sonra kendiliğinden kaybolur. Tur başına 1. */
+function offerSuperStart(mode, g) {
+  hideSuperStart();
+  if (!rewardedPlacementVisible() || !g || g.__superStarted || typeof g.superStart !== 'function') return;
+  const b = $('superStart');
+  if (!b) return;
+  superGame = g;
+  $('superStartTxt').textContent = mode === 'apex' ? '300 m turbo + sınırsız yakıt' : 'Kalkanlı hızlı başlangıç';
+  b.classList.remove('hidden');
+  void b.offsetWidth;
+  b.classList.add('counting');
+  superTimer = setTimeout(hideSuperStart, SUPER_WINDOW_S * 1000);
+  ensureRewarded();
+}
+export async function superStartTap() {
+  const g = superGame;
+  if (superBusy || !g || g !== currentGame || g.__superStarted) return;
+  if (!ensureRewarded()) { warnNotReady(); return; } // buton kalır, arka planda yükleniyor
+  superBusy = true;
+  clearTimeout(superTimer);
+  holdGame(); // reklam sırasında oyun durur (duraklatma menüsü açılmaz)
+  const earned = await showRewarded('super-baslangic');
+  superBusy = false;
+  const alive = g === currentGame;
+  if (alive) releaseGame();
+  hideSuperStart();
+  if (!earned) { if (lastRewardedFailed()) { ensureRewarded(); warnNotReady(); } else showToast('Reklam tamamlanmadı — Süper Başlangıç verilmedi.'); return; }
+  if (!alive || g.__superStarted) return;
+  g.__superStarted = true;
+  const isApex = state.lastMode === 'apex';
+  if (!isApex) Run.power('shield', SUPER_SHIELD_S, null, null, { exact: true });
+  try { g.superStart(); } catch (e) { console.warn('superStart', e); }
+  AudioManager.sfx('powerup');
+  showToast(isApex ? '🚀 Süper Başlangıç: 300 m turbo + sınırsız yakıt!' : `🚀 Süper Başlangıç: 🛡️ ${SUPER_SHIELD_S} sn kalkan + hızlı başlangıç!`);
+}
+export const superStartVisible = () => !$('superStart')?.classList.contains('hidden');
+
 let uiInit = false;
 /** main.js açılışta bir kez çağırır (modül döngüsünde üst düzey çağrı yapılmaz). */
-export function initAdUI() { if (uiInit) return; uiInit = true; onAdsChange(refreshAdButtons); }
+export function initAdUI() {
+  if (uiInit) return; uiInit = true;
+  onAdsChange(refreshAdButtons);
+  onRewardEarned(onEarned);
+  onGameLaunch(offerSuperStart);
+  onGameStop(() => { hideSuperStart(); setTimeout(flushPity, 60); });
+  refreshBoostChip();
+}

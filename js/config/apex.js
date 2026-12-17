@@ -131,6 +131,17 @@ export function buyApexUpgrade(vid, uid, { coupon = false } = {}) {
   a.upg[vid][uid] = upgLevel(vid, uid) + 1;
   return { ok: true, level: a.upg[vid][uid], cost: coupon ? 0 : cost, coupon };
 }
+/* ---- v1.6.1 🎬 Kilitli araç test sürüşü (1 tur; kayıtlı araç değişmez) ---- */
+let testDrive = null;
+export const getTestDrive = () => testDrive;
+/** Yalnızca kilitli araçlar için; reklam izlendikten sonra çağrılır. */
+export function setTestDrive(vid) {
+  if (!VEHICLE_IDS.includes(vid) || apexState().owned.includes(vid)) return false;
+  testDrive = vid;
+  return true;
+}
+export function clearTestDrive() { const v = testDrive; testDrive = null; return v; }
+
 /* ---- Boyalar ---- */
 export const paintOwned = (id) => apexState().paints.includes(id);
 export function buyPaint(id) {

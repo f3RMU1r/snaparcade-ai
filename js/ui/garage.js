@@ -8,18 +8,22 @@ import { launchGame } from '../core/engine.js';
 import { saveState, state } from '../core/state.js';
 import {
   APEX_PAINTS, APEX_UPGRADES, APEX_UPG_MAX, VEHICLES, apexState, buyApexUpgrade, buyPaint, equipPaint, getVehicle, paintOwned, selectVehicle,
-  tunedVehicle, unlockVehicle, upgCost, upgLevel, vehicleBars
+  getPaint, setTestDrive, tunedVehicle, unlockVehicle, upgCost, upgLevel, vehicleBars
 } from '../config/apex.js';
 import { coupons } from '../core/rewards.js';
+import { rewardedPlacementVisible } from '../core/ads.js';
+import { topupBtnHTML } from './rewardui.js';
 import { showToast, updateTopHud } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('tr-TR');
 let viewId = null; // garajda incelenen araç (kilitli olabilir)
+let paintAsk = null; // v1.6.1: altını yetmeyen boya (İzle & Tamamla satırı)
 
 export function openGarage() {
   if (state.currentTab === 'game') return;
   viewId = apexState().vehicle;
+  paintAsk = null;
   AudioManager.sfx('click');
   $('garageModal').classList.remove('hidden');
   renderGarage();
@@ -44,7 +48,12 @@ export function renderGarage() {
     let btn;
     if (on) btn = '<span class="shop-max on w-full text-center">✓ Seçili</span>';
     else if (owned) btn = `<button data-action="garageSelect" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy w-full">Seç</button>`;
-    else btn = `<button data-action="garageUnlock" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy w-full ${state.gold >= v.cost ? '' : 'poor'}">🔓 🪙 ${fmt(v.cost)}</button>`;
+    else {
+      btn = `<button data-action="garageUnlock" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy w-full ${state.gold >= v.cost ? '' : 'poor'}">🔓 🪙 ${fmt(v.cost)}</button>`;
+      btn += topupBtnHTML('vehicle', [v.id], v.cost).replace('shop-buy topup', 'shop-buy topup w-full mt-1');
+      // v1.6.1: kilitli araçla 1 tur ücretsiz test sürüşü (reklamla; tarayıcıda gizli)
+      if (rewardedPlacementVisible()) btn += `<button data-action="garageTestDrive" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy testdrive w-full mt-1">🎬 İzle, 1 Tur Dene</button>`;
+    }
     return `<div class="g-card ${on ? 'on' : ''} ${look ? 'look' : ''} ${owned ? '' : 'locked'}" data-vehicle="${v.id}" data-action="garageView" data-args='["${v.id}"]'>
       <div class="flex items-center justify-between"><span class="text-3xl leading-none">${v.emoji}</span>${owned ? '' : '<span class="text-[10px]">🔒</span>'}</div>
       <div class="text-[12px] font-black text-white mt-1 truncate">${v.name}</div>
@@ -62,6 +71,8 @@ export function renderGarage() {
     else if (cost == null) btn = '<span class="shop-max">MAKS</span>';
     else {
       btn = `<button data-action="garageUpgrade" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">🪙 ${fmt(cost)}</button>`;
+      const tu = topupBtnHTML('apexUpg', [v.id, u.id], cost);
+      if (tu) btn = `<div class="flex flex-col gap-1">${btn}${tu}</div>`;
       // 🎟️ Ücretsiz Araç Yükseltme Kuponu (reklam bonusu): altın yerine
       if (coupons() > 0) btn = `<div class="flex flex-col gap-1">${btn}<button data-action="garageCoupon" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy coupon">🎟️ Kupon</button></div>`;
     }
@@ -83,6 +94,13 @@ export function renderGarage() {
     return `<button data-action="garagePaint" data-args='["${p.id}"]' data-paint="${p.id}" class="paint-chip ${on ? 'on' : ''} ${owned ? '' : 'locked'}" title="${p.name}">
       <i style="background:${sw}"></i><span>${p.icon}</span><em>${tag}</em></button>`;
   }).join('');
+  // Alınamayan boyaya dokunulduysa: 🎬 İzle & Tamamla satırı
+  const pa = $('garagePaintAsk');
+  if (pa) {
+    const p = paintAsk && getPaint(paintAsk);
+    const tu = p && !paintOwned(p.id) && p.cost != null ? topupBtnHTML('paint', [p.id], p.cost) : '';
+    pa.innerHTML = tu ? `<div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-300"><span>${p.icon} ${p.name}: 🪙 ${fmt(p.cost)}</span>${tu}</div>` : '';
+  }
   $('garageDriveBtn').textContent = `▶ Sür • ${getVehicle(a.vehicle).name}`;
 }
 function changed() { saveState(); updateTopHud(); renderGarage(); }
@@ -126,11 +144,24 @@ export function garagePaint(id) {
   if (paintOwned(id)) { equipPaint(id); AudioManager.sfx('click'); showToast(`🎨 Boya: ${p.name}`); changed(); return; }
   const r = buyPaint(id);
   if (!r.ok) {
+    if (r.reason === 'altin') { paintAsk = id; renderGarage(); }
     AudioManager.sfx('hit');
     showToast(r.reason === 'altin' ? `🪙 ${fmt(r.need)} altın daha gerekiyor` : `🎁 ${p.name} yalnızca reklam bonus ödülüyle açılır`);
     return;
   }
   AudioManager.sfx('record'); showToast(`🎨 ${p.name} açıldı ve kuşanıldı!`); changed();
+}
+/** v1.6.1 🎬 Kilitli araçla 1 tur: reklam tamamlanınca satın almadan sürülür; tur bitince kayıtlı araca dönülür. */
+let tdBusy = false;
+export async function garageTestDrive(vid) {
+  if (tdBusy || apexState().owned.includes(vid)) return;
+  tdBusy = true;
+  const earned = await (await import('./adui.js')).watchAd('test-surusu');
+  tdBusy = false;
+  if (!earned || !setTestDrive(vid)) { renderGarage(); return; }
+  closeGarage();
+  showToast(`🎬 Test sürüşü: ${getVehicle(vid).name} — 1 tur senin!`);
+  launchGame('apex', { vehicle: vid, testDrive: true });
 }
 export function garageDrive() {
   closeGarage();

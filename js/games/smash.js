@@ -405,6 +405,8 @@ export function createSmashGame(W, H, opts = {}) {
     __testWin() { targets.forEach((tg) => { tg.alive = false; }); },
     // Reklamla devam: +2 atış (yıldız hesabına sayılmaz)
     revive() { shotsLeft += 3; bonusShots += 3; }, // reklamla devam: +3 atış (tam şarjör)
+    /** v1.6.1 🎬 Süper Başlangıç: 💣 ağır top + 2x skor (kalkan adui'den) */
+    superStart() { Run.power('heavy', 10); Run.power('x2', 10); return true; },
     __score() { return score; },
     __visual() { return { skin, depth: depth ? depth.layers : 0, style: depth ? depth.style : null }; },
     __shots() { return shotsLeft; },

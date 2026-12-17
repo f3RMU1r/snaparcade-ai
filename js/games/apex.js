@@ -20,7 +20,7 @@ import { Juice } from '../core/juice.js';
 import { Run } from '../core/run.js';
 import { state } from '../core/state.js';
 import { finishGame, showToast } from '../ui/ui.js';
-import { PX_PER_M, apexState, tunedVehicle } from '../config/apex.js';
+import { PX_PER_M, apexState, clearTestDrive, getVehicle, tunedVehicle } from '../config/apex.js';
 
 export const APEX_STEP = 1 / 60;
 /** Son tur sonucu (bitiş anı): { reason, dist, coins, flips, score } — test ve hata ayıklama için */
@@ -29,6 +29,9 @@ export let apexLast = null;
 export function createApexGame(W, H, opts = {}) {
   const STEP = APEX_STEP;
   const V = tunedVehicle(opts.vehicle || apexState().vehicle);
+  const testDrive = !!opts.testDrive; // v1.6.1: kilitli araçla 1 tur (kayıtlı araç değişmez)
+  const SUPER_M = 300;               // v1.6.1 "Süper Başlangıç": ilk 300 m turbo + sınırsız yakıt
+  let turbo = false;
   const G = 620 * V.grav;
   const I = V.M * (V.cw * V.cw + V.ch * V.ch) / 12;   // gövde eylemsizlik momenti
   const Iw = 0.5 * V.m * V.r * V.r;                    // tekerlek eylemsizlik momenti
@@ -184,10 +187,11 @@ export function createApexGame(W, H, opts = {}) {
     }
 
     // 3) Motor / fren (tekerlek açısal hızı); tepki torku gövdeyi kaldırır (wheelie)
-    const driveT = V.torque / 2;
+    const driveT = (V.torque / 2) * (turbo ? 1.6 : 1);
+    const sMax = S_MAX * (turbo ? 1.35 : 1);
     for (const wh of wheels) {
       if (gas) {
-        const k = Math.max(0, 1 - wh.s / S_MAX);
+        const k = Math.max(0, 1 - wh.s / sMax);
         wh.s += (driveT / Iw) * k * dt;
         if (!airborne) body.w -= (driveT * 0.32 / I) * k * dt;
       } else if (brake) {
@@ -303,7 +307,14 @@ export function createApexGame(W, H, opts = {}) {
     }
 
     // 10) Yakıt, toplananlar, mesafe
-    fuel = Math.max(0, fuel - dt * (gasIn && hasFuel ? 1 : 0.08));
+    if (turbo) {
+      fuel = V.fuel; // sınırsız yakıt
+      if (distM(maxX) >= SUPER_M) {
+        turbo = false;
+        Juice.text(W / 2, 140, '🚀 Turbo bitti — iyi yolculuklar!', { color: '#fde68a', size: 14, force: true });
+      }
+    }
+    fuel = Math.max(0, fuel - dt * (gasIn && hasFuel && !turbo ? 1 : turbo ? 0 : 0.08));
     if (fuel / V.fuel < 0.22 && !lowFuelWarned && fuel > 0) { lowFuelWarned = true; showToast('⛽ Yakıt azaldı! Bidon ara.'); AudioManager.sfx('hit'); }
     if (fuel <= 0) {
       // Yakıt bitti: araç durunca (1.2 sn) ya da çukurda ileri-geri sallanıyorsa en geç 4.5 sn sonra tur biter
@@ -356,7 +367,7 @@ export function createApexGame(W, H, opts = {}) {
     if (smokeT <= 0) {
       smokeT = gasIn && hasFuel ? 0.05 : 0.22;
       const ex = bodyPoint(V.exhaust.x, V.exhaust.y);
-      if (gasIn && hasFuel && (rpm > 0.82 || V.thrust)) emit(2, ex.x, ex.y, -c * 160 + (Math.random() - 0.5) * 30, -s * 160 - 20, 0.16, 5, V.thrust ? '#67e8f9' : '#fb923c');
+      if (gasIn && hasFuel && (rpm > 0.82 || V.thrust || turbo)) emit(2, ex.x, ex.y, -c * 160 + (Math.random() - 0.5) * 30, -s * 160 - 20, 0.16, 5, V.thrust ? '#67e8f9' : '#fb923c');
       emit(1, ex.x, ex.y, -c * 60 + (Math.random() - 0.5) * 20, -30 - Math.random() * 30, 0.7, 3.5, gasIn ? 'rgba(120,113,108,0.55)' : 'rgba(148,163,184,0.35)');
     }
     for (const p of parts) {
@@ -433,7 +444,7 @@ export function createApexGame(W, H, opts = {}) {
     ended = true; endReason = reason;
     game.continueIcon = icon; game.continueTitle = title;
     apexLast = { reason, dist: Math.floor(distM(maxX)), coins, flips: flipsTotal, score: score() };
-    finishGame(false, score(), 'Apex Climb', sub, { goldBonus: coins });
+    finishGame(false, score(), 'Apex Climb', testDrive ? `🎬 Test Sürüşü • ${sub}` : sub, { goldBonus: coins });
   }
   function crash() {
     crashedFlag = true;
@@ -781,7 +792,20 @@ export function createApexGame(W, H, opts = {}) {
       headImmune = 3; // + Run kalkanı (3 sn) ve mıknatıs adui'den gelir
       acc = 0;
     },
+    /** v1.6.1 🎬 Süper Başlangıç: ilk 300 m turbo (tork x1.6, azami hız x1.35) + sınırsız yakıt. */
+    superStart() {
+      if (ended || distM(maxX) >= SUPER_M) return false;
+      turbo = true; fuel = V.fuel;
+      return true;
+    },
     destroy() {
+      // Test sürüşü: tur bitince kayıtlı araca dönülür; "Tekrar Oyna" kilitli aracı yeniden açmaz
+      if (testDrive && !tdCleared) {
+        tdCleared = true;
+        clearTestDrive();
+        if (state.lastMode === 'apex' && state.lastOpts) state.lastOpts = {};
+        showToast(`🏁 Test sürüşü bitti — ${getVehicle(apexState().vehicle).name} aracına dönüldü`);
+      }
       // Tur istatistikleri (devam teklifi reddedildiğinde / menüye çıkışta bir kez)
       if (recorded) return;
       recorded = true;
@@ -794,7 +818,7 @@ export function createApexGame(W, H, opts = {}) {
     __state() {
       return { x: body.x, y: body.y, vx: body.vx, vy: body.vy, a: body.a, w: body.w, dist: distM(maxX), fuel, fuelMax: V.fuel, coins, flips: flipsTotal,
         airT, rpm, ended, endReason, contact: wheels.map((wh) => wh.contact), comp: wheels.map((wh) => +wh.comp.toFixed(2)), spin: wheels.map((wh) => wh.s),
-        stats: { ...stats }, vehicle: V.id, torque: V.torque, mu: V.mu, zoom: cam.z, steps: stats.steps, score: score(), crashed: crashedFlag,
+        stats: { ...stats }, vehicle: V.id, testDrive, turbo, torque: V.torque, mu: V.mu, zoom: cam.z, steps: stats.steps, score: score(), crashed: crashedFlag,
         headY: headPos().y, groundAtHead: groundY(headPos().x) };
     },
     __input(gas, brake) { forced = gas == null ? null : { gas: !!gas, brake: !!brake }; },
@@ -805,6 +829,6 @@ export function createApexGame(W, H, opts = {}) {
     __groundY: groundY,
     __canNear() { const x = body.x + 120; cans.push({ x, y: groundY(x) - 26, got: false }); return x; }
   };
-  let recorded = false;
+  let recorded = false, tdCleared = false;
   return game;
 }

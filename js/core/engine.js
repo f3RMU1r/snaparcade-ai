@@ -192,8 +192,13 @@ export function clearCanvasListeners() {
   if (!cv) return;
   cv.onpointerdown = cv.onpointermove = cv.onpointerup = cv.onpointercancel = cv.onpointerleave = null;
 }
+/* v1.6.1: oyun başlangıç/bitiş kancaları (ör. "🎬 Süper Başlangıç" teklifi) — modül döngüsü olmadan */
+const launchSubs = new Set(), stopSubs = new Set();
+export function onGameLaunch(fn) { launchSubs.add(fn); return () => launchSubs.delete(fn); }
+export function onGameStop(fn) { stopSubs.add(fn); return () => stopSubs.delete(fn); }
 export function stopGameLoop() {
   if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  stopSubs.forEach((fn) => { try { fn(currentGame); } catch (e) { console.warn('stop hook', e); } });
   // Eski oyunun kendi temizliği (varsa) + duraklatma menüsü kapanır
   try { currentGame?.destroy?.(); } catch (e) { console.warn('Oyun temizliği:', e); }
   paused = false;
@@ -465,6 +470,7 @@ export async function launchGame(mode, opts = {}) {
   showLoadoutBadge(loadout, mode);
   currentGame = game;
   updateGameView();
+  launchSubs.forEach((fn) => { try { fn(mode, game, opts); } catch (e) { console.warn('launch hook', e); } });
 
   lastTime = performance.now();
   accumulator = 0;

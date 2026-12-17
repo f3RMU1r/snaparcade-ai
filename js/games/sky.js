@@ -193,6 +193,13 @@ export function createSkyGame(W, H, opts = {}) {
     },
     __testWin() { pl.god = true; dist = C.targetDist; if (!boss) { bossSpawned = true; spawnBoss(); } boss.hp = 0; },
     __god() { pl.god = true; },
+    /** v1.6.1 🎬 Süper Başlangıç: turbo dash (kalkanlı) + ileri atılım (seferde mesafe, sonsuzda puan) */
+    superStart() {
+      pl.dashTimer = 0.9; pl.dashCd = 0;
+      if (campaign && !bossSpawned) dist = Math.min(C.targetDist * 0.95, dist + C.targetDist * 0.12); else score += 60;
+      ParticlePool.burst(pl.x, pl.y, pal.a, 16, 260, 0);
+      return true;
+    },
     __visual() { return { skin, depth: depth.layers, style: depth.style }; },
     __player() { return { x: pl.x, y: pl.y, vy: pl.vy, dashTimer: pl.dashTimer }; },
     __autopilot() { pl.god = true; pl.auto = true; }, // test kancası: oyuncu Boss hizasını takip eder

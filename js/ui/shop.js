@@ -13,7 +13,7 @@ import { saveState, state } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { renderCollection, renderConsoleLoadout, renderHoloCardHTML, showToast, updateTopHud } from './ui.js';
 import { dailyCapsuleHTML } from './adui.js';
-import { bonusCardHTML, renderLooks } from './rewardui.js';
+import { bonusCardHTML, isWheelSpinning, refreshPityBars, renderLooks, renderWheel } from './rewardui.js';
 
 let shopTabId = 'upg';
 const $ = (id) => document.getElementById(id);
@@ -43,11 +43,14 @@ export function renderShop() {
   const modal = $('shopModal');
   if (!modal || modal.classList.contains('hidden')) return;
   $('shopGold').textContent = fmt(state.gold);
+  refreshPityBars(); // 🎯 garanti ödül çubuğu
+  if (shopTabId === 'wheel' && isWheelSpinning()) return; // çark dönerken yeniden çizme (animasyon kesilmesin)
   document.querySelectorAll('#shopModal .shop-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === shopTabId));
   const body = $('shopBody');
   if (shopTabId === 'upg') body.innerHTML = renderUpgrades();
   else if (shopTabId === 'cap') body.innerHTML = renderCapsules();
   else if (shopTabId === 'look') body.innerHTML = renderLooks();
+  else if (shopTabId === 'wheel') body.innerHTML = renderWheel();
   else body.innerHTML = renderThemes();
 }
 
