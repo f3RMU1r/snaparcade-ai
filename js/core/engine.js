@@ -395,7 +395,8 @@ export function setHudText(id, text) {
   if (el.textContent !== v) el.textContent = v;
 }
 /* ---- Duraklatma ----
-   Döngü tamamen durur (rAF iptal: pil/ısı dostu), son kare ekranda kalır. Müzik AudioManager'da çalmaya devam eder. */
+   Döngü tamamen durur (rAF iptal: pil/ısı dostu), son kare ekranda kalır. v2.0.0: müzik yumuşakça susar (gain rampası),
+   motor sesi onBlur ile kapanır; devamda müzik kaldığı yerden yumuşakça geri gelir. */
 export let paused = false;
 export function isPaused() { return paused; }
 // Reklamla devam teklifi: oyun donar (duraklatma menüsü açılmaz), karar verilene kadar ESC/geri tuşu devam ettiremez
@@ -428,6 +429,7 @@ export function pauseGame() {
   renderPauseGamePicker(state.lastMode);
   document.getElementById('pauseOverlay')?.classList.remove('hidden');
   AudioManager.sfx('click');
+  AudioManager.pauseMusic();
 }
 export function resumeGame() {
   if (!currentGame || !paused || holdContinue) return;
@@ -438,6 +440,7 @@ export function resumeGame() {
   accumulator = 0;
   if (!rafId) rafId = requestAnimationFrame(mainLoop);
   AudioManager.sfx('click');
+  AudioManager.resumeMusic();
 }
 export function restartGame() {
   if (!state.lastMode) return;

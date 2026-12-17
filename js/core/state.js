@@ -2,6 +2,7 @@
  * Durum: state nesnesi, localStorage kaydı (snaparcade_ai_32_state), 3.0 kaydı taşıma, seviye/yıldız alanları ve görev ilerlemesi.
  */
 import { heroXpNeed } from '../config/difficulty.js';
+import { sanitizeAudioPrefs } from '../config/audio-prefs.js';
 import { LEVEL_MODES, MAX_LEVEL, clampLevel } from '../config/worlds.js';
 import { ImageStore, idbReady, imgSyncChain, isQuotaError, makePlaceholderImg, persistedImgs, setIdbReady, syncImagesToIdb, warnStorage } from './storage.js';
 import { STARTER_SPRITES, drawStarterSprite } from '../studio/studio.js';
@@ -127,6 +128,8 @@ const finiteNum = (v, d = 0, min = -Infinity, max = Infinity) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d;
 };
 export function sanitizeState() {
+  // v2.0.0 ses tercihleri (isteğe bağlı alan; şema 9 korunur): bozuk değerler güvenli aralığa çekilir
+  state.audio = state.audio && typeof state.audio === 'object' ? sanitizeAudioPrefs(state.audio) : null;
   state.gold = Math.floor(finiteNum(state.gold, 150, 0, 1e9));
   state.rankXp = Math.floor(finiteNum(state.rankXp, 0, 0, 1e9));
   state.fusionsDone = Math.floor(finiteNum(state.fusionsDone, 0, 0, 1e6));

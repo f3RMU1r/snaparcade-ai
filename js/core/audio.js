@@ -1,744 +1,253 @@
 /* SnapArcade AI — core/audio.js
- * Ses: prosedürel Web Audio synthwave motoru (SoundEngine), SFX, jukebox ve #audioMixerPanel (Ses Mikseri) kontrolü.
+ * Ses motoru (SoundEngine): Web Audio bağlamı, Müzik / Motor / Efekt veriyolları, yumuşak kompresör + tavan sınırlayıcı,
+ * SFX (ses başına bekleme süresi, pentatonik toplama), yaşam döngüsü sönümü ve #audioMixerPanel kontrolü.
+ * Müzik üretimi/oynatma: core/music.js (prosedürel ambiyans veya ileride yerel .ogg/.mp3).
  */
 import { state } from './state.js';
+import { MUSIC_TRACKS, createMusicPlayer } from './music.js';
 
-/* =========================================================================
-   1. STUDIO-GRADE PROCEDURAL WEB AUDIO SYNTHWAVE ENGINE (v3.2)
-   - ConvolverNode Stereo Hall Reverb + Filtered Feedback Delay
-   - Sidechain Ducking Bus + DynamicsCompressor Master
-   - Lookahead Web Audio Scheduler (25ms interval, 100ms lookahead)
-   - 5 Full 32-Step A/B Synthwave Tracks + Dynamic Intensity + Crisp SFX
-   ========================================================================= */
 export const SoundEngine = (() => {
+  /* v2.0.0 SES MİKSİ (kulak yormayan, kontrol edilebilir)
+     müzik oynatıcı -> musicGain (Müzik %) -> contextGain (menü 1 / oyun: Kapalı 0 · Kısık 0.55 · Normal 1) -> duckBus ─┐
+     motor sesi     -> engineIn (lowpass 2.4 kHz) -> engineGain (Motor %) ───────────────────────────────────────────┼─> glue (yumuşak
+     efektler       -> sfxIn (lowpass 4.5 kHz) -> sfxGain (Efekt %) ─────────────────────────────────────────────────┘   kompresör)
+     glue -> masterGain 0.9 -> limiter (-3 dBFS tavan) -> lifeGain (arka plan/reklam yumuşak sönüm) -> hoparlör
+     Varsayılan: Müzik %15, Motor %35, Efekt %55; oyun içi müzik "Kısık" (%45 kısılır). */
   let ctx = null;
-  let masterGain = null, compressor = null;
-  let musicGain = null, sfxGain = null;
-  let duckGain = null;
-  let reverbNode = null, reverbSend = null;
-  let delayNode = null, delayFeedback = null, delayFilter = null, delaySend = null;
-  let noiseBuffer = null;
-  // Müzik oturumu: çalan parçanın TÜM sesleri (reverb/eko kuyrukları dahil) tek bir oturum veriyolundan geçer.
-  // Parça değişince eski oturum 30 ms'de susturulup bağlantısı koparılır: iki müzik asla üst üste binmez.
-  let irBuffer = null;
-  let killedSessions = 0;
-  let duckCount = 0;
-  let session = null;
-  let trackOut = null;
-  let sfxEnabled = true;
-  let lifecyclePaused = false; // uygulama arka planda / ekran kilitli
-  // Miks: müzik -> bağlam kazancı (menü 1.0 / oyun içi ~%22 SFX seviyesi) -> ducking -> kompresör
+  let glue = null, masterGain = null, limiter = null, lifeGain = null;
+  let musicGain = null, sfxGain = null, engineGain = null, sfxIn = null, engineIn = null;
   let contextGain = null, duckBus = null;
+  let noiseBuffer = null, irBuffer = null, player = null;
+  let duckCount = 0;
+  let sfxEnabled = true, musicEnabled = true, engineEnabled = true, reverbEnabled = true;
+  let lifecyclePaused = false, suspendTimer = null;
   let musicContext = 'menu';
-  const GAME_MUSIC_LEVEL = 0.32; // oyun içi müzik: SFX kanalının ~%22'si (0.68*0.32 / 0.85 ≈ 0.26 tepe, ortalama ~%20-25)
-  const DUCK_LEVEL = 0.5;        // kısa efektte müzik anlık %50'ye iner
-
+  let musicVol = 0.15, sfxVol = 0.55, engineVol = 0.35;
+  let gameMusic = 'low';   // 'off' | 'low' | 'normal'
+  const GAME_MUSIC = { off: 0, low: 0.55, normal: 1 };
+  const DUCK_LEVEL = 0.6;  // kısa efektte müzik anlık %60'a iner (eski %50; daha az pompalama)
+  const musicHold = new Set(); // 'life' | 'game': herhangi biri varken müzik yumuşakça susar
   let initialized = false;
-  let musicEnabled = true;
-  let reverbEnabled = true;
-  let musicVol = 0.72;
-  let sfxVol = 0.85;
-  let jukeboxLock = 'auto'; // 'auto' | 'lobby' | 'platformer' | 'arena' | 'sky' | 'smash'
+  let jukeboxLock = 'auto';
   let currentTrackKey = 'lobby';
-  let intensity = 0; // 0 = normal, 1 = elevated (Fever / Boss)
+  let intensity = 0;
+  // SFX: ses başına bekleme süresi (aynı ses ~70–120 ms içinde üst üste patlamaz) + pentatonik toplama zinciri
+  const COOLDOWN = { click: 0.07, coin: 0.07, hit: 0.1, tnt: 0.12, combo: 0.08, default: 0.09 };
+  const lastAt = Object.create(null);
+  const sfxStats = { played: 0, skipped: 0, byName: Object.create(null) };
+  const PENTA = [79, 81, 83, 86, 88, 91, 93, 95];   // G majör pentatonik (G5 ... B6)
+  let coinIdx = 0, coinAt = -9;
 
-  // Lookahead scheduler state
-  let schedTimer = null;
-  let nextNoteTime = 0;
-  let currentStep = 0; // 0..63 (32-step A section + 32-step B section = 64 sixteenth steps)
-
-  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
-
-  // 5 Distinct Full-Arrangement Tracks (MIDI notes, 0 = rest)
-  const TRACKS = {
-    lobby: {
-      name: 'Neon Chillwave',
-      bpm: 104,
-      swing: 0.02,
-      // Am9 - Fmaj7 - Cmaj7 - G6 (each chord lasts 8 sixteenth steps = 2 beats, 32 steps = 4 chords)
-      chords: [
-        [57, 60, 64, 71], // Am9
-        [53, 57, 60, 64], // Fmaj7
-        [48, 52, 55, 59], // Cmaj7
-        [55, 59, 62, 64]  // G6
-      ],
-      bass: [
-        33,0,0,33, 0,0,45,0,  29,0,0,29, 0,0,41,0,
-        36,0,0,36, 0,0,48,0,  31,0,0,31, 0,0,43,0
-      ],
-      leadA: [
-        72,0,0,76, 0,79,0,76,  72,0,0,69, 0,72,0,0,
-        76,0,0,79, 0,83,0,79,  74,0,76,0, 71,0,0,0
-      ],
-      leadB: [
-        81,0,79,0, 76,0,72,0,  76,0,79,0, 81,0,0,0,
-        84,0,83,0, 79,0,76,0,  79,0,76,0, 74,0,71,0
-      ],
-      kick:  [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,1,0],
-      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-      hat:   [1,0,1,0, 1,0,1,1, 1,0,1,0, 1,0,1,0],
-      leadType: 'triangle',
-      arpOct: 12
-    },
-    platformer: {
-      name: 'Pixel Odyssey',
-      bpm: 128,
-      swing: 0.01,
-      // C - G - Am - F
-      chords: [
-        [60, 64, 67],
-        [55, 59, 62],
-        [57, 60, 64],
-        [53, 57, 60]
-      ],
-      bass: [
-        36,0,48,0, 36,0,48,36, 31,0,43,0, 31,0,43,31,
-        33,0,45,0, 33,0,45,33, 29,0,41,0, 29,31,33,35
-      ],
-      leadA: [
-        72,0,76,0, 79,0,84,0,  79,0,76,0, 74,0,0,0,
-        72,0,76,0, 81,0,79,0,  76,0,74,0, 72,0,0,0
-      ],
-      leadB: [
-        84,0,84,83, 81,0,79,0, 79,0,81,79, 76,0,74,0,
-        76,0,79,0, 81,0,84,0,  86,0,84,0, 83,0,79,0
-      ],
-      kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,1,0],
-      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-      hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
-      leadType: 'square',
-      arpOct: 12
-    },
-    arena: {
-      name: 'Cyber Kombat',
-      bpm: 142,
-      swing: 0,
-      // Dm - Bb - C - A7
-      chords: [
-        [50, 53, 57],
-        [46, 50, 53],
-        [48, 52, 55],
-        [45, 49, 52]
-      ],
-      bass: [
-        38,38,50,38, 38,38,50,38, 34,34,46,34, 34,34,46,34,
-        36,36,48,36, 36,36,48,36, 33,33,45,33, 33,36,37,38
-      ],
-      leadA: [
-        74,0,74,77, 0,74,72,0,  70,0,70,74, 0,70,69,0,
-        72,0,72,76, 0,79,76,0,  73,0,76,0, 81,0,0,0
-      ],
-      leadB: [
-        86,0,84,0, 81,0,77,0,  79,0,77,0, 74,0,70,0,
-        72,74,76,79, 81,0,79,0, 81,0,85,0, 86,0,0,0
-      ],
-      kick:  [1,0,0,1, 1,0,0,0, 1,0,1,0, 1,0,0,1],
-      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
-      hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
-      leadType: 'sawtooth',
-      arpOct: 12
-    },
-    sky: {
-      name: 'Starlight Turbo',
-      bpm: 136,
-      swing: 0,
-      // Cm - Ab - Eb - Bb
-      chords: [
-        [48, 51, 55],
-        [44, 48, 51],
-        [51, 55, 58],
-        [46, 50, 53]
-      ],
-      bass: [
-        36,0,36,48, 36,0,48,36, 32,0,32,44, 32,0,44,32,
-        39,0,39,51, 39,0,51,39, 34,0,34,46, 34,0,46,34
-      ],
-      leadA: [
-        72,0,75,0, 79,0,84,0,  82,0,79,0, 75,0,0,0,
-        75,0,79,0, 82,0,87,0,  86,0,82,0, 79,0,0,0
-      ],
-      leadB: [
-        84,0,87,0, 91,0,87,0,  84,0,82,0, 79,0,75,0,
-        79,0,82,0, 84,0,87,0,  89,0,87,0, 86,0,82,0
-      ],
-      kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
-      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-      hat:   [0,1,1,1, 0,1,1,1, 0,1,1,1, 0,1,1,1],
-      leadType: 'sawtooth',
-      arpOct: 12
-    },
-    smash: {
-      name: 'Funky Demolition',
-      bpm: 116,
-      swing: 0.035,
-      // G7 - C9 - G7 - D9
-      chords: [
-        [55, 59, 62, 65],
-        [48, 52, 55, 58],
-        [55, 59, 62, 65],
-        [50, 54, 57, 60]
-      ],
-      bass: [
-        31,0,43,0, 0,31,34,35, 36,0,48,0, 0,36,34,31,
-        31,0,43,0, 0,31,34,35, 38,0,50,0, 38,0,36,34
-      ],
-      leadA: [
-        79,0,77,74, 0,71,74,0, 72,0,76,0, 79,0,0,0,
-        79,0,83,0, 79,0,74,0,  77,0,74,72, 74,0,0,0
-      ],
-      leadB: [
-        83,0,81,79, 0,74,79,0, 84,0,82,79, 0,76,72,0,
-        79,0,77,74, 71,0,74,79, 81,0,79,0, 74,0,0,0
-      ],
-      kick:  [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,1],
-      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
-      hat:   [1,0,1,1, 1,0,1,0, 1,0,1,1, 1,1,1,0],
-      leadType: 'triangle',
-      arpOct: 12
-    },
-    // Apex Climb: tozlu ralli rock'ı (E minör, düz ritim, ağır bas)
-    apex: {
-      name: 'Dust Rally',
-      bpm: 126,
-      swing: 0,
-      // Em - C - G - D
-      chords: [
-        [52, 55, 59],
-        [48, 52, 55],
-        [55, 59, 62],
-        [50, 54, 57]
-      ],
-      bass: [
-        40,40,0,40, 52,0,40,0, 36,36,0,36, 48,0,36,0,
-        43,43,0,43, 55,0,43,0, 38,38,0,38, 50,0,38,40
-      ],
-      leadA: [
-        76,0,79,0, 81,0,79,76, 72,0,0,0, 74,0,76,0,
-        79,0,83,0, 81,0,79,0,  78,0,74,0, 76,0,0,0
-      ],
-      leadB: [
-        88,0,86,83, 0,81,83,0, 84,0,83,79, 0,76,79,0,
-        83,0,86,0, 88,0,86,83, 81,0,78,0, 79,0,0,0
-      ],
-      kick:  [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,1,0],
-      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
-      hat:   [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,1,1,1],
-      leadType: 'sawtooth',
-      arpOct: 12
-    }
-  };
-
-  function createReverbIR(audioCtx, duration = 1.25, decay = 2.6) {
-    const rate = audioCtx.sampleRate;
-    const length = Math.floor(rate * duration);
+  function createReverbIR(audioCtx, duration = 1.6, decay = 3) {
+    const rate = audioCtx.sampleRate, length = Math.floor(rate * duration);
     const ir = audioCtx.createBuffer(2, length, rate);
     for (let ch = 0; ch < 2; ch++) {
       const data = ir.getChannelData(ch);
-      for (let i = 0; i < length; i++) {
-        const env = Math.pow(1 - i / length, decay);
-        data[i] = (Math.random() * 2 - 1) * env * 0.55;
-      }
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay) * 0.5;
     }
     return ir;
   }
-
   function createNoiseBuffer(audioCtx) {
     const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.6, audioCtx.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return buf;
   }
+  const vMusic = () => (musicEnabled ? musicVol : 0);
+  const vSfx = () => (sfxEnabled ? sfxVol : 0);
+  const vEngine = () => (engineEnabled ? engineVol : 0);
+  const vContext = () => (musicContext === 'game' ? GAME_MUSIC[gameMusic] : 1);
 
   function init() {
     if (initialized) {
-      if (ctx && ctx.state === 'suspended') ctx.resume();
+      if (ctx && ctx.state === 'suspended' && !lifecyclePaused) ctx.resume();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
-
-    // Master Chain: Compressor -> MasterGain -> Destination
-    compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -14;
-    compressor.knee.value = 18;
-    compressor.ratio.value = 6;
-    compressor.attack.value = 0.004;
-    compressor.release.value = 0.16;
-
-    masterGain = ctx.createGain();
-    masterGain.gain.value = 0.92;
-
-    musicGain = ctx.createGain();
-    musicGain.gain.value = musicEnabled ? musicVol * 0.68 : 0;
-
-    sfxGain = ctx.createGain();
-    sfxGain.gain.value = sfxVol * 0.85;
-
-    // Sidechain Ducking Bus for Chords & Bass
-    duckGain = ctx.createGain();
-    duckGain.gain.value = 1.0;
-
-    // Procedural Stereo Hall Reverb (IR bir kez üretilir, her müzik oturumu aynı tamponu kullanır)
-    irBuffer = createReverbIR(ctx, 1.25, 2.5);
-    buildSession();
-
-    contextGain = ctx.createGain();
-    contextGain.gain.value = musicContext === 'game' ? GAME_MUSIC_LEVEL : 1;
-    duckBus = ctx.createGain();
-    duckBus.gain.value = 1;
-    musicGain.connect(contextGain);
-    contextGain.connect(duckBus);
-    duckBus.connect(compressor);
-    sfxGain.connect(compressor);
-    compressor.connect(masterGain);
-    masterGain.connect(ctx.destination);
-
+    // yumuşak "yapıştırıcı" kompresör: ani çakışmaları törpüler
+    glue = ctx.createDynamicsCompressor();
+    glue.threshold.value = -20; glue.knee.value = 12; glue.ratio.value = 3; glue.attack.value = 0.01; glue.release.value = 0.25;
+    masterGain = ctx.createGain(); masterGain.gain.value = 0.9;
+    // tavan sınırlayıcı: kırpmayı (clipping) önler
+    limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.12;
+    lifeGain = ctx.createGain(); lifeGain.gain.value = 1;
+    musicGain = ctx.createGain(); musicGain.gain.value = vMusic();
+    contextGain = ctx.createGain(); contextGain.gain.value = vContext();
+    duckBus = ctx.createGain(); duckBus.gain.value = 1;
+    sfxIn = ctx.createBiquadFilter(); sfxIn.type = 'lowpass'; sfxIn.frequency.value = 4500; sfxIn.Q.value = 0.5;
+    sfxGain = ctx.createGain(); sfxGain.gain.value = vSfx();
+    engineIn = ctx.createBiquadFilter(); engineIn.type = 'lowpass'; engineIn.frequency.value = 2400; engineIn.Q.value = 0.4;
+    engineGain = ctx.createGain(); engineGain.gain.value = vEngine();
+    musicGain.connect(contextGain); contextGain.connect(duckBus); duckBus.connect(glue);
+    sfxIn.connect(sfxGain); sfxGain.connect(glue);
+    engineIn.connect(engineGain); engineGain.connect(glue);
+    glue.connect(masterGain); masterGain.connect(limiter); limiter.connect(lifeGain); lifeGain.connect(ctx.destination);
+    irBuffer = createReverbIR(ctx);
     noiseBuffer = createNoiseBuffer(ctx);
+    player = createMusicPlayer({ ctx, out: musicGain, ir: irBuffer, enabled: () => musicEnabled, live: () => !lifecyclePaused && !document.hidden, reverb: () => reverbEnabled });
     initialized = true;
-
-    if (musicEnabled) startScheduler();
+    if (musicEnabled) player.play(currentTrackKey);
+    if (musicHold.size) player.pause(0.01);
     updateAudioUI();
   }
-
-  // ---- MÜZİK OTURUMU (sidechain + reverb + eko zinciri, parça başına bir tane) ----
-  function buildSession() {
-    const out = ctx.createGain(); out.gain.value = 1; out.connect(musicGain);
-    const duck = ctx.createGain(); duck.gain.value = 1.0; duck.connect(out);
-    const rNode = ctx.createConvolver(); rNode.buffer = irBuffer;
-    const rSend = ctx.createGain(); rSend.gain.value = reverbEnabled ? 0.34 : 0;
-    rSend.connect(rNode); rNode.connect(out);
-    const dNode = ctx.createDelay(1.5); dNode.delayTime.value = (60 / TRACKS[currentTrackKey].bpm) * 0.75;
-    const dFb = ctx.createGain(); dFb.gain.value = 0.34;
-    const dFilt = ctx.createBiquadFilter(); dFilt.type = 'lowpass'; dFilt.frequency.value = 2200;
-    const dSend = ctx.createGain(); dSend.gain.value = reverbEnabled ? 0.28 : 0;
-    dSend.connect(dNode); dNode.connect(dFilt); dFilt.connect(dFb); dFb.connect(dNode); dFilt.connect(out);
-    trackOut = out; duckGain = duck; reverbNode = rNode; reverbSend = rSend;
-    delayNode = dNode; delayFeedback = dFb; delayFilter = dFilt; delaySend = dSend;
-    session = { out, nodes: [out, duck, rNode, rSend, dNode, dFb, dFilt, dSend] };
-  }
-  // Çalan müziği kesin durdur (HTMLAudio'daki pause + currentTime = 0 karşılığı): planlanmış notalar,
-  // akorlar ve reverb/eko kuyrukları dahil her şey susar.
-  function killSession() {
-    if (!session || !ctx) return;
-    const s = session; session = null;
+  // Yumuşak seviye geçişi; 0'a inerken doğrusal rampa (tam sessizlik, asimptotik "neredeyse sıfır" kalmaz)
+  const ramp = (param, v, tc = 0.05) => {
+    if (!ctx || !param) return;
     const t = ctx.currentTime;
-    // 0 gecikme: çıkış anında sıfırlanır ve tüm düğümler hemen koparılır (planlanmış notalar, reverb/eko kuyrukları dahil)
-    s.out.gain.cancelScheduledValues(t);
-    s.out.gain.setValueAtTime(0, t);
-    s.nodes.forEach((n) => { try { n.disconnect(); } catch (e) { /* zaten kopuk */ } });
-    killedSessions++;
-  }
-  // Aktif parçayı baştan başlat; önceki oturum kesin susar
+    param.cancelScheduledValues(t);
+    if (v <= 0) { param.setValueAtTime(param.value, t); param.linearRampToValueAtTime(0, t + Math.max(0.03, tc * 2)); }
+    else param.setTargetAtTime(v, t, tc);
+  };
+
   function restartMusic() {
-    if (!ctx) return;
-    stopScheduler();
-    killSession();
-    buildSession();
-    currentStep = 0;
-    if (musicEnabled) startScheduler();
+    if (!ctx || !player) return;
+    if (musicEnabled) { player.play(currentTrackKey); if (musicHold.size) player.pause(0.01); } else player.stop();
   }
-
-  // ---- INSTRUMENTS ----
-  function playKick(t) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(150, t);
-    osc.frequency.exponentialRampToValueAtTime(42, t + 0.085);
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.75, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-    osc.connect(g);
-    g.connect(trackOut);
-    osc.start(t);
-    osc.stop(t + 0.26);
-
-    // Subtle click transient
-    const click = ctx.createOscillator();
-    const cg = ctx.createGain();
-    click.type = 'triangle';
-    click.frequency.setValueAtTime(1100, t);
-    click.frequency.exponentialRampToValueAtTime(180, t + 0.015);
-    cg.gain.setValueAtTime(0.18, t);
-    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
-    click.connect(cg);
-    cg.connect(trackOut);
-    click.start(t);
-    click.stop(t + 0.02);
-
-    // Sidechain ducking
-    duckGain.gain.cancelScheduledValues(t);
-    duckGain.gain.setValueAtTime(0.45, t);
-    duckGain.gain.linearRampToValueAtTime(1.0, t + 0.17);
-  }
-
-  function playSnare(t) {
-    // Tuned body
-    const osc = ctx.createOscillator();
-    const og = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(210, t);
-    osc.frequency.exponentialRampToValueAtTime(115, t + 0.08);
-    og.gain.setValueAtTime(0.28, t);
-    og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-    osc.connect(og);
-    og.connect(trackOut);
-    osc.start(t);
-    osc.stop(t + 0.12);
-
-    // Bandpass noise burst into reverb
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuffer;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 1850;
-    bp.Q.value = 0.9;
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.32, t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    src.connect(bp);
-    bp.connect(ng);
-    ng.connect(trackOut);
-    ng.connect(reverbSend);
-    src.start(t);
-    src.stop(t + 0.2);
-  }
-
-  function playHat(t, accent = false) {
-    const src = ctx.createBufferSource();
-    src.buffer = noiseBuffer;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = accent ? 7200 : 8800;
-    const g = ctx.createGain();
-    const dur = accent ? 0.095 : 0.04;
-    g.gain.setValueAtTime(accent ? 0.14 : 0.075, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(hp);
-    hp.connect(g);
-    g.connect(trackOut);
-    src.start(t);
-    src.stop(t + dur + 0.01);
-  }
-
-  function playBass(t, midi, dur) {
-    const freq = mtof(midi);
-    const o1 = ctx.createOscillator();
-    const o2 = ctx.createOscillator();
-    o1.type = 'sawtooth';
-    o2.type = 'triangle';
-    o1.frequency.setValueAtTime(freq, t);
-    o2.frequency.setValueAtTime(freq * 1.0035, t);
-
-    const flt = ctx.createBiquadFilter();
-    flt.type = 'lowpass';
-    const peakCut = intensity > 0 ? 1800 : 1250;
-    flt.frequency.setValueAtTime(peakCut, t);
-    flt.frequency.exponentialRampToValueAtTime(240, t + dur * 0.85);
-    flt.Q.value = 3.2;
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.24, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-
-    o1.connect(flt); o2.connect(flt);
-    flt.connect(g);
-    g.connect(duckGain);
-    o1.start(t); o2.start(t);
-    o1.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
-  }
-
-  function playChord(t, notes, dur) {
-    const flt = ctx.createBiquadFilter();
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(intensity > 0 ? 2200 : 1400, t);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.085, t + 0.09);
-    g.gain.setValueAtTime(0.075, t + dur * 0.72);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-
-    flt.connect(g);
-    g.connect(duckGain);
-    g.connect(reverbSend);
-
-    notes.forEach((m) => {
-      const osc = ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(mtof(m), t);
-      osc.detune.value = (Math.random() - 0.5) * 10;
-      osc.connect(flt);
-      osc.start(t);
-      osc.stop(t + dur + 0.03);
-    });
-  }
-
-  function playLead(t, midi, dur, type = 'sawtooth') {
-    const freq = mtof(midi);
-    const o1 = ctx.createOscillator();
-    const o2 = ctx.createOscillator();
-    o1.type = type;
-    o2.type = type === 'triangle' ? 'sine' : 'sawtooth';
-    o1.frequency.setValueAtTime(freq, t);
-    o2.frequency.setValueAtTime(freq * 1.004, t);
-
-    // Gentle LFO vibrato
-    const lfo = ctx.createOscillator();
-    const lfoG = ctx.createGain();
-    lfo.frequency.value = 5.5;
-    lfoG.gain.value = freq * 0.006;
-    lfo.connect(lfoG);
-    lfoG.connect(o1.frequency);
-
-    const flt = ctx.createBiquadFilter();
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(intensity > 0 ? 4800 : 3200, t);
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(0.145, t + 0.014);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-
-    o1.connect(flt); o2.connect(flt);
-    flt.connect(g);
-    g.connect(trackOut);
-    g.connect(delaySend);
-    g.connect(reverbSend);
-
-    o1.start(t); o2.start(t); lfo.start(t);
-    o1.stop(t + dur + 0.03); o2.stop(t + dur + 0.03); lfo.stop(t + dur + 0.03);
-  }
-
-  function playArp(t, midi, dur) {
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(mtof(midi), t);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(intensity > 0 ? 0.085 : 0.055, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g);
-    g.connect(trackOut);
-    g.connect(delaySend);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
-  }
-
-  // ---- LOOKAHEAD SCHEDULER ----
-  function scheduleStep(step, t) {
-    const tr = TRACKS[currentTrackKey] || TRACKS.lobby;
-    const stepDur = (60 / tr.bpm) / 4; // 16th note
-    const swingOffset = (step % 2 === 1) ? tr.swing * stepDur : 0;
-    const st = t + swingOffset;
-
-    const barStep = step % 16;
-    const phraseStep = step % 32;
-    const isSectionB = step >= 32;
-    const chordIdx = Math.floor(phraseStep / 8) % tr.chords.length;
-    const chord = tr.chords[chordIdx];
-
-    if (tr.kick[barStep]) playKick(st);
-    if (tr.snare[barStep]) playSnare(st);
-    if (tr.hat[barStep]) playHat(st, barStep === 2 || barStep === 10 || barStep === 14);
-
-    const bassNote = tr.bass[phraseStep];
-    if (bassNote) playBass(st, bassNote, stepDur * 1.45);
-
-    if (phraseStep % 8 === 0) {
-      playChord(st, chord, stepDur * 7.8);
-    }
-
-    const leadArr = isSectionB ? tr.leadB : tr.leadA;
-    const leadNote = leadArr[phraseStep];
-    if (leadNote) {
-      playLead(st, leadNote, stepDur * 1.9, tr.leadType);
-    }
-
-    // Shimmering 16th Arpeggiator during B-section or high intensity (Fever / Boss)
-    if (isSectionB || intensity > 0) {
-      const arpNote = chord[step % chord.length] + tr.arpOct;
-      playArp(st, arpNote, stepDur * 0.85);
-    }
-  }
-
-  function schedulerTick() {
-    if (!ctx || !musicEnabled || document.hidden || lifecyclePaused) return;
-    const tr = TRACKS[currentTrackKey] || TRACKS.lobby;
-    const stepDur = (60 / tr.bpm) / 4;
-    while (nextNoteTime < ctx.currentTime + 0.10) {
-      scheduleStep(currentStep, nextNoteTime);
-      nextNoteTime += stepDur;
-      currentStep = (currentStep + 1) % 64;
-    }
-  }
-
-  function startScheduler() {
-    if (!ctx) return;
-    if (schedTimer) clearInterval(schedTimer);
-    nextNoteTime = ctx.currentTime + 0.05;
-    schedTimer = setInterval(schedulerTick, 25);
-  }
-
-  function stopScheduler() {
-    if (schedTimer) { clearInterval(schedTimer); schedTimer = null; }
-  }
-
   function setTrack(key, force = false) {
-    if (!TRACKS[key]) key = 'lobby';
+    if (!MUSIC_TRACKS[key]) key = 'lobby';
     if (!force && jukeboxLock !== 'auto') key = jukeboxLock;
-    if (currentTrackKey !== key) {
-      currentTrackKey = key;
-      restartMusic(); // eski parça kesin durur, yenisi baştan başlar
-    }
+    if (currentTrackKey !== key) { currentTrackKey = key; restartMusic(); }
     updateAudioUI();
   }
-
-  // Menü <-> oyun geçişi: önceki müzik HER ZAMAN 0 gecikmeyle kesilir (aynı parça veya jukebox kilidi olsa bile),
-  // yeni bağlamın kazancı anında uygulanır. Müzik kapalıysa hiçbir melodi üretilmez.
+  // Menü <-> oyun geçişi: önceki müzik hemen (kısa rampa) kesilir, yeni bağlamın kazancı anında uygulanır.
   function enterContext(kind, key) {
     musicContext = kind === 'game' ? 'game' : 'menu';
-    let k = TRACKS[key] ? key : 'lobby';
+    musicHold.delete('game');
+    let k = MUSIC_TRACKS[key] ? key : 'lobby';
     if (jukeboxLock !== 'auto') k = jukeboxLock;
     currentTrackKey = k;
-    if (ctx && contextGain) {
-      const t = ctx.currentTime;
-      contextGain.gain.cancelScheduledValues(t);
-      contextGain.gain.setValueAtTime(musicContext === 'game' ? GAME_MUSIC_LEVEL : 1, t);
-    }
+    if (ctx && contextGain) { contextGain.gain.cancelScheduledValues(ctx.currentTime); contextGain.gain.setValueAtTime(vContext(), ctx.currentTime); }
     restartMusic();
     updateAudioUI();
   }
-
   function setJukebox(mode) {
     jukeboxLock = mode;
     if (mode === 'auto') {
       const activeMode = (typeof state !== 'undefined' && state.currentTab === 'game' && state.lastMode) ? state.lastMode : 'lobby';
       setTrack(activeMode, true);
-    } else {
-      setTrack(mode, true);
-    }
+    } else setTrack(mode, true);
     updateAudioUI();
   }
-
-  function setIntensity(val) {
-    intensity = val ? 1 : 0;
-  }
-
+  function setIntensity(val) { intensity = val ? 1 : 0; if (player) player.setIntensity(intensity); }
   function toggleMusic(forceState) {
     init();
     musicEnabled = (typeof forceState === 'boolean') ? forceState : !musicEnabled;
-    if (ctx && musicGain) {
-      musicGain.gain.setTargetAtTime(musicEnabled ? musicVol * 0.68 : 0, ctx.currentTime, 0.05);
-    }
+    ramp(musicGain && musicGain.gain, vMusic(), 0.05);
     if (musicEnabled) {
       if (ctx && ctx.state === 'suspended' && !lifecyclePaused) ctx.resume();
       restartMusic();
-    } else {
-      stopScheduler();
-      killSession();   // kapatınca akor/reverb kuyrukları da hemen susar
-      if (ctx) buildSession();
-    }
+    } else if (player) player.stop(0.15);
     updateAudioUI();
   }
-
   function toggleReverb() {
     init();
     reverbEnabled = !reverbEnabled;
-    if (ctx) {
-      reverbSend.gain.setTargetAtTime(reverbEnabled ? 0.34 : 0, ctx.currentTime, 0.05);
-      delaySend.gain.setTargetAtTime(reverbEnabled ? 0.28 : 0, ctx.currentTime, 0.05);
-    }
+    if (player) player.setReverb(reverbEnabled);
     updateAudioUI();
   }
-
-  function setMusicVol(v) {
-    musicVol = Math.max(0, Math.min(1, v));
-    if (ctx && musicGain && musicEnabled) {
-      musicGain.gain.setTargetAtTime(musicVol * 0.68, ctx.currentTime, 0.03);
-    }
+  const clamp01 = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+  function setMusicVol(v) { musicVol = clamp01(v); ramp(musicGain && musicGain.gain, vMusic(), 0.04); }
+  function setSfxVol(v) { sfxVol = clamp01(v); ramp(sfxGain && sfxGain.gain, vSfx(), 0.04); }
+  function setEngineVol(v) { engineVol = clamp01(v); ramp(engineGain && engineGain.gain, vEngine(), 0.04); }
+  function setEngineOn(on) { engineEnabled = !!on; ramp(engineGain && engineGain.gain, vEngine(), 0.04); }
+  /** Oyun içi müzik: 'off' (kapalı) | 'low' (kısık, %45 azaltılmış) | 'normal'. */
+  function setGameMusic(mode) {
+    gameMusic = GAME_MUSIC[mode] !== undefined ? mode : 'low';
+    ramp(contextGain && contextGain.gain, vContext(), 0.12);
+    updateAudioUI();
+  }
+  /** Müziği yumuşakça sustur / geri getir (oyun duraklatma 'game', arka plan/reklam 'life'). */
+  function holdMusic(reason, fade = 0.25) {
+    const had = musicHold.size > 0;
+    musicHold.add(reason);
+    if (!had && player) player.pause(fade);
+  }
+  function releaseMusic(reason, fade = 0.5) {
+    if (!musicHold.delete(reason)) return;
+    if (!musicHold.size && player) { player.resync(); player.resume(fade); }
   }
 
-  function setSfxVol(v) {
-    sfxVol = Math.max(0, Math.min(1, v));
-    if (ctx && sfxGain) {
-      sfxGain.gain.setTargetAtTime(sfxVol * 0.85, ctx.currentTime, 0.03);
-    }
-  }
-
-  // ---- CRISP SYNTHESIZED SFX ----
+  // ---- YUMUŞAK EFEKTLER (SFX) ----
   function sfx(name, opts = {}) {
-    if (!sfxEnabled) return;
+    if (!sfxEnabled) return false;
     if (!initialized) init();
-    if (!ctx || sfxVol <= 0.01 || lifecyclePaused) return;
+    if (!ctx || sfxVol <= 0.01 || lifecyclePaused) return false;
     const t = ctx.currentTime;
-    const P = Math.max(0.5, Math.min(2.5, opts.pitch || 1)); // kombo: ton yükselir
-    // Ducking: efekt çalarken müzik anlık kısılır, ~0.3 sn'de geri gelir
-    if (duckBus && musicEnabled) {
+    const cd = COOLDOWN[name] ?? COOLDOWN.default;
+    if (lastAt[name] !== undefined && t - lastAt[name] < cd) { sfxStats.skipped++; return false; }
+    lastAt[name] = t;
+    sfxStats.played++; sfxStats.byName[name] = (sfxStats.byName[name] || 0) + 1;
+    const P = Math.max(0.5, Math.min(2.5, opts.pitch || 1));
+    if (duckBus && musicEnabled && name !== 'click') {
       duckBus.gain.cancelScheduledValues(t);
-      duckBus.gain.setTargetAtTime(DUCK_LEVEL, t, 0.006);
-      duckBus.gain.setTargetAtTime(1, t + 0.09, 0.12);
+      duckBus.gain.setTargetAtTime(DUCK_LEVEL, t, 0.01);
+      duckBus.gain.setTargetAtTime(1, t + 0.1, 0.14);
       duckCount++;
     }
-    const tone = (type, f1, f2, dur, gain = 0.28, delay = 0) => {
+    // ton: kare dalga yok; testere yalnızca kendi low-pass'iyle (tiz kırılma yok); yumuşak atak/sönüm
+    const tone = (type, f1, f2, dur, gain = 0.2, delay = 0) => {
       f1 *= P; f2 *= P;
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = type;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type === 'square' ? 'triangle' : type;
       o.frequency.setValueAtTime(f1, t + delay);
       if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + delay + dur);
-      g.gain.setValueAtTime(0.001, t + delay);
-      g.gain.linearRampToValueAtTime(gain, t + delay + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.001, t + delay + dur);
-      o.connect(g); g.connect(sfxGain);
-      o.start(t + delay); o.stop(t + delay + dur + 0.02);
+      g.gain.setValueAtTime(0.0001, t + delay);
+      g.gain.linearRampToValueAtTime(gain, t + delay + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+      if (o.type === 'sawtooth') {
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.min(2200, Math.max(f1, f2) * 2.5); f.Q.value = 0.5;
+        o.connect(f); f.connect(g);
+      } else o.connect(g);
+      g.connect(sfxIn);
+      o.start(t + delay); o.stop(t + delay + dur + 0.03);
     };
-    const burst = (dur, freq, gain = 0.3) => {
+    const burst = (dur, freq, gain = 0.2) => {
       const s = ctx.createBufferSource(); s.buffer = noiseBuffer;
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq * P;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.min(2400, freq * P); f.Q.value = 0.4;
       const g = ctx.createGain();
-      g.gain.setValueAtTime(gain, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      s.connect(f); f.connect(g); g.connect(sfxGain);
-      s.start(t); s.stop(t + dur + 0.02);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(f); f.connect(g); g.connect(sfxIn);
+      s.start(t); s.stop(t + dur + 0.03);
     };
-
+    const mf = (m) => 440 * Math.pow(2, (m - 69) / 12);
     switch (name) {
-      case 'click': tone('sine', 680, 920, 0.055, 0.14); break;
-      case 'jump': tone('triangle', 260, 620, 0.13, 0.24); break;
-      case 'doubleJump': tone('sine', 420, 880, 0.12, 0.24); tone('triangle', 620, 1180, 0.11, 0.18, 0.05); break;
-      case 'dash': burst(0.11, 2400, 0.22); tone('sawtooth', 520, 180, 0.12, 0.16); break;
-      case 'coin': tone('sine', 988, 988, 0.07, 0.22); tone('sine', 1319, 1319, 0.16, 0.24, 0.06); break;
-      case 'hit': burst(0.12, 1200, 0.34); tone('sawtooth', 170, 55, 0.13, 0.3); break;
-      case 'parry': tone('square', 880, 1760, 0.14, 0.24); tone('sine', 1320, 2640, 0.22, 0.22, 0.04); break;
-      case 'laser': tone('sawtooth', 1200, 260, 0.14, 0.2); break;
-      case 'ulti':
-        [330, 440, 554, 659, 880].forEach((f, i) => tone('sawtooth', f, f * 1.05, 0.26, 0.18, i * 0.045));
+      case 'click': tone('sine', 620, 820, 0.05, 0.08); break;
+      case 'jump': tone('triangle', 260, 560, 0.13, 0.17); break;
+      case 'doubleJump': tone('sine', 420, 820, 0.12, 0.16); tone('triangle', 620, 1040, 0.11, 0.1, 0.05); break;
+      case 'dash': burst(0.1, 1600, 0.12); tone('sine', 480, 200, 0.12, 0.12); break;
+      case 'coin': {
+        // ardışık toplama: yumuşak, hafifçe yükselen pentatonik çan (0.7 sn ara verince başa döner)
+        coinIdx = t - coinAt < 0.7 ? Math.min(PENTA.length - 1, coinIdx + 1) : 0; coinAt = t;
+        const f = mf(PENTA[coinIdx]) / P;
+        tone('sine', f, f, 0.18, 0.15); tone('sine', f * 2, f * 2, 0.1, 0.03, 0.005);
         break;
-      case 'stretch': tone('triangle', 180, 240, 0.06, 0.12); break;
-      case 'launch': tone('triangle', 220, 740, 0.16, 0.28); break;
-      case 'tnt': burst(0.42, 620, 0.5); tone('sawtooth', 120, 28, 0.38, 0.4); break;
-      // Faz 3: kombo / güçlendirme / rekor / ateş dalgası / kalkan
-      case 'combo': tone('sine', 660, 990, 0.08, 0.2); tone('triangle', 990, 1320, 0.06, 0.12, 0.03); break;
-      case 'powerup': [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f * 1.01, 0.09, 0.2, i * 0.05)); break;
-      case 'record': [784, 988, 1175, 1568].forEach((f, i) => tone('square', f, f, 0.12, 0.16, i * 0.07)); tone('sine', 1568, 2093, 0.3, 0.14, 0.28); break;
-      case 'fever': tone('sawtooth', 220, 880, 0.35, 0.2); tone('sine', 880, 1760, 0.25, 0.16, 0.12); break;
-      case 'shield': burst(0.08, 3200, 0.18); tone('square', 440, 880, 0.12, 0.2); break;
-      case 'fusion':
-        [261, 329, 392, 523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.32, 0.2, i * 0.07));
-        break;
-      case 'win':
-        [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.24, 0.24, i * 0.08));
-        break;
-      case 'lose':
-        [392, 349, 311, 261].forEach((f, i) => tone('sawtooth', f, f * 0.95, 0.22, 0.18, i * 0.1));
-        break;
+      }
+      case 'hit': burst(0.11, 900, 0.18); tone('triangle', 170, 62, 0.14, 0.2); break;
+      case 'parry': tone('triangle', 880, 1320, 0.12, 0.14); tone('sine', 1320, 1760, 0.18, 0.1, 0.04); break;
+      case 'laser': tone('triangle', 980, 320, 0.13, 0.12); break;
+      case 'ulti': [330, 440, 554, 659, 880].forEach((f, i) => tone('triangle', f, f * 1.03, 0.26, 0.11, i * 0.05)); break;
+      case 'stretch': tone('triangle', 180, 240, 0.06, 0.09); break;
+      case 'launch': tone('triangle', 220, 660, 0.16, 0.18); break;
+      case 'tnt': burst(0.42, 520, 0.32); tone('sine', 110, 32, 0.38, 0.28); break;
+      case 'combo': tone('sine', 660, 990, 0.08, 0.13); tone('triangle', 990, 1320, 0.06, 0.07, 0.03); break;
+      case 'powerup': [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.1, 0.13, i * 0.05)); break;
+      case 'record': [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.13, 0.11, i * 0.07)); tone('sine', 1568, 2093, 0.3, 0.08, 0.28); break;
+      case 'fever': tone('triangle', 220, 660, 0.35, 0.13); tone('sine', 660, 1320, 0.25, 0.09, 0.12); break;
+      case 'shield': burst(0.08, 2200, 0.08); tone('triangle', 440, 880, 0.12, 0.13); break;
+      case 'fusion': [261, 329, 392, 523, 659, 784].forEach((f, i) => tone('triangle', f, f, 0.32, 0.12, i * 0.07)); break;
+      case 'win': [523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.26, 0.16, i * 0.08)); break;
+      case 'lose': [392, 349, 311, 261].forEach((f, i) => tone('triangle', f, f * 0.97, 0.24, 0.13, i * 0.1)); break;
+      default: sfxStats.played--; return false;
     }
+    return true;
   }
 
   function updateAudioUI() {
-    const tr = TRACKS[currentTrackKey] || TRACKS.lobby;
+    const tr = MUSIC_TRACKS[currentTrackKey] || MUSIC_TRACKS.lobby;
     const badge = document.getElementById('hudTrackBadge');
     const eq = document.getElementById('miniEq');
     const playBtn = document.getElementById('mixerPlayBtn');
@@ -757,7 +266,7 @@ export const SoundEngine = (() => {
       sfxBtn.setAttribute('aria-pressed', String(sfxEnabled));
     }
     if (revBtn) {
-      revBtn.textContent = reverbEnabled ? '✨ Reverb & Eko: AÇIK' : '✨ Reverb & Eko: KAPALI';
+      revBtn.textContent = reverbEnabled ? '✨ Reverb: AÇIK' : '✨ Reverb: KAPALI';
       revBtn.classList.toggle('opacity-50', !reverbEnabled);
     }
     document.querySelectorAll('.jb-btn').forEach((b) => {
@@ -768,40 +277,79 @@ export const SoundEngine = (() => {
     });
   }
 
-  // Tercihler (AudioManager localStorage'dan verir): ses bağlamı oluşturmadan uygulanır
+  // Tercihler (AudioManager verir): ses bağlamı oluşturmadan da uygulanır
   function configure(opts = {}) {
     if (typeof opts.music === 'boolean' && !initialized) musicEnabled = opts.music;
-    if (typeof opts.sfx === 'boolean') sfxEnabled = opts.sfx;
+    if (typeof opts.sfx === 'boolean') { sfxEnabled = opts.sfx; ramp(sfxGain && sfxGain.gain, vSfx(), 0.04); }
+    if (typeof opts.engine === 'boolean') setEngineOn(opts.engine);
+    if (opts.musicVol !== undefined) setMusicVol(opts.musicVol);
+    if (opts.sfxVol !== undefined) setSfxVol(opts.sfxVol);
+    if (opts.engineVol !== undefined) setEngineVol(opts.engineVol);
+    if (opts.gameMusic) setGameMusic(opts.gameMusic);
     updateAudioUI();
   }
-  // Uygulama arka plana gidince / ekran kilitlenince: tüm ses saati dondurulur (müzik + SFX)
+  // Arka plan / ekran kilidi / reklam: 25 ms'lik rampa ile sus, sonra ses saati dondurulur (tık sesi yok)
   function suspendAll() {
+    if (lifecyclePaused) return;
     lifecyclePaused = true;
-    if (ctx && ctx.state === 'running') ctx.suspend();
+    holdMusic('life', 0.025);
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    lifeGain.gain.cancelScheduledValues(t); lifeGain.gain.setValueAtTime(lifeGain.gain.value, t); lifeGain.gain.linearRampToValueAtTime(0, t + 0.025);
+    clearTimeout(suspendTimer);
+    suspendTimer = setTimeout(() => { if (lifecyclePaused && ctx.state === 'running') ctx.suspend(); }, 28);
   }
-  // Geri dönünce: saat kaldığı yerden devam eder; planlanmış notalar aynı noktadan çalar
   function resumeAll() {
     if (!lifecyclePaused) return;
     lifecyclePaused = false;
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().then(() => { if (nextNoteTime < ctx.currentTime) nextNoteTime = ctx.currentTime + 0.05; });
-    }
+    clearTimeout(suspendTimer);
+    if (!ctx) { musicHold.delete('life'); return; }
+    const back = () => {
+      if (lifecyclePaused) return;
+      const t = ctx.currentTime;
+      lifeGain.gain.cancelScheduledValues(t); lifeGain.gain.setValueAtTime(0, t); lifeGain.gain.linearRampToValueAtTime(1, t + 0.3);
+      releaseMusic('life', 0.6);
+    };
+    if (ctx.state === 'suspended') ctx.resume().then(back); else back();
   }
   function getState() {
-    return { initialized, musicEnabled, sfxEnabled, track: currentTrackKey, ctxState: ctx ? ctx.state : 'none',
-      scheduling: !!schedTimer, sessionCount: session ? 1 : 0, lifecyclePaused, musicContext,
-      contextGain: contextGain ? +contextGain.gain.value.toFixed(3) : null, duckGain: duckBus ? +duckBus.gain.value.toFixed(3) : null,
-      musicGain: musicGain ? +musicGain.gain.value.toFixed(3) : null, sfxGain: sfxGain ? +sfxGain.gain.value.toFixed(3) : null,
-      killedSessions, duckCount };
+    const m = player ? player.debug() : { scheduling: false, sessionCount: 0, killedSessions: 0 };
+    const v = (n) => (n ? +n.gain.value.toFixed(3) : null);
+    return { initialized, musicEnabled, sfxEnabled, engineEnabled, track: currentTrackKey, ctxState: ctx ? ctx.state : 'none',
+      scheduling: m.scheduling, sessionCount: m.sessionCount, lifecyclePaused, musicContext, gameMusic,
+      contextGain: v(contextGain), duckGain: v(duckBus), musicGain: v(musicGain), sfxGain: v(sfxGain), engineGain: v(engineGain), lifeGain: v(lifeGain),
+      vols: { music: musicVol, engine: engineVol, sfx: sfxVol }, musicHold: [...musicHold],
+      killedSessions: m.killedSessions, duckCount, sfx: { played: sfxStats.played, skipped: sfxStats.skipped, coinIdx, coinMidi: PENTA[coinIdx] }, music: m,
+      limiter: limiter ? { threshold: limiter.threshold.value, ratio: limiter.ratio.value } : null };
   }
-
-  /** v1.8.0: sürekli sesler (Apex motor sesi) için efekt veri yolu. Efektler kapalı / arka planda ise null. */
+  /** Sürekli sesler için efekt veri yolu (sürüş efektleri). Efektler kapalı / arka planda ise null. */
   function bus() {
-    if (!sfxEnabled || !ctx || !sfxGain || lifecyclePaused || sfxVol <= 0.01 || ctx.state !== 'running') return null;
-    return { ctx, out: sfxGain, noise: noiseBuffer };
+    if (!sfxEnabled || !ctx || !sfxIn || lifecyclePaused || sfxVol <= 0.01 || ctx.state !== 'running') return null;
+    return { ctx, out: sfxIn, noise: noiseBuffer };
   }
-  return { init, setTrack, setJukebox, setIntensity, enterContext, toggleMusic, toggleReverb, setMusicVol, setSfxVol, sfx, updateAudioUI,
-    configure, suspendAll, resumeAll, getState, bus };
+  /** v2.0.0: motor sesi veri yolu (Motor kanalı). Motor kapalı / %0 / arka planda ise null. */
+  function engineBus() {
+    if (!engineEnabled || !ctx || !engineIn || lifecyclePaused || engineVol <= 0.01 || ctx.state !== 'running') return null;
+    return { ctx, out: engineIn, noise: noiseBuffer };
+  }
+  /** Test: sınırlayıcı çıkışındaki tepe/RMS seviyesi (kırpma denetimi). */
+  function meter(ms = 800) {
+    if (!ctx) return Promise.resolve({ peak: 0, rms: 0 });
+    const an = ctx.createAnalyser(); an.fftSize = 2048;
+    lifeGain.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let peak = 0, sum = 0, n = 0;
+    return new Promise((res) => {
+      const iv = setInterval(() => {
+        an.getFloatTimeDomainData(buf);
+        for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > peak) peak = a; sum += a * a; n++; }
+      }, 15);
+      setTimeout(() => { clearInterval(iv); try { lifeGain.disconnect(an); } catch (e) { /* yut */ } res({ peak: +peak.toFixed(4), rms: +Math.sqrt(sum / Math.max(1, n)).toFixed(4) }); }, ms);
+    });
+  }
+  return { init, setTrack, setJukebox, setIntensity, enterContext, toggleMusic, toggleReverb, setMusicVol, setSfxVol, setEngineVol, setEngineOn,
+    setGameMusic, holdMusic, releaseMusic, sfx, updateAudioUI, configure, suspendAll, resumeAll, getState, bus, engineBus, meter,
+    tracks: () => MUSIC_TRACKS };
 })();
 // İlk etkileşimde ses bağlamının açılması core/audio-manager.js içindedir (tercihler önce uygulanır).
 export function setAudioMixerOpen(open) {
