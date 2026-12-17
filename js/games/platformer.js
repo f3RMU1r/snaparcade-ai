@@ -12,6 +12,7 @@ import { extractSobelPlatforms } from '../studio/studio.js';
 import { finishGame, showToast } from '../ui/ui.js';
 import { castShadow, createDepth, Light, styleForWorld } from '../core/depth.js';
 import { drawSkin, skinFor } from '../core/skinfx.js';
+import { PLAT_PHYS, platformerEnvelope, platformerParams } from '../config/difficulty.js';
 
 // Fotoğraf segmentlerini oynanabilir bir parkura çevirir; yeterli kenar yoksa null döner (yedek düzene düşülür)
 export function buildPhotoLayout(segs, W, H, iw = W, ih = H) {
@@ -116,11 +117,15 @@ export function createPlatformerGame(W, H, opts = {}) {
   const skin = skinFor('platformer');
 
   // ---- Fizik sabitleri (dünya etkileri) ----
-  const GRAV = 1250 * world.phys.gravity, RUN = 290, TRAMP_V = 780;
+  const GRAV = PLAT_PHYS.G * world.phys.gravity, RUN = PLAT_PHYS.RUN, TRAMP_V = PLAT_PHYS.TRAMP_V;
   let superT = 0;
   const tempo = world.phys.tempo, slip = world.phys.slip;
-  // Ulaşılabilirlik sınırları (karakter menzilinin güvenli altı): çift zıplama ~190px, dash +100px
-  const MAX_UP = 115, MAX_UP_TRAMP = 220, MAX_GAP_UP = 165, MAX_GAP_DOWN = 240;
+  // v1.9.0 zorluk eğrisi (config/difficulty.js): portal anahtar yıldızı, kat sayısı, dar platform, düşman/tuzak yoğunluğu
+  const D = platformerParams(L, tempo);
+  // Ulaşılabilirlik sınırları (karakter menzilinin güvenli altı): çift zıplama ~190px, dash +100px.
+  // platformerEnvelope() bu sınırların fiziksel zıplama zarfının içinde kaldığını hesaplar (test: phase12).
+  const { MAX_UP, MAX_UP_TRAMP, MAX_GAP_UP, MAX_GAP_DOWN } = PLAT_PHYS;
+  const ENV = platformerEnvelope(world.phys.gravity);
   const groundY = H - 24, top = Math.max(90, H * 0.15);
   const clampX = (x, w) => Math.max(0, Math.min(W - w, x));
 
@@ -137,11 +142,12 @@ export function createPlatformerGame(W, H, opts = {}) {
   const col = (i) => palette[i % palette.length];
 
   // ---- 2) Bölüm düzeni omurgası (8 şablon) ----
-  const n = Math.max(2, Math.ceil((groundY - top) / 108));
+  const n = Math.max(2, Math.ceil((groundY - top) / D.tierStep));
   const dyStep = (groundY - top) / n;
   const S = Math.min(W * 0.3, 165);
   const spine = [];
-  const P = (cx, y, w, extra = {}) => spine.push({ x: clampX(cx - w / 2, w), y: Math.max(top, y), w, h: 14, col: col(spine.length), ...extra });
+  // dar platformlar: genişlik seviyeyle daralır (en az 60 px = oyuncu genişliği + %58 pay)
+  const P = (cx, y, w0, extra = {}) => { const w = Math.max(60, Math.round(w0 * D.widthK)); spine.push({ x: clampX(cx - w / 2, w), y: Math.max(top, y), w, h: 14, col: col(spine.length), ...extra }); };
   const tierY = (i) => groundY - i * dyStep;
   const layout = bp.layout;
   if (layout === 'zigzag' || layout === 'boss') {
@@ -229,7 +235,7 @@ export function createPlatformerGame(W, H, opts = {}) {
   const statics = platforms.slice(1);
   const pp = statics.reduce((a, b) => (b.y < a.y ? b : a));
   const portalAlt = (L % 3 === 0) !== mirror;
-  const portal = { x: Math.max(26, Math.min(W - 26, pp.x + pp.w * (portalAlt ? 0.3 : 0.7))), y: pp.y - 34, r: 24, locked: bp.boss };
+  const portal = { x: Math.max(26, Math.min(W - 26, pp.x + pp.w * (portalAlt ? 0.3 : 0.7))), y: pp.y - 34, r: 24, locked: true };
   const startX = mirror ? W - 84 : 46;
 
   // ---- 7) Mekanikler (açılış takvimine göre) ----
@@ -239,8 +245,8 @@ export function createPlatformerGame(W, H, opts = {}) {
   // Zemindeki güvenli serbest nokta: başlangıç, trambolin ve ışınlanma noktalarından uzak
   const groundSpot = (frac) => mirror ? W * (1 - frac) : W * frac;
   if (has('spikes')) {
-    const count = Math.min(4, 1 + Math.floor(L / 12));
-    rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= 80)).slice(0, count).forEach((p) => {
+    const count = D.spikes;
+    rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= 64)).slice(0, count).forEach((p) => {
       const sw = Math.min(30, p.w * 0.28), left = rng() < 0.5;
       spikes.push({ x: left ? p.x : p.x + p.w - sw, y: p.y, w: sw, plat: p });
       p.spiked = true;
@@ -249,14 +255,20 @@ export function createPlatformerGame(W, H, opts = {}) {
     if (!spikes.length) spikes.push({ x: groundSpot(0.45) - 15, y: groundY, w: 30, plat: ground });
   }
   // Devriye düşmanları (Sv. 2+ fazladan bir tane)
-  const enemyCount = Math.min(4, (has('spikes') ? 2 : 1) + Math.floor(L / 15));
-  const enemySpeed = Math.min(190, (80 + L * 2.2) * tempo);
+  const enemyCount = D.enemies;
+  const enemySpeed = D.enemySpeed;
   // Dar telefon ekranında (~330 px) platformlar 100 px'e ulaşmayabilir: eşik ekrana göre ölçeklenir (en az 80 px)
-  const enemyPlats = rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= Math.min(100, Math.max(80, W * 0.24)))).slice(0, enemyCount);
+  // v1.9.0: daralan platformlarda eşik de ölçeklenir (en az 72 px: devriye + iniş payı)
+  const enemyPlats = rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= Math.max(72, Math.min(100, Math.max(80, W * 0.24)) * D.widthK))).slice(0, enemyCount);
   const enemies = enemyPlats.map((p) => ({ x: p.x + 10 + rng() * Math.max(0, p.w - 46), y: p.y - 24, vx: (rng() < 0.5 ? -1 : 1) * enemySpeed, minX: p.x, maxX: p.x + p.w - 26, alive: true }));
+  // Yeterli platform yoksa kalanlar zeminde, başlangıçtan uzakta devriye gezer (üstünden zıplanabilir)
+  for (let i = enemies.length, j = 0; i < enemyCount && j < 3; i++, j++) {
+    const cx = groundSpot(0.5 + j * 0.16), half = Math.min(70, W * 0.12);
+    enemies.push({ x: cx - 13, y: groundY - 24, vx: (j % 2 ? -1 : 1) * enemySpeed, minX: Math.max(0, cx - half), maxX: Math.min(W - 26, cx + half), alive: true, ground: true });
+  }
   // Kırılgan platformlar (Sv. 9+): 1.0 sn titrer, kaybolur, 2.5 sn sonra döner
   if (has('fragile')) {
-    const count = Math.min(3, 1 + Math.floor((L - 9) / 14));
+    const count = D.fragile;
     let fc = rngShuffle(rng, statics.filter((p) => usable(p) && !enemyPlats.includes(p) && !p.spiked));
     if (!fc.length) fc = rngShuffle(rng, statics.filter((p) => p !== pp && !p.tramp)); // yedek
     fc.slice(0, count).forEach((p) => { p.fragile = true; p.fstate = 'idle'; p.ftimer = 0; });
@@ -264,17 +276,17 @@ export function createPlatformerGame(W, H, opts = {}) {
   // Lazer bariyerleri (Sv. 13+): uyarır, açılır, kapanır (kalıcı engel değil)
   const lasers = [];
   if (has('lasers')) {
-    const count = Math.min(3, 1 + Math.floor((L - 13) / 14));
-    rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= 80 && !p.fragile)).slice(0, count).forEach((p, i) => {
-      lasers.push({ x: p.x + p.w * (rng() < 0.5 ? 0.32 : 0.68), y0: p.y - 72, y1: p.y, phase: i * 1.1 + rng(), period: 3.4 / tempo, state: 'off' });
+    const count = D.lasers;
+    rngShuffle(rng, statics.filter((p) => usable(p) && p.w >= 60 && !p.fragile)).slice(0, count).forEach((p, i) => {
+      lasers.push({ x: p.x + p.w * (rng() < 0.5 ? 0.32 : 0.68), y0: p.y - 72, y1: p.y, phase: i * 1.1 + rng(), period: D.laserPeriod, state: 'off' });
     });
     // Yedek: zeminde, açık/kapalı zamanlamayla geçilen bir lazer
-    if (!lasers.length) lasers.push({ x: groundSpot(0.6), y0: groundY - 72, y1: groundY, phase: rng(), period: 3.4 / tempo, state: 'off' });
+    if (!lasers.length) lasers.push({ x: groundSpot(0.6), y0: groundY - 72, y1: groundY, phase: rng(), period: D.laserPeriod, state: 'off' });
   }
   // Hareketli platformlar (Sv. 6+): yatay + dikey (ek platform: zorunlu yolu bozmaz)
   const movers = [];
   if (has('moving') || layout === 'elevator') {
-    const hWant = has('moving') ? (L >= 20 ? 2 : 1) : 0;
+    const hWant = has('moving') ? D.movers : 0;
     const overlaps = (y, x0, x1, gapY = 34) => platforms.concat(movers).some((q) => !q.ground && Math.abs(q.y - y) < gapY && q.x < x1 && q.x + q.w > x0);
     // Yatay: farklı yükseklik/genişlik/genlik seçeneklerini sırayla dene
     const anchors = rngShuffle(rng, statics.filter((p) => p.y - 40 > top));
@@ -292,7 +304,7 @@ export function createPlatformerGame(W, H, opts = {}) {
             const cx = Math.max(mw / 2 + amp, Math.min(W - mw / 2 - amp, a.x + a.w / 2));
             const s0 = cx - mw / 2 - amp, s1 = cx + mw / 2 + amp;
             if (overlaps(my, s0, s1)) continue;
-            movers.push({ x: cx - mw / 2, y: my, w: mw, h: 12, col: pal.c, moving: 'h', minX: s0, maxX: s1 - mw, vx: (rng() < 0.5 ? -1 : 1) * Math.min(120, (55 + L * 1.2) * tempo), dx: 0, dy: 0 });
+            movers.push({ x: cx - mw / 2, y: my, w: mw, h: 12, col: pal.c, moving: 'h', minX: s0, maxX: s1 - mw, vx: (rng() < 0.5 ? -1 : 1) * D.moverSpeed, dx: 0, dy: 0 });
             hPlaced++; done = true; break;
           }
         }
@@ -311,7 +323,7 @@ export function createPlatformerGame(W, H, opts = {}) {
     // Garanti: Sv. 6+ her bölümde en az bir hareketli platform
     if (has('moving') && movers.length === 0) {
       const my = Math.max(top, (groundY + pp.y) / 2), mw = 64, amp = Math.min(60, (W - mw) / 2 - 4);
-      movers.push({ x: W / 2 - mw / 2, y: my, w: mw, h: 12, col: pal.c, moving: 'h', minX: W / 2 - mw / 2 - amp, maxX: W / 2 - mw / 2 + amp, vx: Math.min(120, (55 + L * 1.2) * tempo), dx: 0, dy: 0 });
+      movers.push({ x: W / 2 - mw / 2, y: my, w: mw, h: 12, col: pal.c, moving: 'h', minX: W / 2 - mw / 2 - amp, maxX: W / 2 - mw / 2 + amp, vx: D.moverSpeed, dx: 0, dy: 0 });
     }
   }
   platforms.push(...movers);
@@ -337,9 +349,12 @@ export function createPlatformerGame(W, H, opts = {}) {
   });
 
   // ---- 9) Fırtına: seviye/dünya ile hızlanır, tavanlı; tırmanmaya yeterli süre bırakır ----
+  // Portal anahtarı: bölüm başına gereken yıldız kademeli artar (Boss bölümünde hepsi)
+  const keyNeed = bp.boss ? stars.length : Math.min(stars.length, D.keyStars);
+  portal.locked = keyNeed > 0;
   const climb = (H + 40) - portal.y;
-  const minClimbTime = 14 + statics.length * 0.5 + (portal.locked ? 10 : 0) + lasers.length * 2;
-  const stormSpeed = Math.min((16 + L * 0.6) * tempo, 34, climb / minClimbTime);
+  const minClimbTime = 14 + statics.length * 0.5 + (bp.boss ? 10 : keyNeed * 1.4) + lasers.length * 2;
+  const stormSpeed = Math.min(D.stormBase, climb / minClimbTime);
 
   const pl = { x: startX, y: groundY - 40, w: 38, h: 38, vx: 0, vy: 0, jumps: 0, onGround: false, dashCd: 0, dashTimer: 0, facing: mirror ? -1 : 1, squash: 1, standOn: null, hp: 3, inv: 0, tpCd: 0, coyote: 0, jumpBuf: 0, cutJump: false, jumpY0: 0, minY: 0 };
   let stormY = H + 40, score = 0, t = 0, lockHintT = 0;
@@ -425,7 +440,7 @@ export function createPlatformerGame(W, H, opts = {}) {
     const base = frac >= 1 ? 3 : frac >= 0.6 ? 2 : 1;
     return pl.hp >= 3 ? base : Math.max(1, base - (3 - pl.hp > 1 ? 1 : 0));
   };
-  showToast(photo.length ? `🗺️ ${mapCard.name}: fotoğraftan ${photo.length} platform + ${bp.title}` : `🗺️ ${bp.title}`);
+  showToast(`${photo.length ? `🗺️ ${mapCard.name}: fotoğraftan ${photo.length} platform + ${bp.title}` : `🗺️ ${bp.title}`} • 🔒 portal için ${keyNeed} ⭐`);
 
   return {
     debug() {
@@ -435,7 +450,8 @@ export function createPlatformerGame(W, H, opts = {}) {
         level: L, world: world.id, layout, title: bp.title, mirrored: mirror, platforms: st.length, photo: photo.length, fillers,
         enemies: enemies.length, spikes: spikes.length, tramps: tramps.length, movingH: movers.filter((m) => m.moving === 'h').length,
         movingV: movers.filter((m) => m.moving === 'v').length, fragile: st.filter((p) => p.fragile).length, lasers: lasers.length,
-        teleports: teleports.length / 2, locked: portal.locked, stars: stars.length, startX: Math.round(pl.x), portal: { x: Math.round(portal.x), y: Math.round(portal.y) },
+        teleports: teleports.length / 2, locked: portal.locked, keyNeed, keyStars: D.keyStars, tiers: n, envelope: { maxH: +ENV.maxH.toFixed(1), gapAtMaxUp: +ENV.gapAt(MAX_UP).toFixed(1) },
+        minPlatW: Math.min(...platforms.filter((p) => !p.ground).map((p) => p.w)), diff: D, stars: stars.length, startX: Math.round(pl.x), portal: { x: Math.round(portal.x), y: Math.round(portal.y) },
         stormSpeed: +stormSpeed.toFixed(1), gravity: GRAV, enemySpeed: Math.round(enemySpeed),
         allReachable: st.every((p) => R.has(p)),
         inBounds: platforms.every((p) => p.x >= -0.5 && p.x + p.w <= W + 0.5 && p.y >= 40 && (p.moving === 'h' ? p.minX >= -0.5 && p.maxX + p.w <= W + 0.5 : true))
@@ -638,7 +654,8 @@ export function createPlatformerGame(W, H, opts = {}) {
         if (pl.y + pl.h > stormY + 12) { finishGame(false, score, 'Fotoğraf Parkuru', 'Neon Piksel Fırtınasına yakalandın!'); return; }
       }
       // Kilitli portal
-      if (portal.locked && stars.every((s) => s.got)) {
+      let gotN = 0; for (let i = 0; i < stars.length; i++) if (stars[i].got) gotN++; // filter() dizisi yok
+      if (portal.locked && gotN >= keyNeed) {
         portal.locked = false;
         AudioManager.sfx('parry');
         ParticlePool.burst(portal.x, portal.y, pal.a, 20, 220, 0);
@@ -646,7 +663,7 @@ export function createPlatformerGame(W, H, opts = {}) {
       }
       if (Math.hypot(pl.x + pl.w / 2 - portal.x, pl.y + pl.h / 2 - portal.y) < 36) {
         if (portal.locked) {
-          if (lockHintT <= 0) { showToast('🔒 Portal kilitli: önce tüm yıldızları topla!'); lockHintT = 2.5; }
+          if (lockHintT <= 0) { showToast(`🔒 Portal kilitli: ${keyNeed - gotN} ⭐ daha topla!`); lockHintT = 2.5; }
         } else {
           score += Run.award(450 + L * 20 + pl.hp * 50, portal.x, portal.y - 30);
           Juice.hitstop(42);
@@ -656,8 +673,8 @@ export function createPlatformerGame(W, H, opts = {}) {
       }
       setHudText('hudStat1', `${'❤️'.repeat(Math.max(0, pl.hp))} ${score}`);
       Run.setScore(score);
-      const lockTxt = bp.boss ? (portal.locked ? ' 🔒' : ' 🔓') : '';
-      let gotN = 0; for (let i = 0; i < stars.length; i++) if (stars[i].got) gotN++; // filter() dizisi yok
+      // Sonraki hedefe ne kaldı: portal kilitliyken "🔒 2 ⭐ daha", açılınca 🔓
+      const lockTxt = portal.locked ? ` • 🔒 ${keyNeed - gotN} daha` : ' 🔓';
       setHudText('hudStat2', `⭐ ${gotN}/${stars.length}${lockTxt}`);
     },
     draw(g, w, h) {

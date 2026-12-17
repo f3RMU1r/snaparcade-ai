@@ -1,6 +1,7 @@
 /* SnapArcade AI — config/worlds.js
  * 5 Dünya x 10 Bölüm: dünya temaları, seviye şablon sabitleri (LEVEL_BLUEPRINTS), getBlueprint ve deterministik Mulberry32 PRNG.
  */
+import { arenaParams } from './difficulty.js';
 /* ---- SEVİYE SİSTEMİ (4 mod x 50 seviye) ---- */
 export const LEVEL_MODES = ['platformer', 'arena', 'sky', 'smash'];
 export const MAX_LEVEL = 50;
@@ -117,13 +118,15 @@ export function getBlueprint(mode, level) {
   } else if (mode === 'arena') {
     const E = bp.enemies;
     out.enemies = Object.keys(E).filter((k) => L >= E[k].unlock);
-    out.waveTime = 30 + Math.round(((L - 1) / 49) * 20);   // 30..50 sn dalga
+    out.waveTime = arenaParams(L).waveTime;                 // v1.9.0: 34..58 sn dalga
+    out.elites = arenaParams(L).elites;                      // her 3 seviyede Elit Muhafız
     out.bossPattern = world.id - 1;
     out.mega = boss;
     out.pillars = (L * 7 + world.id * 3) % 5;              // 0..4 sütun engeli
     out.title = bp.intro[L] || (boss ? `MEGA BOSS — ${bp.bosses[world.id - 1].toLocaleUpperCase('tr')}` : `${bp.titles[world.id - 1]} ${chapter}`);
     const fresh = Object.keys(E).filter((k) => E[k].unlock === L);
     out.rules = [fresh.length ? E[fresh[0]].rule : `${out.waveTime} sn hayatta kal, sonra Boss gelir`, `${boss ? '👑 Mega ' : ''}Boss: ${bp.bosses[world.id - 1]}`];
+    if (out.elites) out.rules.push(`🛡️ ${out.elites} Elit Muhafız: yenince ekstra XP + altın`);
   } else if (mode === 'sky') {
     out.pattern = world.id - 1;
     out.title = bp.titles[world.id - 1];

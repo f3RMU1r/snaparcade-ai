@@ -80,7 +80,9 @@ export function createApexGame(W, H, opts = {}) {
     const ramp = Math.min(1, (x - FLAT) / 520);
     return ramp * ((vnoise(x / 820) - 0.5) * 2 * (105 + 165 * d)
       + (vnoise(x / 260 + 50) - 0.5) * 2 * (22 + 60 * d)
-      + (vnoise(x / 70 + 90) - 0.5) * 2 * (2.5 + 6 * d));
+      + (vnoise(x / 70 + 90) - 0.5) * 2 * (2.5 + 6 * d)
+      // v1.9.0 ardışık çukur/tümsek ritmi: kısa dalga boylu, etapla büyüyen sıra tümsekler
+      + (STAGE.rhythm || 0) * d * 14 * Math.sin(x / 130) * (0.5 + vnoise(x / 600 + 170)));
   }
   const FLAT_H = rawH(FZ0);
   function hillH(x) {
@@ -440,7 +442,7 @@ export function createApexGame(W, H, opts = {}) {
       }
     }
     if (!crashing && !finished) {
-      fuel = Math.max(0, fuel - dt * (gasIn && hasFuel && !turbo ? 1.2 : turbo ? 0 : 0.08));
+      fuel = Math.max(0, fuel - dt * (gasIn && hasFuel && !turbo ? 1.2 * (STAGE.burn || 1) : turbo ? 0 : 0.08));
       const frac = fuel / V.fuel;
       if (frac < LOW_FUEL && !lowFuelWarned && fuel > 0) {
         lowFuelWarned = true;

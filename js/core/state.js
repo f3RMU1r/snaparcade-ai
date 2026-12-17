@@ -1,6 +1,7 @@
 /* SnapArcade AI — core/state.js
  * Durum: state nesnesi, localStorage kaydı (snaparcade_ai_32_state), 3.0 kaydı taşıma, seviye/yıldız alanları ve görev ilerlemesi.
  */
+import { heroXpNeed } from '../config/difficulty.js';
 import { LEVEL_MODES, MAX_LEVEL, clampLevel } from '../config/worlds.js';
 import { ImageStore, idbReady, imgSyncChain, isQuotaError, makePlaceholderImg, persistedImgs, setIdbReady, syncImagesToIdb, warnStorage } from './storage.js';
 import { STARTER_SPRITES, drawStarterSprite } from '../studio/studio.js';
@@ -140,8 +141,9 @@ export function sanitizeState() {
     c.name = typeof c.name === 'string' && c.name ? c.name : 'Kart';
     c.rarity = typeof c.rarity === 'string' ? c.rarity : 'NADİR';
     ['atk', 'def', 'spd'].forEach((k) => { c[k] = Math.round(finiteNum(c[k], 50, 0, 999)); });
-    c.lvl = Math.floor(finiteNum(c.lvl, 1, 1, 999));
-    c.xp = Math.floor(finiteNum(c.xp, 0, 0, 1e9));
+    c.lvl = Math.floor(finiteNum(c.lvl, 1, 1, 200));
+    // v1.9.0: kahraman XP'si yeni seviye eşiğinin altında tutulur (bozuk/aşırı değer tek turda çoklu seviye atlatmaz)
+    c.xp = Math.floor(finiteNum(c.xp, 0, 0, Math.max(0, heroXpNeed(c.lvl) - 1)));
     c.upg = Math.floor(finiteNum(c.upg, 1, 1, 5)); // kart Güç seviyesi (v1.3.0)
     if (typeof c.img !== 'string') c.img = '';
   });

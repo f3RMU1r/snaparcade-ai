@@ -11,6 +11,7 @@ import { getCardImage } from '../core/storage.js';
 import { finishGame } from '../ui/ui.js';
 import { castShadow, createDepth, styleForWorld } from '../core/depth.js';
 import { drawSkin, skinFor } from '../core/skinfx.js';
+import { smashParams, smashShots } from '../config/difficulty.js';
 
 /* =========================================================================
    13. GAME MODE 4: FİZİK YIKIM — SAPAN ARENASI (SLINGSHOT + TNT + 3x SPLIT)
@@ -30,7 +31,8 @@ export function createSmashGame(W, H, opts = {}) {
   const rng = levelRng('smash', L);
   const has = (m) => bp.materials.includes(m);
   const bossLevel = bp.boss;
-  let score = 0, shotsLeft = 4, t = 0;
+  const D = smashParams(L);   // v1.9.0: zırhlı/kayan hedef, takviyeli + çift katmanlı blok, sıkı atış
+  let score = 0, shotsLeft = 4, t = 0, baseShots = 4, SIM = false, pendingSplit = 0;
   let dragging = false, dragPt = { x: anchor.x, y: anchor.y };
   let balls = [], blocks = [], targets = [], bumpers = [], shards = [], pendingTNT = [];
   let shield = null;
@@ -44,8 +46,11 @@ export function createSmashGame(W, H, opts = {}) {
   const xMin = anchor.x + 60, xMax = W - 12;
   const k = Math.min(1.15, (xMax - xMin) / DW, (floorY - TOP) / DH);
   const bx0 = xMax - DW * k;
+  // Atış gücü: telefonda 8.4 (değişmez); geniş ekranda kale uzaklaştığı için menzil mesafeye göre ölçeklenir
+  // (eski sürümde 1280 px genişlikte kalenin uzak yarısı fiziksel menzil dışında kalıyordu).
+  const LAUNCH = 8.4 * Math.max(1, Math.sqrt((xMax - anchor.x) / 560));
   const yTop = floorY - DH * k;
-  const MAT_HP = { glass: 1, wood: 2, stone: 4, ice: 2, steel: 99, tnt: 1 };
+  const MAT_HP = { glass: 1, wood: 2, stone: 4, ice: 2, steel: 99, tnt: 1, rein: 3 };
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const iceWorld = world.id === 3;
 
@@ -58,6 +63,7 @@ export function createSmashGame(W, H, opts = {}) {
     if (r < steelP) return 'steel';
     if (r < steelP + stoneP) return 'stone';
     if (r < steelP + stoneP + iceP) return 'ice';
+    if (D.reinP && rng() < D.reinP) return 'rein';            // takviyeli kalas (3 HP, çelik bantlı)
     return rng() < (role === 'beam' ? 0.45 : 0.25) ? 'glass' : 'wood';
   }
 
@@ -168,7 +174,7 @@ export function createSmashGame(W, H, opts = {}) {
       return true;
     };
     const shuffled = rngShuffle(rng, perches);
-    const nT = Math.min(6, 2 + Math.floor((L - 1) / 10) + (rng() < 0.5 ? 1 : 0));
+    const nT = Math.min(6, D.targetsBase + (rng() < 0.4 ? 1 : 0));
     if (bossLevel) {
       const center = perches.slice().sort((a, b) => Math.abs(a.x - 130) - Math.abs(b.x - 130) || b.y - a.y)[0];
       placeTarget(center, true);
@@ -190,7 +196,7 @@ export function createSmashGame(W, H, opts = {}) {
     });
     targets = tlist.map(({ pp, boss }) => {
       const r = pxR(boss), c = pxPos(pp, boss);
-      return { x: clampN(c.x, bx0 + r, xMax - r), y: clampN(c.y, yTop + r, floorY - r), r, boss, hp: boss ? 2 : 1, alive: true, cd: 0 };
+      return { x: clampN(c.x, bx0 + r, xMax - r), y: clampN(c.y, yTop + r, floorY - r), r, boss, hp: boss ? 2 : 1, maxHp: boss ? 2 : 1, alive: true, cd: 0, armored: false, amp: 0, ph: 0, bx: 0 };
     });
     // Geçilebilirlik garantisi: hiçbir hedefin üstünde çelik olmasın (üstten aşırtma her zaman mümkün)
     for (const b of blocks) {
@@ -229,10 +235,30 @@ export function createSmashGame(W, H, opts = {}) {
     // Hareketli kalkan (Sv. 25+): kalenin önünde (kutunun sol kenarında) yukarı-aşağı gezer
     if (has('shield')) {
       const sw = Math.max(6, 10 * k), sh = Math.max(40, 62 * k);
-      shield = { x: bx0, w: sw, h: sh, y: floorY - sh, minY: yTop, maxY: floorY - sh, vy: -Math.min(140, 60 + L * 1.4) * world.phys.tempo };
+      shield = { x: bx0, w: sw, h: sh, y: floorY - sh, minY: yTop, maxY: floorY - sh, vy: -D.shieldSpeed * world.phys.tempo };
+    }
+    // Zırhlı hedefler (Sv.6+): 2 vuruş ister • Kayan hedefler (Sv.12+): perçin çevresinde yatay salınır (en az 2 hedef sabit kalır).
+    // Adillik: yalnızca "açık" hedefler seçilir — yanında (60 px içinde) çelik duvar / kalkan olan cep hedefleri değil.
+    {
+      const pocket = (tg) => blocks.some((b) => b.type === 'steel' && b.y < tg.y + tg.r && b.y + b.h > tg.y - tg.r &&
+        ((b.x + b.w <= tg.x - tg.r + 2 && b.x + b.w > tg.x - tg.r - 60 * k) || (b.x >= tg.x + tg.r - 2 && b.x < tg.x + tg.r + 60 * k)))
+        || (shield && tg.x - tg.r - (shield.x + shield.w) < 60 * k);
+      const plain = rngShuffle(rng, targets.filter((tg) => !tg.boss && !pocket(tg)));
+      plain.slice(0, Math.min(D.armored, plain.length)).forEach((tg) => { tg.armored = true; tg.hp = tg.maxHp = 2; });
+      const nMov = Math.min(D.movers, Math.max(0, plain.length - 2));
+      plain.slice(plain.length - nMov).forEach((tg) => {
+        tg.amp = Math.min(18 * k, Math.max(0, Math.min(tg.x - tg.r - bx0, xMax - tg.r - tg.x))); tg.bx = tg.x; tg.ph = rng() * 6;
+      });
+    }
+    // Çift katmanlı duvarlar (Sv.8+): dış kat kırılınca içteki ikinci malzeme ortaya çıkar
+    if (D.layered) {
+      const p = Math.min(0.6, 0.2 + (L - 8) * 0.015);
+      for (const b of blocks) if (b.role === 'wall' && b.type !== 'steel' && b.type !== 'tnt' && rng() < p) b.layer2 = b.type === 'stone' ? 'wood' : 'stone';
     }
     const hasSteel = blocks.some((b) => b.type === 'steel');
-    shotsLeft = clampN(Math.ceil(targets.length * 0.6) + 2 + (hasSteel || shield ? 1 : 0), 4, 6);
+    const hpSum = targets.reduce((a, tg) => a + tg.hp, 0);
+    shotsLeft = smashShots(hpSum, hasSteel || !!shield || targets.some((tg) => tg.amp > 0), L);
+    baseShots = shotsLeft;
   }
   buildLevel();
   // Faz 3: kahraman kartı kalkanı Sapan'da ek atış hakkıdır (yıldız hesabına sayılmaz)
@@ -261,7 +287,7 @@ export function createSmashGame(W, H, opts = {}) {
   function explodeTNT(tx, ty) {
     AudioManager.sfx('tnt');
     Juice.shake(4.5, 0.2); Juice.hitstop(32);
-    progressQuest('q_smash', 1);
+    if (!SIM) progressQuest('q_smash', 1);
     ParticlePool.burst(tx, ty, '#ffd166', 28, 320, 220);
     ParticlePool.burst(tx, ty, pal.b, 20, 260, 180);
     const R = 125 * Math.max(0.6, k);
@@ -273,6 +299,13 @@ export function createSmashGame(W, H, opts = {}) {
       }
     }
     for (const tg of targets) if (tg.alive && Math.hypot(tg.x - tx, tg.y - ty) < R * 1.08) hitTarget(tg, 1);
+  }
+  // Çift katman: dış kat bitti, iç malzeme ortaya çıkar (blok yerinde kalır)
+  function peel(b) {
+    if (!b.layer2 || b.hp > 0) return false;
+    b.type = b.layer2; b.hp = b.maxHp = MAT_HP[b.layer2]; b.layer2 = null;
+    ParticlePool.burst(b.x + b.w / 2, b.y + b.h / 2, '#e7e5e4', 8, 140, 200);
+    return true;
   }
   function breakBlock(b) {
     if (b.hp <= 0) return;
@@ -370,7 +403,7 @@ export function createSmashGame(W, H, opts = {}) {
       if (!dragging) return;
       dragging = false;
       if (e && e.type === 'pointercancel') { dragPt = { x: anchor.x, y: anchor.y }; return; }
-      const vx = (anchor.x - dragPt.x) * 8.4, vy = (anchor.y - dragPt.y) * 8.4;
+      const vx = (anchor.x - dragPt.x) * LAUNCH, vy = (anchor.y - dragPt.y) * LAUNCH;
       if (Math.hypot(vx, vy) > 90) {
         shotsLeft--; shotsFired++;
         Run.resetCombo(); // kombo atış başına (zincir) sayılır
@@ -382,7 +415,168 @@ export function createSmashGame(W, H, opts = {}) {
     }
   });
 
-  const SLOW = { glass: 0.9, wood: 0.72, stone: 0.55, ice: 0.78, tnt: 0.8 };
+  const SLOW = { glass: 0.9, wood: 0.72, stone: 0.55, ice: 0.78, tnt: 0.8, rein: 0.6 };
+  /** Tek fizik adımı (oyun + test çözücüsü ortak): kalkan, TNT zinciri, toplar, buz parçaları, hedef hareketi. */
+  function physics(dt) {
+    if (shield) {
+      shield.y += shield.vy * dt * Math.min(1.3, Run.tempo); // tempo eğrisi: kalkan zamanla hızlanır
+      if (shield.y < shield.minY) { shield.y = shield.minY; shield.vy = Math.abs(shield.vy); }
+      if (shield.y > shield.maxY) { shield.y = shield.maxY; shield.vy = -Math.abs(shield.vy); }
+    }
+    for (const bm of bumpers) bm.pulse = Math.max(0, bm.pulse - dt * 3);
+    for (let i = pendingTNT.length - 1; i >= 0; i--) { const p = pendingTNT[i]; p.t -= dt; if (p.t <= 0) { pendingTNT.splice(i, 1); explodeTNT(p.x, p.y); } }
+
+    for (let i = balls.length - 1; i >= 0; i--) {
+      const b = balls[i];
+      b.life -= dt;
+      b.vy += 680 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.y + b.r > floorY) { b.y = floorY - b.r; b.vy *= -0.45; b.vx *= 0.82; }
+      for (const [blk, tm] of b.hits) { if (tm - dt <= 0) b.hits.delete(blk); else b.hits.set(blk, tm - dt); }
+      Run.collectPickups(b.x, b.y, b.r, 0, onBubble);
+      const heavy = Run.has('heavy');
+      // Katı engeller: çelik ve kalkan sektirir
+      for (const blk of blocks) {
+        if (blk.hp <= 0 || blk.type !== 'steel') continue;
+        if (bounceRect(b, blk.x, blk.y, blk.w, blk.h, 0.55)) AudioManager.sfx('parry');
+      }
+      if (shield && bounceRect(b, shield.x, shield.y, shield.w, shield.h, 0.6)) AudioManager.sfx('parry');
+      // Sekme tamponu: yansıtır ve hızlandırır
+      for (const bm of bumpers) {
+        const dx = b.x - bm.x, dy = b.y - bm.y, d = Math.hypot(dx, dy);
+        if (d < b.r + bm.r && d > 0.001) {
+          const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
+          b.x = bm.x + nx * (b.r + bm.r); b.y = bm.y + ny * (b.r + bm.r);
+          if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; }
+          const sp = Math.hypot(b.vx, b.vy), want = Math.max(650, sp * 1.25);
+          b.vx *= want / sp; b.vy *= want / sp;
+          bm.pulse = 1;
+          AudioManager.sfx('jump');
+        }
+      }
+      // Kırılabilir bloklar: her temas bir hasar (aynı bloğa 0.25 sn'de bir)
+      for (const blk of blocks) {
+        if (blk.hp <= 0 || blk.type === 'steel' || b.hits.has(blk)) continue;
+        if (b.x + b.r > blk.x && b.x - b.r < blk.x + blk.w && b.y + b.r > blk.y && b.y - b.r < blk.y + blk.h) {
+          b.hits.set(blk, 0.25);
+          if (blk.type === 'tnt') { blk.hp = 0; explodeTNT(blk.x + blk.w / 2, blk.y + blk.h / 2); continue; }
+          // Cam 3'lü bölünme toplarına karşı zayıf: anında kırılır ve topu yavaşlatmaz
+          // Ağır Top güçlendirmesi: 2 hasar ve yavaşlamadan delip geçer
+          const dmg = (b.child && blk.type === 'glass') ? blk.hp : heavy ? 2 : 1;
+          blk.hp -= dmg;
+          if (!heavy && !(b.child && blk.type === 'glass')) { b.vx *= SLOW[blk.type] || 0.7; b.vy *= SLOW[blk.type] || 0.7; }
+          if (blk.hp <= 0 && peel(blk)) { score += Run.award(45, null, null); continue; }
+          if (blk.hp <= 0) { Run.hit(blk.x + blk.w / 2, blk.y); score += Run.award(45, blk.x + blk.w / 2, blk.y); }
+          else score += Run.award(45, null, null);
+          AudioManager.sfx('hit');
+          const colr = { glass: pal.a, wood: '#f59e0b', stone: '#a8a29e', ice: '#e0f2fe' }[blk.type] || '#f59e0b';
+          ParticlePool.burst(blk.x + blk.w / 2, blk.y + blk.h / 2, colr, 10, 160, 220);
+          if (blk.hp <= 0 && blk.type === 'ice') spawnShard(blk);
+        }
+      }
+      for (const tg of targets) if (tg.alive && Math.hypot(b.x - tg.x, b.y - tg.y) < b.r + tg.r) hitTarget(tg, heavy ? 2 : 1);
+      // Hızlı durma algılama: 0.35 sn yavaş kalan (veya yerde sürünen) top efektle silinir
+      const onFloor = b.y + b.r >= floorY - 1;
+      if (Math.hypot(b.vx, b.vy) < 45 || (onFloor && Math.abs(b.vx) < 60 && Math.abs(b.vy) < 120)) b.idle = (b.idle || 0) + dt;
+      else b.idle = 0;
+      if (b.idle >= 0.35) { ParticlePool.burst(b.x, b.y, pal.a, 10, 160, 0); balls.splice(i, 1); continue; }
+      if (b.life <= 0 || b.x > W + 60 || b.x < -60) balls.splice(i, 1);
+    }
+    // Buz parçaları: düşer, zeminde kayar, değdiği hedefe ve bloğa hasar verir
+    for (let i = shards.length - 1; i >= 0; i--) {
+      const s = shards[i];
+      s.life -= dt; s.vy += 680 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.y + s.r > floorY) { s.y = floorY - s.r; s.vy = 0; s.vx *= 0.985; }
+      for (const tg of targets) if (tg.alive && Math.hypot(s.x - tg.x, s.y - tg.y) < s.r + tg.r) hitTarget(tg, 1);
+      for (const blk of blocks) {
+        if (blk.hp <= 0 || blk.type === 'steel' || blk.type === 'ice') continue;
+        if (s.x + s.r > blk.x && s.x - s.r < blk.x + blk.w && s.y + s.r > blk.y && s.y - s.r < blk.y + blk.h) {
+          if (blk.type === 'tnt') { blk.hp = 0; explodeTNT(blk.x + blk.w / 2, blk.y + blk.h / 2); } else { blk.hp--; peel(blk); }
+          s.life = Math.min(s.life, 0.3);
+        }
+      }
+      if (s.life <= 0 || s.x > W + 20) shards.splice(i, 1);
+    }
+
+    for (const tg of targets) {
+      if (tg.cd > 0) tg.cd -= dt;
+      if (tg.amp && tg.alive) tg.x = tg.bx + Math.sin(t * 1.6 + tg.ph) * tg.amp;   // kayan hedef
+    }
+  }
+
+  /* ---- Test çözücüsü: "temiz nişan" ile her bölümün mevcut atış hakkıyla çözülebildiğini kanıtlar ----
+     Açgözlü arama: her atışta açı x güç x (bölünme yok / 0.22 sn / 0.40 sn) adaylarını aynı fizik adımıyla
+     sessizce simüle eder (ses, parçacık, güçlendirme, skor kapalı), en çok hedef canı götüreni seçer. */
+  function snapshot() {
+    return { t, score, shotsLeft,
+      blocks: blocks.map((b) => ({ b, type: b.type, hp: b.hp, maxHp: b.maxHp, layer2: b.layer2 || null })),
+      targets: targets.map((tg) => ({ tg, alive: tg.alive, hp: tg.hp, cd: tg.cd, x: tg.x })),
+      shield: shield ? { y: shield.y, vy: shield.vy } : null, shards: shards.map((q) => ({ ...q })), pendingTNT: pendingTNT.map((q) => ({ ...q })) };
+  }
+  function restore(S) {
+    t = S.t; score = S.score; shotsLeft = S.shotsLeft;
+    for (const o of S.blocks) { o.b.type = o.type; o.b.hp = o.hp; o.b.maxHp = o.maxHp; o.b.layer2 = o.layer2; }
+    for (const o of S.targets) { o.tg.alive = o.alive; o.tg.hp = o.hp; o.tg.cd = o.cd; o.tg.x = o.x; }
+    if (shield && S.shield) { shield.y = S.shield.y; shield.vy = S.shield.vy; }
+    shards.length = 0; shards.push(...S.shards.map((q) => ({ ...q })));
+    pendingTNT.length = 0; pendingTNT.push(...S.pendingTNT.map((q) => ({ ...q })));
+    balls.length = 0;
+  }
+  function quietly(fn) {
+    const saved = [];
+    const stub = (obj, key, v) => { saved.push([obj, key, obj[key]]); obj[key] = v; };
+    const nop = () => {};
+    stub(AudioManager, 'sfx', nop); stub(Run, 'hit', nop); stub(Run, 'award', () => 0); stub(Run, 'collectPickups', nop); stub(Run, 'has', () => false);
+    for (const k of ['shake', 'hitstop', 'burst', 'ring', 'text']) if (typeof Juice[k] === 'function') stub(Juice, k, nop);
+    for (const k of ['burst', 'spawn']) if (typeof ParticlePool[k] === 'function') stub(ParticlePool, k, nop);
+    SIM = true;
+    try { return fn(); } finally { SIM = false; for (let i = saved.length - 1; i >= 0; i--) { const [o, k, v] = saved[i]; o[k] = v; } }
+  }
+  const targetHpLeft = () => targets.reduce((a, tg) => a + (tg.alive ? Math.max(0, tg.hp) : 0), 0);
+  function simShot(dragX, dragY, splitAt) {
+    const vx = (anchor.x - dragX) * LAUNCH, vy = (anchor.y - dragY) * LAUNCH;
+    balls.push({ x: dragX, y: dragY, vx, vy, r: ballR, splitDone: false, life: 3.0, idle: 0, hits: new Map() });
+    const dt = 1 / 60;
+    let splitN = splitAt ? Math.round(splitAt * 60) : 0;   // gerçek oyunla aynı kare sayacı (__fire / update)
+    for (let i = 0; i < 60 * 6; i++) {
+      t += dt;
+      if (splitN && --splitN === 0 && balls.some((b) => !b.splitDone)) triggerSpecial();
+      physics(dt);
+      if (!balls.length && !shards.length && !pendingTNT.length) break;
+      if (targetHpLeft() === 0) break;
+    }
+    balls.length = 0;
+    // kalan buz/TNT etkisini tamamla
+    for (let i = 0; i < 120 && (shards.length || pendingTNT.length); i++) { t += dt; physics(dt); }
+  }
+  function solve(opts = {}) {
+    const S0 = snapshot();
+    const out = quietly(() => {
+      const angles = [], pows = opts.pows || [46, 58, 68, 78, 88], splits = opts.splits || [0, 0.22, 0.4];
+      for (let a = -72; a <= 24; a += opts.step || 4) angles.push((a * Math.PI) / 180);
+      const plan = [];
+      let left = baseShots;
+      while (left > 0 && targetHpLeft() > 0) {
+        const base = snapshot();
+        let best = null;
+        for (const a of angles) for (const pw of pows) for (const sp of splits) {
+          restore(base);
+          const dx = anchor.x - Math.cos(a) * pw, dy = anchor.y - Math.sin(a) * pw;
+          simShot(dx, dy, sp);
+          const sc = -targetHpLeft() * 1000 + blocks.filter((b) => b.hp <= 0).length;
+          if (!best || sc > best.sc) best = { sc, a, pw, sp };
+        }
+        restore(base);
+        simShot(anchor.x - Math.cos(best.a) * best.pw, anchor.y - Math.sin(best.a) * best.pw, best.sp);
+        left--;
+        plan.push({ deg: Math.round((best.a * 180) / Math.PI), pow: best.pw, split: best.sp, hpLeft: targetHpLeft() });
+      }
+      return { solved: targetHpLeft() === 0, used: plan.length, allowed: baseShots, hpSum: S0.targets.reduce((a, o) => a + o.hp, 0), plan };
+    });
+    restore(S0);
+    return out;
+  }
   return {
     debug() {
       const inB = (x0, y0, x1, y1) => x0 >= -0.01 && x1 <= W + 0.01 && y0 >= -0.01 && y1 <= floorY + 0.01;
@@ -390,8 +584,11 @@ export function createSmashGame(W, H, opts = {}) {
       const allX1 = [...blocks.map((b) => b.x + b.w), ...targets.map((t) => t.x + t.r), ...bumpers.map((b) => b.x + b.r)].concat(shield ? [shield.x + shield.w] : []);
       const count = (ty) => blocks.filter((b) => b.type === ty).length;
       return {
-        level: L, world: world.id, template: bp.template, title: bp.title, boss: bossLevel, W, k: +k.toFixed(3), shots: shotsLeft,
-        targets: targets.length, bossTargets: targets.filter((t) => t.boss).length, blocks: blocks.length,
+        level: L, world: world.id, launch: +LAUNCH.toFixed(2), template: bp.template, title: bp.title, boss: bossLevel, W, k: +k.toFixed(3), shots: shotsLeft,
+        targets: targets.length, bossTargets: targets.filter((t) => t.boss).length, blocks: blocks.length, baseShots,
+        armored: targets.filter((t) => t.armored).length, movers: targets.filter((t) => t.amp > 0).length, layered: blocks.filter((b) => b.layer2).length,
+        hpSum: targets.reduce((a, tg) => a + tg.maxHp, 0), tlist: targets.map((tg) => ({ x: Math.round(tg.x), y: Math.round(tg.y), r: Math.round(tg.r), hp: tg.hp, alive: tg.alive, boss: tg.boss, armored: tg.armored, amp: Math.round(tg.amp) })),
+        blist: blocks.filter((b) => b.hp > 0).map((b) => [b.type, Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)]), rein: blocks.filter((b) => b.type === 'rein').length,
         mats: { glass: count('glass'), wood: count('wood'), stone: count('stone'), steel: count('steel'), ice: count('ice'), tnt: count('tnt') },
         bumpers: bumpers.length, shield: !!shield,
         minX: Math.min(...allX0), maxX: Math.max(...allX1),
@@ -403,6 +600,16 @@ export function createSmashGame(W, H, opts = {}) {
       };
     },
     __testWin() { targets.forEach((tg) => { tg.alive = false; }); },
+    __solve(opts) { return solve(opts); },
+    /** Gerçek atış yolu (sürükle-bırak ile aynı): açı (derece) + çekme (px); splitAt sn sonra bölünme. */
+    __fire(deg, pow, splitAt = 0) {
+      if (shotsLeft <= 0) return false;
+      const a = (deg * Math.PI) / 180, dx = anchor.x - Math.cos(a) * pow, dy = anchor.y - Math.sin(a) * pow;
+      shotsLeft--; shotsFired++; Run.resetCombo();
+      balls.push({ x: dx, y: dy, vx: (anchor.x - dx) * LAUNCH, vy: (anchor.y - dy) * LAUNCH, r: ballR, splitDone: false, life: 3.0, idle: 0, hits: new Map() });
+      pendingSplit = splitAt ? Math.round(splitAt * 60) : 0;   // kare sayacı (çözücüyle birebir)
+      return true;
+    },
     // Reklamla devam: +2 atış (yıldız hesabına sayılmaz)
     revive() { shotsLeft += 3; bonusShots += 3; }, // reklamla devam: +3 atış (tam şarjör)
     /** v1.6.1 🎬 Süper Başlangıç: 💣 ağır top + 2x skor (kalkan adui'den) */
@@ -420,87 +627,8 @@ export function createSmashGame(W, H, opts = {}) {
     onKeyDown(code) { if (code !== 'Space' || !balls.length) return; if (balls.some((b) => !b.splitDone)) triggerSpecial(); else clearBalls(); },
     update(dt) {
       t += dt;
-      if (shield) {
-        shield.y += shield.vy * dt * Math.min(1.3, Run.tempo); // tempo eğrisi: kalkan zamanla hızlanır
-        if (shield.y < shield.minY) { shield.y = shield.minY; shield.vy = Math.abs(shield.vy); }
-        if (shield.y > shield.maxY) { shield.y = shield.maxY; shield.vy = -Math.abs(shield.vy); }
-      }
-      for (const bm of bumpers) bm.pulse = Math.max(0, bm.pulse - dt * 3);
-      for (let i = pendingTNT.length - 1; i >= 0; i--) { const p = pendingTNT[i]; p.t -= dt; if (p.t <= 0) { pendingTNT.splice(i, 1); explodeTNT(p.x, p.y); } }
-
-      for (let i = balls.length - 1; i >= 0; i--) {
-        const b = balls[i];
-        b.life -= dt;
-        b.vy += 680 * dt;
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-        if (b.y + b.r > floorY) { b.y = floorY - b.r; b.vy *= -0.45; b.vx *= 0.82; }
-        for (const [blk, tm] of b.hits) { if (tm - dt <= 0) b.hits.delete(blk); else b.hits.set(blk, tm - dt); }
-        Run.collectPickups(b.x, b.y, b.r, 0, onBubble);
-        const heavy = Run.has('heavy');
-        // Katı engeller: çelik ve kalkan sektirir
-        for (const blk of blocks) {
-          if (blk.hp <= 0 || blk.type !== 'steel') continue;
-          if (bounceRect(b, blk.x, blk.y, blk.w, blk.h, 0.55)) AudioManager.sfx('parry');
-        }
-        if (shield && bounceRect(b, shield.x, shield.y, shield.w, shield.h, 0.6)) AudioManager.sfx('parry');
-        // Sekme tamponu: yansıtır ve hızlandırır
-        for (const bm of bumpers) {
-          const dx = b.x - bm.x, dy = b.y - bm.y, d = Math.hypot(dx, dy);
-          if (d < b.r + bm.r && d > 0.001) {
-            const nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
-            b.x = bm.x + nx * (b.r + bm.r); b.y = bm.y + ny * (b.r + bm.r);
-            if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; }
-            const sp = Math.hypot(b.vx, b.vy), want = Math.max(650, sp * 1.25);
-            b.vx *= want / sp; b.vy *= want / sp;
-            bm.pulse = 1;
-            AudioManager.sfx('jump');
-          }
-        }
-        // Kırılabilir bloklar: her temas bir hasar (aynı bloğa 0.25 sn'de bir)
-        for (const blk of blocks) {
-          if (blk.hp <= 0 || blk.type === 'steel' || b.hits.has(blk)) continue;
-          if (b.x + b.r > blk.x && b.x - b.r < blk.x + blk.w && b.y + b.r > blk.y && b.y - b.r < blk.y + blk.h) {
-            b.hits.set(blk, 0.25);
-            if (blk.type === 'tnt') { blk.hp = 0; explodeTNT(blk.x + blk.w / 2, blk.y + blk.h / 2); continue; }
-            // Cam 3'lü bölünme toplarına karşı zayıf: anında kırılır ve topu yavaşlatmaz
-            // Ağır Top güçlendirmesi: 2 hasar ve yavaşlamadan delip geçer
-            const dmg = (b.child && blk.type === 'glass') ? blk.hp : heavy ? 2 : 1;
-            blk.hp -= dmg;
-            if (!heavy && !(b.child && blk.type === 'glass')) { b.vx *= SLOW[blk.type] || 0.7; b.vy *= SLOW[blk.type] || 0.7; }
-            if (blk.hp <= 0) { Run.hit(blk.x + blk.w / 2, blk.y); score += Run.award(45, blk.x + blk.w / 2, blk.y); }
-            else score += Run.award(45, null, null);
-            AudioManager.sfx('hit');
-            const colr = { glass: pal.a, wood: '#f59e0b', stone: '#a8a29e', ice: '#e0f2fe' }[blk.type] || '#f59e0b';
-            ParticlePool.burst(blk.x + blk.w / 2, blk.y + blk.h / 2, colr, 10, 160, 220);
-            if (blk.hp <= 0 && blk.type === 'ice') spawnShard(blk);
-          }
-        }
-        for (const tg of targets) if (tg.alive && Math.hypot(b.x - tg.x, b.y - tg.y) < b.r + tg.r) hitTarget(tg, heavy ? 2 : 1);
-        // Hızlı durma algılama: 0.35 sn yavaş kalan (veya yerde sürünen) top efektle silinir
-        const onFloor = b.y + b.r >= floorY - 1;
-        if (Math.hypot(b.vx, b.vy) < 45 || (onFloor && Math.abs(b.vx) < 60 && Math.abs(b.vy) < 120)) b.idle = (b.idle || 0) + dt;
-        else b.idle = 0;
-        if (b.idle >= 0.35) { ParticlePool.burst(b.x, b.y, pal.a, 10, 160, 0); balls.splice(i, 1); continue; }
-        if (b.life <= 0 || b.x > W + 60 || b.x < -60) balls.splice(i, 1);
-      }
-      // Buz parçaları: düşer, zeminde kayar, değdiği hedefe ve bloğa hasar verir
-      for (let i = shards.length - 1; i >= 0; i--) {
-        const s = shards[i];
-        s.life -= dt; s.vy += 680 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
-        if (s.y + s.r > floorY) { s.y = floorY - s.r; s.vy = 0; s.vx *= 0.985; }
-        for (const tg of targets) if (tg.alive && Math.hypot(s.x - tg.x, s.y - tg.y) < s.r + tg.r) hitTarget(tg, 1);
-        for (const blk of blocks) {
-          if (blk.hp <= 0 || blk.type === 'steel' || blk.type === 'ice') continue;
-          if (s.x + s.r > blk.x && s.x - s.r < blk.x + blk.w && s.y + s.r > blk.y && s.y - s.r < blk.y + blk.h) {
-            if (blk.type === 'tnt') { blk.hp = 0; explodeTNT(blk.x + blk.w / 2, blk.y + blk.h / 2); } else { blk.hp--; }
-            s.life = Math.min(s.life, 0.3);
-          }
-        }
-        if (s.life <= 0 || s.x > W + 20) shards.splice(i, 1);
-      }
-
-      for (const tg of targets) if (tg.cd > 0) tg.cd -= dt;
+      if (pendingSplit && --pendingSplit === 0 && balls.some((b) => !b.splitDone)) triggerSpecial();
+      physics(dt);
       let aliveCount = 0; for (let i = 0; i < targets.length; i++) if (targets[i].alive) aliveCount++; // her karede dizi yok
       if (aliveCount === 0) {
         const baseLeft = Math.max(0, shotsLeft - bonusShots); // bonus atışlar yıldızı şişirmez
@@ -554,7 +682,7 @@ export function createSmashGame(W, H, opts = {}) {
       if (dragging) {
         g.lineWidth = 3.5; g.strokeStyle = pal.b;
         g.beginPath(); g.moveTo(anchor.x - 14, anchor.y - 4); g.lineTo(dragPt.x, dragPt.y); g.lineTo(anchor.x + 14, anchor.y - 4); g.stroke();
-        const vx = (anchor.x - dragPt.x) * 8.4, vy = (anchor.y - dragPt.y) * 8.4;
+        const vx = (anchor.x - dragPt.x) * LAUNCH, vy = (anchor.y - dragPt.y) * LAUNCH;
         for (let s = 1; s <= 7; s++) {
           const dt = s * 0.08, px = dragPt.x + vx * dt, py = dragPt.y + vy * dt + 0.5 * 680 * dt * dt;
           g.fillStyle = Gfx.withAlpha(pal.a, 0.85 - s * 0.09);
@@ -589,11 +717,17 @@ export function createSmashGame(W, H, opts = {}) {
           Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, steel ? '#94a3b8' : '#78716c',
             { top: steel ? '#e2e8f0' : '#a8a29e', bottom: steel ? '#334155' : '#44403c', edge: steel ? '#f8fafc' : '#d6d3d1', edgeW: steel ? 1.8 : 1.2 });
           if (steel) { g.fillStyle = 'rgba(15,23,42,0.6)'; [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]].forEach(([fx, fy]) => { g.beginPath(); g.arc(blk.x + blk.w * fx, blk.y + blk.h * fy, Math.max(0.8, Math.min(blk.w, blk.h) * 0.08), 0, Gfx.TAU); g.fill(); }); }
+        } else if (ty === 'rein') {
+          Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#b45309', { top: '#d97706', bottom: '#78350f', edge: '#fcd34d', edgeW: 1.2 });
+          g.fillStyle = '#64748b';
+          if (blk.h >= blk.w) { g.fillRect(blk.x, blk.y + blk.h * 0.22, blk.w, 2.5); g.fillRect(blk.x, blk.y + blk.h * 0.72, blk.w, 2.5); }
+          else { g.fillRect(blk.x + blk.w * 0.22, blk.y, 2.5, blk.h); g.fillRect(blk.x + blk.w * 0.72, blk.y, 2.5, blk.h); }
         } else if (ty === 'tnt') {
           Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#ef4444', { top: '#f87171', bottom: '#991b1b', edge: '#fecaca', edgeW: 1.3 });
           g.fillStyle = '#ffffff'; g.font = `900 ${Math.max(6, Math.round(blk.w * 0.32))}px Outfit`; g.textAlign = 'center';
           g.fillText('TNT', blk.x + blk.w / 2, blk.y + blk.h * 0.62); g.textAlign = 'left';
         }
+        if (blk.layer2) { g.strokeStyle = blk.layer2 === 'stone' ? '#a8a29e' : '#f59e0b'; g.lineWidth = 2; g.strokeRect(blk.x + 2, blk.y + 2, blk.w - 4, blk.h - 4); }
         if (blk.hp < blk.maxHp && ty !== 'tnt' && ty !== 'steel') {
           g.strokeStyle = 'rgba(15,23,42,0.6)'; g.lineWidth = 1; g.beginPath();
           g.moveTo(blk.x + blk.w * 0.2, blk.y + 2); g.lineTo(blk.x + blk.w * 0.55, blk.y + blk.h * 0.5); g.lineTo(blk.x + blk.w * 0.35, blk.y + blk.h - 2); g.stroke();
@@ -624,6 +758,11 @@ export function createSmashGame(W, H, opts = {}) {
         g.lineWidth = tg.boss ? 2.5 : 1.5; g.strokeStyle = tg.boss ? '#ffd166' : '#ffd1e8'; g.stroke();
         g.font = `bold ${Math.round(tg.r * 0.95)}px Outfit`; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText('😈', tg.x, tg.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        if (tg.armored) {
+          g.lineWidth = 3; g.strokeStyle = tg.hp >= 2 ? '#94a3b8' : 'rgba(148,163,184,0.4)';
+          g.beginPath(); g.arc(tg.x, tg.y, tg.r + 2.5, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+        }
+        if (tg.amp) { g.strokeStyle = 'rgba(255,209,102,0.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(tg.bx - tg.amp, tg.y + tg.r + 3); g.lineTo(tg.bx + tg.amp, tg.y + tg.r + 3); g.stroke(); }
         if (tg.boss) {
           g.font = `900 ${Math.round(tg.r * 0.7)}px Outfit`; g.textAlign = 'center'; g.fillStyle = '#ffd166';
           g.fillText('👑', tg.x, tg.y - tg.r - 2); g.textAlign = 'left';

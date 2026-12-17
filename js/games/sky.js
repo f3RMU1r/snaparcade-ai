@@ -11,6 +11,7 @@ import { getCardImage } from '../core/storage.js';
 import { finishGame, showToast } from '../ui/ui.js';
 import { castShadow, createDepth, styleForWorld } from '../core/depth.js';
 import { drawSkin, skinFor } from '../core/skinfx.js';
+import { SKY_MIN_GAP, skyParams } from '../config/difficulty.js';
 
 /* =========================================================================
    12. GAME MODE 3: GÖKYÜZÜ HÜCUMU (SKY RUSH + FEVER + DEV BOSS)
@@ -37,13 +38,9 @@ export function createSkyGame(W, H, opts = {}) {
   ];
   const rng = levelRng('sky', L);
   const chapter = campaign ? bp.chapter : 1;
-  const C = {
-    targetDist: 220 + L * 25,
-    bossHp: 8 + Math.floor(L * 0.8),
-    bossFire: Math.max(0.6, 1.1 - L * 0.01),
-    hazardSpeed: Math.min(440, (260 + Math.min(160, L * 3.2)) * world.phys.tempo),
-    spawnEvery: Math.max(0.5, 0.82 - chapter * 0.02 - L * 0.003)
-  };
+  // v1.9.0 zorluk eğrisi (config/difficulty.js): daha uzun hedef mesafe, hız/yoğunluk, dar/hareketli geçit, baskı unsurları
+  const C = skyParams(L, chapter, world.phys.tempo);
+  if (!campaign) { C.gateGap = 150; C.movingGate = false; C.squeeze = false; C.drop = false; }
   const pl = { x: W * 0.18, y: H * 0.45, vy: 0, r: 22, dashTimer: 0, dashCd: 0, hp: campaign ? 3 : 1, inv: 0 };
   const rings = [], hazards = [], rects = [], beams = [], winds = [], bullets = [];
   let boss = null, nextBossScore = 600, bossSpawned = false, bossPattern = 0;
@@ -88,13 +85,49 @@ export function createSkyGame(W, H, opts = {}) {
     hazards.push({ x: W + 40, y, r: 16, vx: -spd() * 0.8, vy: 0, kind: 'drone', baseY: y, amp: 50 + rnd() * 70, ph: rnd() * 6 }); count('drone');
   }
   function flame() { rects.push({ x: W + 20, w: 38, kind: 'flame', vx: -spd() * 0.75, ph: rnd() * 6, maxH: H * (0.35 + rnd() * 0.2) }); count('flame'); }
-  function gate() {
-    const gapH = 150, slot = Math.floor(rnd() * 3); // 0 üst, 1 orta, 2 alt
-    const gapY = slot === 0 ? 30 : slot === 1 ? (H - gapH) / 2 : H - gapH - 30;
-    rects.push({ x: W + 20, w: 16, kind: 'gate', vx: -spd() * 0.7, gapY, gapH });
-    rings.push({ x: W + 28, y: gapY + gapH / 2, r: 16, vx: -spd() * 0.7 }); ringsSpawned++;
-    count('gate');
+  /* Adil geçit: yeni boşluk, bir öncekinin yerinden oyuncunun dikey hızıyla (340 px/sn) yetişilebilecek mesafede seçilir.
+     Geçitler aynı hızla kaydığı için iki geçit arasındaki süre = doğma aralığıdır. gapLog test içindir. */
+  let lastGapC = H / 2, lastGapT = -99;
+  const gapLog = [];
+  const PL_VY = 340;
+  function fairGapY(gapH, want) {
+    const lo = 30, hi = H - gapH - 30;
+    let y = Math.max(lo, Math.min(hi, want));
+    const reach = 0.7 * PL_VY * Math.max(0.35, t - lastGapT) - 10;
+    const c = y + gapH / 2;
+    if (Math.abs(c - lastGapC) > reach) y = Math.max(lo, Math.min(hi, lastGapC + Math.sign(c - lastGapC) * reach - gapH / 2));
+    lastGapC = y + gapH / 2; lastGapT = t;
+    if (gapLog.length > 60) gapLog.shift();
+    gapLog.push({ t: +t.toFixed(3), c: lastGapC, h: gapH });
+    return y;
   }
+  function gate(moving = false) {
+    const gapH = Math.max(SKY_MIN_GAP, C.gateGap), slot = Math.floor(rnd() * 3); // 0 üst, 1 orta, 2 alt
+    const want = slot === 0 ? 30 : slot === 1 ? (H - gapH) / 2 : H - gapH - 30;
+    const amp = moving ? Math.min(C.gateAmp, (H - gapH - 60) / 2) : 0;
+    const gapY = fairGapY(gapH, Math.max(30 + amp, Math.min(H - gapH - 30 - amp, want)));
+    const ring = { x: W + 28, y: gapY + gapH / 2, r: 16, vx: -spd() * 0.7 };
+    rects.push({ x: W + 20, w: 16, kind: 'gate', vx: -spd() * 0.7, gapY, gapH, baseY: gapY, amp, ph: rnd() * 6, ring });
+    rings.push(ring); ringsSpawned++;
+    count(moving ? 'movingGate' : 'gate');
+  }
+  // Tavandan + tabandan baskı: kalın sütun çifti, aralarındaki boşluk geçilebilir (>= SKY_MIN_GAP)
+  function squeeze() {
+    const gapH = Math.max(SKY_MIN_GAP, C.gateGap + 8);
+    const gapY = fairGapY(gapH, 40 + rnd() * (H - gapH - 80));
+    rects.push({ x: W + 20, w: Math.round(28 * C.gateW), kind: 'squeeze', vx: -spd() * 0.7, gapY, gapH, baseY: gapY, amp: 0, ph: 0 });
+    count('squeeze');
+  }
+  // Tepeden uyarılı düşen küre (önce ~0.75 sn kırmızı uyarı, sonra düşer)
+  function drop() {
+    hazards.push({ x: W * (0.5 + rnd() * 0.4), y: -16, r: 15, vx: -spd() * 0.3, vy: 0, kind: 'drop', warn: 0.75 });
+    count('drop');
+  }
+  const PRESS = [];
+  if (C.movingGate) PRESS.push(() => gate(true));
+  if (C.squeeze) PRESS.push(squeeze);
+  if (C.drop) PRESS.push(drop);
+  let pressIdx = 0;
   function meteor() {
     const vx = -(220 + rnd() * 120) * world.phys.tempo, vy = 110 + rnd() * 90;
     hazards.push({ x: W * (0.55 + rnd() * 0.5), y: -20, r: 14, vx, vy, kind: 'meteor' }); count('meteor');
@@ -124,6 +157,8 @@ export function createSkyGame(W, H, opts = {}) {
     const p = pattern();
     wave++;
     if (Run.phase >= 1 && wave % 5 === 0) { sandwich(); return; }
+    // Baskı unsurları (Sv.6+): her N dalgada bir hareketli geçit / sıkıştıran sütun / tepeden düşen küre
+    if (PRESS.length && wave % C.pressEvery === 0) { PRESS[pressIdx++ % PRESS.length](); return; }
     if (p === 0) { orb(); if (wave % 2 === 0 || chapter > 5) orb(); if (wave % 2 === 1) ringArc(); }
     else if (p === 1) { if (wave % 2) drone(); else flame(); if (chapter > 4 && wave % 3 === 0) drone(); if (wave % 3 === 0) ringArc(); }
     else if (p === 2) { if (wave % 2 === 0) gate(); else { orb(); if (wave % 4 === 1) ringArc(); } }
@@ -182,7 +217,8 @@ export function createSkyGame(W, H, opts = {}) {
   return {
     debug() {
       return { level: L, campaign, world: world.id, pattern: pattern(), patternName: LEVEL_BLUEPRINTS.sky.patterns[pattern()], bossPattern: campaign ? world.id - 1 : null,
-        bossName: campaign ? LEVEL_BLUEPRINTS.sky.bosses[world.id - 1] : null, targetDist: C.targetDist, bossHp: C.bossHp, hazardSpeed: Math.round(C.hazardSpeed), spawnEvery: +C.spawnEvery.toFixed(3), spawned: { ...spawned }, hearts: pl.hp };
+        bossName: campaign ? LEVEL_BLUEPRINTS.sky.bosses[world.id - 1] : null, targetDist: C.targetDist, gateGap: C.gateGap, gapLog: gapLog.slice(), press: PRESS.length, pressEvery: C.pressEvery,
+        minGap: Math.min(999, ...rects.filter((r) => r.kind !== 'flame').map((r) => r.gapH)), bossHp: C.bossHp, hazardSpeed: Math.round(C.hazardSpeed), spawnEvery: +C.spawnEvery.toFixed(3), spawned: { ...spawned }, hearts: pl.hp };
     },
     // Reklamla devam: can geri gelir, yakındaki engeller temizlenir, 2.5 sn dokunulmazlık
     revive() {
@@ -270,6 +306,7 @@ export function createSkyGame(W, H, opts = {}) {
       // Daire engeller (küre, dron, meteor, Boss mermisi)
       for (let i = hazards.length - 1; i >= 0; i--) {
         const hz = hazards[i];
+        if (hz.warn > 0) { hz.warn -= dt * k; if (hz.warn <= 0) hz.vy = 300 * world.phys.tempo; continue; }
         const px0 = hz.x;
         hz.x += hz.vx * dt * k;
         if (hz.kind === 'drone') hz.y = hz.baseY + Math.sin(t * 2.6 + hz.ph) * hz.amp;
@@ -302,6 +339,7 @@ export function createSkyGame(W, H, opts = {}) {
           rc.h = rc.maxH * (0.55 + 0.45 * Math.abs(Math.sin(t * 2.2 + rc.ph)));
           hit = circRect(pl.x, pl.y, pl.r - 4, rc.x, H - rc.h, rc.w, rc.h);
         } else {
+          if (rc.amp) { rc.gapY = rc.baseY + Math.sin(t * 1.1 + rc.ph) * rc.amp; if (rc.ring) rc.ring.y = rc.gapY + rc.gapH / 2; }
           hit = circRect(pl.x, pl.y, pl.r - 4, rc.x, 0, rc.w, rc.gapY) || circRect(pl.x, pl.y, pl.r - 4, rc.x, rc.gapY + rc.gapH, rc.w, H);
         }
         if (hit && !shielded()) { if (hurt()) return; }
@@ -419,6 +457,13 @@ export function createSkyGame(W, H, opts = {}) {
           g.translate(0, -top);
         } else {
           const seg = (y0, y1) => { g.fillStyle = Gfx.withAlpha(pal.c, 0.3); g.fillRect(rc.x - 3, y0, rc.w + 6, y1 - y0); g.fillStyle = '#e0f2fe'; g.fillRect(rc.x + rc.w / 2 - 1.5, y0, 3, y1 - y0); };
+          if (rc.kind === 'squeeze') {
+            // tavandan sarkan + tabandan yükselen taş sütunlar (baskı)
+            g.fillStyle = Gfx.withAlpha(pal.b, 0.85); Gfx.rrect(g, rc.x, -10, rc.w, rc.gapY + 10, 6); g.fill(); Gfx.rrect(g, rc.x, rc.gapY + rc.gapH, rc.w, h, 6); g.fill();
+            g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(rc.x + 4, 0, 3, rc.gapY - 4); g.fillRect(rc.x + 4, rc.gapY + rc.gapH + 4, 3, h);
+            g.fillStyle = '#ef4444'; g.fillRect(rc.x, rc.gapY - 4, rc.w, 4); g.fillRect(rc.x, rc.gapY + rc.gapH, rc.w, 4);
+            continue;
+          }
           seg(0, rc.gapY); seg(rc.gapY + rc.gapH, h);
           Gfx.rrect(g, rc.x - 5, rc.gapY - 8, rc.w + 10, 8, 3); g.fillStyle = '#334155'; g.fill();
           Gfx.rrect(g, rc.x - 5, rc.gapY + rc.gapH, rc.w + 10, 8, 3); g.fill();
@@ -426,6 +471,11 @@ export function createSkyGame(W, H, opts = {}) {
       }
       // Daire engeller
       for (const hz of hazards) {
+        if (hz.warn > 0) { // tepeden düşecek küre uyarısı
+          g.fillStyle = (Math.floor(t * 10) % 2) ? 'rgba(239,68,68,0.95)' : 'rgba(239,68,68,0.4)';
+          g.beginPath(); g.moveTo(hz.x - 10, 6); g.lineTo(hz.x + 10, 6); g.lineTo(hz.x, 22); g.closePath(); g.fill();
+          continue;
+        }
         if (hz.kind === 'meteor') {
           g.strokeStyle = 'rgba(255, 209, 102, 0.45)'; g.lineWidth = hz.r * 0.9; g.lineCap = 'round';
           g.beginPath(); g.moveTo(hz.x, hz.y); g.lineTo(hz.x - hz.vx * 0.12, hz.y - hz.vy * 0.12); g.stroke(); g.lineCap = 'butt';

@@ -9,6 +9,7 @@ import { Run } from '../core/run.js';
 import { getActiveHero, getActiveWeapon, progressQuest, state } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { finishGame } from '../ui/ui.js';
+import { arenaParams, arenaXpNeed } from '../config/difficulty.js';
 import { castShadowTop, createDepth } from '../core/depth.js';
 import { drawSkin, skinFor } from '../core/skinfx.js';
 
@@ -64,13 +65,18 @@ export function createSurvivorGame(W, H, opts = {}) {
     pillars.push({ x, y, r }); i++;
   }
 
-  // ---- Zorluk ----
+  // ---- Zorluk (v1.9.0: config/difficulty.js eğrisi) ----
   let lvlEff = L;                                   // Sonsuz Modda zamanla artar
   const tempoOf = () => world.phys.tempo;
-  const hpScale = () => 1 + (lvlEff - 1) * 0.045;
+  const DP = () => arenaParams(lvlEff);
+  let D = DP();
+  const hpScale = () => D.hpScale;
   const unlockedTypes = () => Object.keys(SURVIVOR_ENEMIES).filter((k) => lvlEff >= LEVEL_BLUEPRINTS.arena.enemies[k].unlock);
   const waveDur = campaign ? bp.waveTime : Infinity;
-  const killGoal = campaign ? 35 + L * 3 : Infinity;
+  const killGoal = campaign ? D.killGoal : Infinity;
+  // Elit Muhafız (mini-boss): her 3 seviyede bir dalganın %45 / %75'inde; yenilince XP kristali + altın
+  const eliteAt = campaign ? (D.elites >= 2 ? [0.45, 0.75] : D.elites === 1 ? [0.5] : []) : [];
+  let eliteIdx = 0, eliteGold = 0, elitesKilled = 0, elitesSpawned = 0, bannerElite = false;
 
   // ---- Kahraman ----
   const pl = { x: AW / 2, y: AH / 2, r: 17, hp: 100 + (campaign ? L * 2 : 0), maxHp: 100 + (campaign ? L * 2 : 0), inv: 0, face: 1, vx: 0, vy: 0 };
@@ -83,7 +89,7 @@ export function createSurvivorGame(W, H, opts = {}) {
   const magnetR = () => 72 * (1 + 0.6 * up.magnet) * Run.magnetMul; // harita kartı + Mıknatıs güçlendirmesi
   // İleri bölümlerde sefer birkaç başlangıç gücüyle açılır (her 8 seviyede +1 seçim)
   let xp = 0, plvl = 1, pendingUps = campaign ? Math.floor((L - 1) / 8) : 0, paused = false, choices = [];
-  const xpNeed = () => 5 + plvl * 4;
+  const xpNeed = () => arenaXpNeed(plvl);   // v1.9.0: x1.28 / seviye (eski 5 + 4n)
 
   // ---- Sabit havuzlar (GC yok) ----
   const pool = (n) => Array.from({ length: n }, () => ({ active: false }));
@@ -155,8 +161,11 @@ export function createSurvivorGame(W, H, opts = {}) {
       y = Math.max(T.r, Math.min(AH - T.r, pl.y + Math.sin(a) * d));
       if (Math.hypot(x - pl.x, y - pl.y) > 170) break;
     }
-    const hp = T.hp * hpScale();
-    Object.assign(e, { type, x, y, r: T.r, hp, maxHp: hp, spd: T.spd * tempoOf() * (1 + Math.min(0.25, lvlEff * 0.005)), dmg: Math.round(T.dmg * (1 + lvlEff * 0.008)), xp: T.xp, col: T.col, flash: 0, shotT: 1 + Math.random() * 1.5, fuse: 0, orbCd: 0, mini: false });
+    // Elit varyant (Sv.4+): daha dayanıklı, iri, altın halkalı; 4x XP
+    const elite = D.eliteP > 0 && Math.random() < D.eliteP;
+    const hp = T.hp * hpScale() * (elite ? 2.2 : 1);
+    Object.assign(e, { type, x, y, r: T.r * (elite ? 1.25 : 1), hp, maxHp: hp, spd: T.spd * tempoOf() * D.spdMul, dmg: Math.round(T.dmg * D.dmgMul * (elite ? 1.3 : 1)), xp: T.xp * (elite ? 4 : 1), col: T.col, flash: 0, shotT: 1 + Math.random() * 1.5, fuse: 0, orbCd: 0, mini: false, elite });
+    if (elite) spawnedTypes.elite = (spawnedTypes.elite || 0) + 1;
     spawnedTypes[type] = (spawnedTypes[type] || 0) + 1;
     return e;
   }
@@ -200,16 +209,16 @@ export function createSurvivorGame(W, H, opts = {}) {
   function spawnBoss(mini = false) {
     const mega = campaign && bp.mega && !mini;
     const pattern = campaign ? bp.bossPattern : Math.floor(t / 60) % 5;
-    const hp = mini ? (160 + lvlEff * 25) : (260 + L * 40) * (mega ? 1.6 : 1);
+    const hp = mini ? (campaign ? D.eliteHp : 160 + lvlEff * 25) : D.bossHp * (mega ? 1.6 : 1);
     const a = Math.random() * Math.PI * 2, d = Math.max(W, H) * 0.5;
     const b = {
       x: Math.max(60, Math.min(AW - 60, pl.x + Math.cos(a) * d)), y: Math.max(60, Math.min(AH - 60, pl.y + Math.sin(a) * d)),
       r: mega ? 50 : mini ? 32 : 40, hp, maxHp: hp, spd: 52 * tempoOf(), pattern, mega, mini, phase2: false,
       shotT: 1.6, ringT: 3.2, spinA: 0, chargeT: 3, charging: 0, tele: 0, cdx: 0, cdy: 0, flash: 0,
-      name: `${mega ? '👑 MEGA BOSS' : mini ? '⚡ Ara Boss' : '💀 DEV BOSS'}: ${bossCard.name}`,
+      name: `${mega ? '👑 MEGA BOSS' : mini ? (campaign ? '🛡️ Elit Muhafız' : '⚡ Ara Boss') : '💀 DEV BOSS'}: ${bossCard.name}`,
       dmg: Math.round(16 + lvlEff * 0.4)
     };
-    if (mini) { miniBosses.push(b); } else { boss = b; bossBanner = 1.6; }
+    if (mini) { miniBosses.push(b); } else { boss = b; bossBanner = 1.6; bannerElite = false; }
     AudioManager.sfx('ulti');
     addShake(6);
   }
@@ -340,9 +349,9 @@ export function createSurvivorGame(W, H, opts = {}) {
       const hpFrac = Math.max(0, pl.hp) / pl.maxHp;
       const stars = hpFrac > 0.6 ? 3 : hpFrac > 0.3 ? 2 : 1;
       finishGame(true, score + L * 40 + Math.round(hpFrac * 300), 'Siber Hayatta Kalma',
-        `${boss ? boss.name : 'Boss'} yok edildi! ${kills} düşman${bp.mega ? ' (2x altın)' : ''}`, { stars, goldMult: bp.mega ? 2 : 1 });
+        `${boss ? boss.name : 'Boss'} yok edildi! ${kills} düşman${elitesKilled ? ` • 🛡️ ${elitesKilled} elit` : ''}${bp.mega ? ' (2x altın)' : ''}`, { stars, goldMult: bp.mega ? 2 : 1, goldBonus: eliteGold });
     } else if (campaign) {
-      finishGame(false, score, 'Siber Hayatta Kalma', `Siber sürü seni alt etti • ${kills} düşman`);
+      finishGame(false, score, 'Siber Hayatta Kalma', `Siber sürü seni alt etti • ${kills} düşman`, { goldBonus: eliteGold });
     } else {
       const mm = Math.floor(t / 60), ss = String(Math.floor(t % 60)).padStart(2, '0');
       finishGame(false, score + Math.floor(t) * 5, 'Sonsuz Hayatta Kalma', `${mm}:${ss} hayatta kaldın • ${kills} düşman`);
@@ -352,7 +361,7 @@ export function createSurvivorGame(W, H, opts = {}) {
   return {
     ownParticles: true, // parçacıklar kamera dönüşümü içinde çizilir
     debug() {
-      return { level: L, campaign, world: world.id, waveTime: waveDur, killGoal, enemies: unlockedTypes(), pillars: pillars.length,
+      return { level: L, campaign, world: world.id, waveTime: waveDur, killGoal, xpNeed: xpNeed(), elites: eliteAt.length, elitesSpawned, elitesKilled, eliteGold, eliteHp: D.eliteHp, hpScale: +D.hpScale.toFixed(3), bossHp: D.bossHp, enemies: unlockedTypes(), pillars: pillars.length,
         bossPattern: campaign ? bp.bossPattern : null, mega: campaign ? !!bp.mega : false, AW, AH, kills, t: +t.toFixed(2),
         hp: Math.round(pl.hp), maxHp: pl.maxHp, x: Math.round(pl.x), y: Math.round(pl.y), xp, plvl, paused, up: { ...up },
         boss: boss ? { hp: Math.round(boss.hp), maxHp: Math.round(boss.maxHp), name: boss.name, pattern: boss.pattern } : null,
@@ -366,6 +375,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       for (const b of ebullets) b.active = false;
     },
     __god(on = true) { god = on; },
+    __killElites() { for (const b of miniBosses) b.hp = 0; return miniBosses.length; },
     __hpInfo() { return [pl.hp, pl.maxHp]; },
     /** v1.6.1 🎬 Süper Başlangıç: 6 sn %40 hızlı hareket (kalkan adui'den) */
     superStart() { superT = 6; return true; },
@@ -393,7 +403,8 @@ export function createSurvivorGame(W, H, opts = {}) {
 
       // Sonsuz Mod: zorluk ve dünya zamanla döner, her 60 sn'de bir Ara Boss
       if (!campaign) {
-        lvlEff = Math.min(50, 1 + Math.floor(t / 12));
+        const le = Math.min(50, 1 + Math.floor(t / 12));
+        if (le !== lvlEff) { lvlEff = le; D = DP(); }
         const w2 = worldOf(lvlEff);
         if (w2 !== world) { world = w2; pal = world.pal; }
         if (t >= nextMiniBoss) { nextMiniBoss += 60; spawnBoss(true); }
@@ -422,13 +433,17 @@ export function createSurvivorGame(W, H, opts = {}) {
       // ---- Dalga / Boss ----
       if (!boss) {
         waveT += dt;
+        // Elit Muhafız zamanı (dalga ilerlemesine göre)
+        if (eliteIdx < eliteAt.length && Math.max(waveT / waveDur, kills / killGoal) >= eliteAt[eliteIdx]) {
+          eliteIdx++; elitesSpawned++; spawnBoss(true); bossBanner = 1.2; bannerElite = true;
+        }
         if (campaign && (waveT >= waveDur || kills >= killGoal)) spawnBoss();
       }
       spawnT -= dt * k * (Run.fever ? 1.6 : 1); // tempo + ateş dalgasında yoğun akış
       if (spawnT <= 0) {
         const prog = campaign ? Math.min(1, waveT / waveDur) : Math.min(1, t / 300);
-        spawnT = Math.max(0.3, (1.0 - lvlEff * 0.006) * (1 - 0.3 * prog)) / tempoOf() * (boss ? 2.5 : 1);
-        const group = 1 + (Math.random() < 0.15 + lvlEff * 0.006 ? 1 : 0) + (lvlEff > 25 && Math.random() < 0.12 ? 1 : 0);
+        spawnT = Math.max(D.spawnMin, D.spawnBase * (1 - D.spawnProg * prog)) / tempoOf() * (boss ? 2.5 : 1);
+        const group = 1 + (Math.random() < D.groupP ? 1 : 0) + (lvlEff > 20 && Math.random() < 0.14 ? 1 : 0);
         for (let i = 0; i < group; i++) spawnEnemy(pickType());
       }
 
@@ -518,7 +533,9 @@ export function createSurvivorGame(W, H, opts = {}) {
         const b = miniBosses[i];
         if (b.hp > 0) continue;
         miniBosses.splice(i, 1); kills++; questKills++;
-        { const [sx, sy] = scr(b.x, b.y); score += Run.award(500, sx, sy - b.r); Juice.hitstop(42); Juice.burst(sx, sy, '#ffd166', 14, 240); }
+        if (campaign) { elitesKilled++; eliteGold += D.eliteGold; }
+        { const [sx, sy] = scr(b.x, b.y); score += Run.award(500, sx, sy - b.r); Juice.hitstop(42); Juice.burst(sx, sy, '#ffd166', 14, 240);
+          if (campaign) Juice.text(sx, sy - b.r - 22, `🛡️ ELİT! +${D.eliteGold} 🪙`, { color: '#ffd166', size: 15, force: true }); }
         Run.spawnPickup(b.x, b.y, SV_POWERS[powerIdx++ % SV_POWERS.length], 16);
         ParticlePool.burst(b.x, b.y, '#ffd166', 30, 320, 0); addShake(8);
         for (let k = 0; k < 6; k++) { const g = take(gems); if (g) Object.assign(g, { x: b.x + (Math.random() - 0.5) * 60, y: b.y + (Math.random() - 0.5) * 60, v: 4, homing: false, sp: 0 }); }
@@ -656,6 +673,7 @@ export function createSurvivorGame(W, H, opts = {}) {
           g.beginPath(); g.arc(e.x + Math.cos(a) * 4 - 4, e.y + Math.sin(a) * 4 - 2, 2.6, 0, Gfx.TAU); g.arc(e.x + Math.cos(a) * 4 + 4, e.y + Math.sin(a) * 4 - 2, 2.6, 0, Gfx.TAU); g.fill();
         }
         if (e.type === 'tank' && e.hp < e.maxHp) Gfx.bar(g, e.x - 18, e.y - e.r - 9, 36, 4, e.hp / e.maxHp, '#f97316', '#facc15');
+        if (e.elite) { g.lineWidth = 2.5; g.strokeStyle = '#ffd166'; g.beginPath(); g.arc(e.x, e.y, e.r + 5 + Math.sin(t * 8) * 1.5, 0, Gfx.TAU); g.stroke(); }
       }
       // Bosslar
       for (const b of [boss, ...miniBosses]) {
@@ -733,7 +751,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       Gfx.bar(g, 12, 12, bw, 12, pl.hp / pl.maxHp, '#00f5d4', '#22d3ee');
       Gfx.bar(g, 12, 28, bw, 7, xp / xpNeed(), '#a855f7', '#ffd166');
       g.font = '900 10px Outfit'; g.fillStyle = '#ffffff';
-      g.fillText(`Güç ${plvl}`, 16 + bw, 35);
+      g.fillText(`Güç ${plvl} • ${Math.max(0, Math.ceil(xpNeed() - xp))} XP`, 16 + bw, 35);
       if (boss) {
         const bbw = Math.min(w - 24, 320), bx = (w - bbw) / 2, by = 46;
         Gfx.bar(g, bx, by, bbw, 12, boss.hp / boss.maxHp, boss.phase2 ? '#ef4444' : '#ff2e93', boss.phase2 ? '#f97316' : '#ffd166');
@@ -751,7 +769,7 @@ export function createSurvivorGame(W, H, opts = {}) {
         const bh = 46, by = h * 0.4;
         g.fillStyle = 'rgba(127, 29, 29, 0.85)'; g.fillRect(0, by, w, bh);
         g.fillStyle = '#ffd166'; g.font = '900 20px Space Grotesk'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(boss && boss.mega ? '⚠️ MEGA BOSS GELİYOR!' : '⚠️ BOSS GELİYOR!', w / 2, by + bh / 2);
+        g.fillText(bannerElite ? '🛡️ ELİT MUHAFIZ GELDİ!' : boss && boss.mega ? '⚠️ MEGA BOSS GELİYOR!' : '⚠️ BOSS GELİYOR!', w / 2, by + bh / 2);
         g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.globalAlpha = 1;
       }
     }

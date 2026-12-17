@@ -20,6 +20,7 @@ import { goldBoostMul } from '../core/rewards.js';
 import { leaveGameFs } from './fullscreen.js';
 import { refreshBoostChip, showBoostNote } from './rewardui.js';
 import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
+import { heroXpNeed, levelGold } from '../config/difficulty.js';
 
 /* =========================================================================
    2. ANIMATED STARFIELD BACKGROUND (PAUSES DURING GAMEPLAY)
@@ -518,7 +519,9 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   const boostMul = goldBoostMul(); // v1.6.0: ⚡ 15 dk 2x Altın Çarpanı (reklam bonusu)
   const goldMult = (extra.goldMult || 1) * (getLoadout().coinMul || 1) * boostMul; // harita kartı: altın çarpanı
   // goldBonus: turda toplanan altınlar (Apex Climb) — altın çarpanından geçer, 2x reklam ödülüne dahildir
-  const goldEarn = Math.round((Math.max(10, Math.round(score / 18) + (won ? 25 : 8)) + (extra.goldBonus || 0)) * goldMult) + championBonus;
+  // v1.9.0: kazanılan seviyenin tamamlama ödülü kademeli artar (12 x 1.3^((Sv-1)/5), Boss x2) — altın çarpanından geçer
+  const lvGold = levelRun && won ? levelGold(level, isBossLevel(level)) : 0;
+  const goldEarn = Math.round((Math.max(10, Math.round(score / 18) + (won ? 25 : 8)) + (extra.goldBonus || 0) + lvGold) * goldMult) + championBonus;
   const xpEarn = Math.max(15, Math.round(score / 12) + (won ? 35 : 12)) + (championBonus ? 300 : 0);
   state.gold += goldEarn;
   state.rankXp += xpEarn;
@@ -527,7 +530,7 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   let leveledUp = false;
   if (hero) {
     hero.xp = (hero.xp || 0) + xpEarn;
-    const need = (hero.lvl || 1) * 100;
+    const need = heroXpNeed(hero.lvl || 1); // v1.9.0: x1.3 / seviye (eski lvl*100)
     if (hero.xp >= need) {
       hero.xp -= need;
       hero.lvl = (hero.lvl || 1) + 1;
@@ -551,9 +554,11 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   document.getElementById('rewXp').textContent = `+${xpEarn}`;
   if (hero) {
     document.getElementById('rewHeroName').textContent = hero.name;
-    document.getElementById('rewHeroLvl').textContent = `Seviye ${hero.lvl || 1}`;
-    const pct = Math.min(100, Math.round(((hero.xp || 0) / ((hero.lvl || 1) * 100)) * 100));
+    const needNow = heroXpNeed(hero.lvl || 1);
+    const pct = Math.min(100, Math.round(((hero.xp || 0) / needNow) * 100));
     document.getElementById('rewXpBar').style.width = `${pct}%`;
+    // sonraki kahraman seviyesine kalan XP (sade geri bildirim)
+    document.getElementById('rewHeroLvl').textContent = `Seviye ${hero.lvl || 1} • ${Math.max(0, needNow - (hero.xp || 0))} XP kaldı`;
   }
   document.getElementById('rewLevelUpNote').classList.toggle('hidden', !leveledUp);
   const pt = document.getElementById('rewPlayerTitle'); // kuşanılan unvan (Ödül Yolu)
@@ -573,6 +578,7 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   } else if (levelRun) {
     document.getElementById('rewTitle').textContent = won ? `SV. ${level} TAMAMLANDI!` : `SV. ${level} BAŞARISIZ`;
     if (unlocked) document.getElementById('rewSub').textContent = `${subtitle || ''} Sv. ${level + 1} açıldı!`.trim();
+    if (won && lvGold) document.getElementById('rewSub').textContent += ` • 🏅 Seviye ödülü +${Math.round(lvGold * goldMult)} 🪙`;
   }
   // Bitiş ekranı: seviye kazanıldıysa öne çıkan "Sonraki Seviye", her durumda Tekrar Oyna / Sonraki Oyun / Menü
   const mainBtn = document.getElementById('rewMainBtn');

@@ -4,6 +4,7 @@
  * Araç verisi saf veridir; fizik js/games/apex.js'te, arayüz js/ui/garage.js'te.
  */
 import { state } from '../core/state.js';
+import { APEX_DIFF } from './difficulty.js';
 
 export const PX_PER_M = 32;
 export const APEX_UPG_MAX = 5;
@@ -20,21 +21,23 @@ export const APEX_UPGRADES = [
 export const UPG_IDS = APEX_UPGRADES.map((u) => u.id);
 export const TIRE_SIZE_STEP = 0.07;
 
-/* v1.7.0 Etaplar: uzunluk (m), arazi genliği, zemin tutuşu ve yerçekimi çarpanı, tema renkleri, dekor ve hava. */
+/* v1.7.0 Etaplar: uzunluk (m), arazi genliği, zemin tutuşu ve yerçekimi çarpanı, tema renkleri, dekor ve hava.
+   v1.9.0 zorluk (config/difficulty.js APEX_DIFF): yokuş genliği, ardışık çukur/tümsek ritmi (rhythm), kayganlık, yakıt
+   tüketimi (burn) ve bitirme altını etaptan etaba belirgin artar. */
 export const APEX_STAGES = [
-  { id: 1, key: 'valley', name: 'Yeşil Vadi', icon: '🌳', len: 650, amp: 0.55, mu: 1, grav: 1, gold: 250,
+  { id: 1, key: 'valley', name: 'Yeşil Vadi', icon: '🌳', len: 650, amp: APEX_DIFF[1].amp, rhythm: APEX_DIFF[1].rhythm, burn: APEX_DIFF[1].burn, mu: APEX_DIFF[1].mu, grav: 1, gold: APEX_DIFF[1].gold,
     sky: ['#0ea5e9', '#7dd3fc', '#fde68a'], far: ['#64748b', '#475569'], caps: '#f1f5f9', mid: 'trees', midCol: ['#14532d', '#166534', '#15803d'],
     dirt: ['#7c4a21', '#5b3412', '#8b5a2b', '#a16207'], top: ['#16a34a', '#4ade80'], deco: 'tree', weather: null },
-  { id: 2, key: 'canyon', name: 'Çöl Kanyonu', icon: '🌵', len: 850, amp: 0.7, mu: 0.97, grav: 1, gold: 350,
+  { id: 2, key: 'canyon', name: 'Çöl Kanyonu', icon: '🌵', len: 850, amp: APEX_DIFF[2].amp, rhythm: APEX_DIFF[2].rhythm, burn: APEX_DIFF[2].burn, mu: APEX_DIFF[2].mu, grav: 1, gold: APEX_DIFF[2].gold,
     sky: ['#f59e0b', '#fcd34d', '#fef3c7'], far: ['#c2410c', '#9a3412'], caps: null, mid: 'mesa', midCol: ['#b45309', '#d97706', '#92400e'],
     dirt: ['#c08446', '#a86b34', '#d6a266', '#8f5a2a'], top: ['#e9b872', '#fcd9a5'], deco: 'cactus', weather: null },
-  { id: 3, key: 'snow', name: 'Karlı Dağ', icon: '🏔️', len: 1050, amp: 0.85, mu: 0.78, grav: 1, gold: 450,
+  { id: 3, key: 'snow', name: 'Karlı Dağ', icon: '🏔️', len: 1050, amp: APEX_DIFF[3].amp, rhythm: APEX_DIFF[3].rhythm, burn: APEX_DIFF[3].burn, mu: APEX_DIFF[3].mu, grav: 1, gold: APEX_DIFF[3].gold,
     sky: ['#64748b', '#cbd5e1', '#f1f5f9'], far: ['#94a3b8', '#64748b'], caps: '#ffffff', mid: 'pines', midCol: ['#1e3a2f', '#14532d', '#e2e8f0'],
     dirt: ['#64748b', '#475569', '#94a3b8', '#7dd3fc'], top: ['#e2e8f0', '#ffffff'], deco: 'pine', weather: 'snow' },
-  { id: 4, key: 'volcano', name: 'Volkanik Geçit', icon: '🌋', len: 1250, amp: 1, mu: 1.02, grav: 1, gold: 600,
+  { id: 4, key: 'volcano', name: 'Volkanik Geçit', icon: '🌋', len: 1250, amp: APEX_DIFF[4].amp, rhythm: APEX_DIFF[4].rhythm, burn: APEX_DIFF[4].burn, mu: APEX_DIFF[4].mu, grav: 1, gold: APEX_DIFF[4].gold,
     sky: ['#1c0a0a', '#7f1d1d', '#f97316'], far: ['#292524', '#1c1917'], caps: '#f97316', mid: 'spires', midCol: ['#0c0a09', '#292524', '#ea580c'],
     dirt: ['#292524', '#1c1917', '#44403c', '#7f1d1d'], top: ['#b91c1c', '#fb923c'], deco: 'rock', weather: 'embers' },
-  { id: 5, key: 'moon', name: 'Gece Otoyolu / Ay', icon: '🌙', len: 1500, amp: 0.95, mu: 1, grav: 0.72, gold: 800,
+  { id: 5, key: 'moon', name: 'Gece Otoyolu / Ay', icon: '🌙', len: 1500, amp: APEX_DIFF[5].amp, rhythm: APEX_DIFF[5].rhythm, burn: APEX_DIFF[5].burn, mu: APEX_DIFF[5].mu, grav: 0.72, gold: APEX_DIFF[5].gold,
     sky: ['#020617', '#1e1b4b', '#312e81'], far: ['#334155', '#1e293b'], caps: null, mid: 'city', midCol: ['#0f172a', '#1e1b4b', '#f0abfc'],
     dirt: ['#4b5563', '#374151', '#6b7280', '#1f2937'], top: ['#6366f1', '#a5b4fc'], deco: 'lamp', weather: 'stars' }
 ];
@@ -285,7 +288,8 @@ export function recordStageClear(id, { fuelFrac = 0, time = 999, flips = 0 } = {
 }
 /** Yakıt bidonu temel aralığı (m): araç deposu ve etaba göre ~145–195 m. */
 export function fuelGapM(fuelCap, stageId) {
-  return Math.max(145, Math.min(195, 145 + (fuelCap - 40) * 1.6 + (Number(stageId) - 1) * 6));
+  // v1.9.0: ileri etaplarda bidonlar daha seyrek (yakıt gerilimi), bant aynı: 145–195 m
+  return Math.max(145, Math.min(195, 145 + (fuelCap - 40) * 1.3 + (Number(stageId) - 1) * 11));
 }
 
 /** v1.7.0: son Apex turunun sonucu ('finish' | 'crash' | 'flip' | 'fuel') — tur sonu ekranı ("↻ Tekrar Başla") için. */
