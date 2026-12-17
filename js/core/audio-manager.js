@@ -42,6 +42,8 @@ export const AudioManager = {
   enterMenu() { ensureConfigured(); SoundEngine.enterContext('menu', 'lobby'); },
   /** Kısa ses efekti; Efektler kapalıysa hiçbir şey çalmaz. opts.pitch: kombo için ton çarpanı. */
   sfx(name, opts) { ensureConfigured(); if (prefs.sfx) SoundEngine.sfx(name, opts); },
+  /** v1.8.0: prosedürel sürekli sesler için efekt veri yolu (Efektler kapalı / reklam / arka plan: null). */
+  sfxBus() { ensureConfigured(); return prefs.sfx && !adHeld && !document.hidden ? SoundEngine.bus() : null; },
   /** Boss / Fever anında müziğin yoğunluğu. */
   setIntensity(v) { SoundEngine.setIntensity(v); },
 

@@ -795,8 +795,13 @@ export const SoundEngine = (() => {
       killedSessions, duckCount };
   }
 
+  /** v1.8.0: sürekli sesler (Apex motor sesi) için efekt veri yolu. Efektler kapalı / arka planda ise null. */
+  function bus() {
+    if (!sfxEnabled || !ctx || !sfxGain || lifecyclePaused || sfxVol <= 0.01 || ctx.state !== 'running') return null;
+    return { ctx, out: sfxGain, noise: noiseBuffer };
+  }
   return { init, setTrack, setJukebox, setIntensity, enterContext, toggleMusic, toggleReverb, setMusicVol, setSfxVol, sfx, updateAudioUI,
-    configure, suspendAll, resumeAll, getState };
+    configure, suspendAll, resumeAll, getState, bus };
 })();
 // İlk etkileşimde ses bağlamının açılması core/audio-manager.js içindedir (tercihler önce uygulanır).
 export function setAudioMixerOpen(open) {
