@@ -3,7 +3,7 @@
  */
 import { LEVEL_BLUEPRINTS, WORLDS, clampLevel, getBlueprint, levelRng, worldOf } from '../config/worlds.js';
 import { AudioManager } from '../core/audio-manager.js';
-import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, stickVector } from '../core/engine.js';
+import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, stickVector, uiInsets } from '../core/engine.js';
 import { Juice, prefersReducedMotion } from '../core/juice.js';
 import { Run } from '../core/run.js';
 import { getActiveHero, getActiveWeapon, progressQuest, state } from '../core/state.js';
@@ -725,7 +725,10 @@ export function createSurvivorGame(W, H, opts = {}) {
       g.restore();
 
       Gfx.ambient(g, w, h, world.fx, t);
-      // ---- HUD (ekran koordinatı) ----
+      // ---- HUD (ekran koordinatı; v1.7.0 tam ekranda yüzen DOM HUD'un altına kayar) ----
+      const hudOff = uiInsets.top;
+      if (hudOff) { g.save(); g.translate(0, hudOff); }
+      Run.hudTop = hudOff + 34; // ortak güç çipleri can/XP çubuklarının altında
       const bw = Math.min(170, w * 0.42);
       Gfx.bar(g, 12, 12, bw, 12, pl.hp / pl.maxHp, '#00f5d4', '#22d3ee');
       Gfx.bar(g, 12, 28, bw, 7, xp / xpNeed(), '#a855f7', '#ffd166');
@@ -742,6 +745,7 @@ export function createSurvivorGame(W, H, opts = {}) {
         g.font = '900 10px Outfit'; g.textAlign = 'right'; g.fillStyle = '#ffffff';
         g.fillText(`Boss'a ${Math.max(0, Math.ceil(waveDur - waveT))} sn`, w - 12, 34); g.textAlign = 'left';
       }
+      if (hudOff) g.restore();
       if (bossBanner > 0) {
         g.globalAlpha = Math.min(1, bossBanner * 2);
         const bh = 46, by = h * 0.4;

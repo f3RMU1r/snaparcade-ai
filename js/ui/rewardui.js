@@ -32,6 +32,8 @@ export function bonusCardHTML(b, label = '🎁 BONUS ÖDÜL') {
 
 /* ---- Tur sonu bonusu (2x reklam ödülüyle birlikte) ---- */
 export function resetRoundBonus() {
+  const st = $('rewStage');
+  if (st) { st.innerHTML = ''; st.classList.add('hidden'); }
   const el = $('rewBonus');
   if (el) { el.innerHTML = ''; el.classList.add('hidden'); }
   const bl = $('rewBoostNote');
@@ -285,3 +287,29 @@ export async function wheelSpin(mode = 'free') {
 }
 export const WHEEL_SPIN_MS = 3600;
 export const __wheelState = () => ({ rot: wheelRot, spinning, last: lastSpin });
+
+/* ================= v1.7.0 Apex etap tamamlandı ekranı ================= */
+const CONF_COLS = ['#f43f5e', '#facc15', '#22d3ee', '#a3e635', '#f472b6', '#ffffff'];
+/** Tur sonu ekranına konfeti + 3 yıldız hedefi + tamamlama altını + yeni etap kilidi. (Yalnız transform/opacity animasyonu.) */
+export function showStageClear(r) {
+  const el = $('rewStage');
+  if (!el || !r || !r.stage) return;
+  const st = r.stage, m = r.mask || 1;
+  const par = Math.round(st.len / 14);
+  const goal = (ok, txt) => `<li class="${ok ? 'text-emerald-200' : 'text-slate-400'}">${ok ? '⭐' : '☆'} ${txt}</li>`;
+  const conf = Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${CONF_COLS[i % CONF_COLS.length]};animation-delay:${(i % 9) * 0.07}s;--dx:${((i * 53) % 60) - 30}px"></i>`).join('');
+  el.innerHTML = `<div class="confetti" aria-hidden="true">${conf}</div>
+    <div class="stage-clear">
+      <div class="text-[11px] font-black tracking-wider text-lime-300">🏁 ETAP ${st.id} TAMAMLANDI • ${st.icon} ${st.name}</div>
+      <div class="text-3xl leading-none my-1 tracking-widest" data-stars="${r.stars}">${'⭐'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div>
+      <ul class="text-[11px] font-bold text-left inline-block space-y-0.5">
+        ${goal(m & 1, 'Etabı bitir')}
+        ${goal(m & 2, `Depo ≥ %40 ya da süre ≤ ${par} sn <span class="opacity-70">(${Math.round((r.fuelFrac || 0) * 100)}% • ${Math.round(r.time || 0)} sn)</span>`)}
+        ${goal(m & 4, `Takla kombosu <span class="opacity-70">(${r.flips || 0} takla)</span>`)}
+      </ul>
+      <div class="text-[12px] font-black text-amber-200 mt-1">🪙 +${fmt(r.gold)} tamamlama altını${r.first ? ' (ilk kez!)' : ''}${r.newStars ? ` • +${r.newStars} yeni ⭐` : ''}</div>
+      ${r.unlocked ? `<div class="mt-1.5 text-[12px] font-black text-white">🔓 Yeni etap açıldı: ${r.unlocked.icon} ${r.unlocked.name} (${r.unlocked.len} m)</div>
+        <button data-action="playApexStage" data-args='[${r.unlocked.id}]' class="arcade-btn btn-3d mt-2 w-full py-2.5 rounded-2xl bg-gradient-to-r from-lime-300 to-amber-400 text-slate-950 font-black text-sm">▶ Sonraki Etap: ${r.unlocked.icon} ${r.unlocked.name}</button>` : ''}
+    </div>`;
+  el.classList.remove('hidden');
+}

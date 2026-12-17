@@ -226,6 +226,9 @@ function makeRun() {
     /** Ortak tuval HUD'u: etkin güçlendirmeler (kalan süre çubuğu), kalkan sayısı, kombo ve ateş dalgası. */
     drawHud(g, w) {
       api.hudX = w / 2;
+      // v1.7.0 tam ekran: yüzen DOM HUD'un altına kayar (api.hudTop: motorun ölçtüğü üst pay)
+      const off = Math.max(0, (api.hudTop || 0) + 6 - 50);
+      if (off) { g.save(); g.translate(0, off); }
       let y = 50;
       const chip = (icon, txt, col, frac) => {
         g.fillStyle = 'rgba(8, 12, 28, 0.72)';
@@ -256,6 +259,7 @@ function makeRun() {
         g.strokeText(txt, w / 2, 84); g.fillStyle = '#fb923c'; g.fillText(txt, w / 2, 84);
       }
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      if (off) g.restore();
     },
     onFever: null,
     debug() {

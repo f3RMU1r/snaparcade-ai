@@ -9,9 +9,10 @@ import { loadState, state } from './core/state.js';
 import { initBackButton } from './core/android.js';
 import { applyTheme } from './core/economy.js';
 import { initAds } from './core/ads.js';
-import { acceptContinue, claimDailyCapsule, declineContinue, doubleGold, initAdUI, openPrivacyPrefs, superStartTap } from './ui/adui.js';
+import { initFullscreen } from './ui/fullscreen.js';
+import { acceptContinue, claimDailyCapsule, declineContinue, doubleGold, initAdUI, openPrivacyPrefs, quickRestart, superStartTap } from './ui/adui.js';
 import { buyCapsule, buyTheme, buyUpgrade, claimRoad, closeCapsule, closeRoad, closeShop, equipRevealed, equipTheme, equipTitle, goCollection, openRoad, openShop, shopTab, upgradeCard } from './ui/shop.js';
-import { closeGarage, garageCoupon, garageDrive, garagePaint, garageSelect, garageTestDrive, garageUnlock, garageUpgrade, garageView, openGarage } from './ui/garage.js';
+import { closeGarage, garageCoupon, garageDrive, garagePaint, garageSelect, garageTestDrive, garageUnlock, garageUpgrade, garageView, openGarage, playApexStage, selectApexStage } from './ui/garage.js';
 import { buyPaintLook, buySkin, closePity, equipPaintLook, equipSkin, topUp, wheelSpin } from './ui/rewardui.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
@@ -29,6 +30,7 @@ window.onload = async function () {
   AudioManager.refreshUI();
   initBackButton(); // Android geri tuşu (Capacitor App eklentisi veya geçmiş yedeği)
   initAdUI();
+  initFullscreen(); // v1.7.0: 5 oyun tam ekran
   // Reklam + UMP onayı: açılışı/onboarding'i bloklamadan, arayüz oturduktan sonra (tarayıcıda sessizce devre dışı)
   setTimeout(() => { initAds().catch(() => {}); }, 1500);
 };
@@ -51,6 +53,8 @@ const ACTIONS = {
   garageCoupon, garagePaint, buySkin, equipSkin, buyPaintLook, equipPaintLook,
   // v1.6.1 test sürüşü, İzle & Tamamla, çark, garanti ödül, Süper Başlangıç
   garageTestDrive, topUp, wheelSpin, closePity, superStartTap,
+  // v1.7.0 etap seçimi + hızlı yeniden başlama
+  selectApexStage, playApexStage, quickRestart,
   openLastLevelMap,
   pauseGame,
   playNextGame,

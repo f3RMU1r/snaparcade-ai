@@ -367,3 +367,33 @@ body .to-\[\#ffd166\] { --tw-gradient-to: var(--neon-amber) var(--tw-gradient-to
 .super-start .super-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #1e0b3a; transform-origin: left center; transform: scaleX(1); }
 .super-start.counting .super-bar { transform: scaleX(0); transition: transform 7s linear; }
 @keyframes superIn { from { opacity: 0; transform: translateY(-6px) scale(.95); } to { opacity: 1; transform: none; } }
+
+/* ======================= v1.7.0 TAM EKRAN OYUN (5 oyun) =======================
+   Oyun alanı 100vw x 100dvh; üst menü / alt gezinme / boşluklar gizli. Çentik payı yalnız yüzen HUD'da
+   (tuvaldeki HUD ve pedallar engine.uiInsets ile kayar). */
+body.game-fs { overflow: hidden; overscroll-behavior: none; }
+body.game-fs > header, body.game-fs #bottomBar { display: none !important; }
+body.game-fs main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+body.game-fs #viewGame { position: fixed; inset: 0; z-index: 30; width: 100vw; height: 100vh; margin: 0; background: #070914; }
+@supports (height: 100dvh) { body.game-fs #viewGame { height: 100dvh; } }
+body.game-fs #viewGame > .game-hud {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 12; margin: 0 !important; border-radius: 0 0 16px 16px;
+  border-width: 0 0 1px 0; background: rgba(7, 9, 20, 0.6) !important; gap: 6px;
+  padding: max(4px, var(--sat)) max(10px, var(--sar)) 5px max(10px, var(--sal));
+}
+body.game-fs #canvasStage { position: absolute; inset: 0; width: 100%; height: 100% !important; min-height: 0 !important; border: 0; border-radius: 0; }
+body.game-fs .super-start { top: calc(var(--hud-h, 48px) + 64px); right: max(8px, var(--sar)); }
+body.game-fs #ctrlHint { bottom: max(12px, var(--sab)); }
+/* v1.7.0 Apex etap seçimi + kutlama (konfeti yalnız transform/opacity) */
+.apex-stages { margin-top: -2px; }
+.stage-chip { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 4px 2px; border-radius: 12px; background: rgba(15, 23, 42, .85); border: 1.5px solid rgba(255,255,255,.1); color: #e2e8f0; font-size: 10px; font-weight: 900; line-height: 1.1; }
+.stage-chip b { font-size: 15px; font-weight: 400; }
+.stage-chip em { font-style: normal; font-size: 8px; color: #fde047; letter-spacing: -0.5px; }
+.stage-chip.on { border-color: #a3e635; background: rgba(54, 83, 20, .55); }
+.stage-chip.locked { opacity: .5; }
+.stage-clear { position: relative; z-index: 1; padding: 10px; border-radius: 18px; background: rgba(20, 83, 45, .35); border: 1.5px solid rgba(163, 230, 53, .5); }
+.confetti { position: absolute; inset: -30px 0 auto 0; height: 0; overflow: visible; pointer-events: none; }
+.confetti i { position: absolute; top: 0; width: 7px; height: 11px; border-radius: 2px; opacity: 0; animation: confettiFall 1.6s cubic-bezier(.2, .6, .4, 1) forwards; }
+@keyframes confettiFall { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--dx, 0), 190px) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+body.game-fs #hudFps { display: none; } /* yüzen HUD tek satıra yakın kalsın */

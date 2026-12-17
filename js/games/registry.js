@@ -6,7 +6,7 @@ import { createSkyGame } from './sky.js';
 import { createSmashGame } from './smash.js';
 import { createSurvivorGame } from './survivor.js';
 import { createApexGame } from './apex.js';
-import { apexState, getTestDrive, getVehicle } from '../config/apex.js';
+import { apexState, getStage, getTestDrive, getVehicle } from '../config/apex.js';
 
 /* =========================================================================
    OYUN KAYIT DEFTERİ: her oyun tek bir kayıtla tanıtılır.
@@ -91,11 +91,12 @@ export const GAMES = {
       desc: 'Tepeleri tırman, havada takla at, yakıt bidonlarını kaçırma. Kask yere değerse tur biter!',
       playBtnId: 'apexPlayBtn', playArgs: '["apex"]',
       altAction: 'openGarage', altArgs: '[]', altLabel: '🔧 Garaj',
-      scores: [{ id: 'hsApex', icon: '🏁', label: 'En uzak (m)' }]
+      scores: [{ id: 'hsApex', icon: '🏁', label: 'En uzak (m)' }],
+      stageUI: true // v1.7.0: 5 etap seçimi kartın üzerinde
     },
     create: createApexGame,
     mapTitle: '🏔️ Apex Climb',
-    hudTitle: () => (getTestDrive() ? `🎬 Test Sürüşü • ${getVehicle(getTestDrive()).name}` : `🏔️ Apex Climb • ${getVehicle(apexState().vehicle).name}`),
+    hudTitle: () => { const st = getStage(apexState().stage); return getTestDrive() ? `🎬 Test Sürüşü • ${st.icon} Etap ${st.id} • ${getVehicle(getTestDrive()).name}` : `${st.icon} Etap ${st.id}: ${st.name}`; },
     launchOpts: {},
     isLevelRun: () => false,
     hints: ['Sağ yarı: GAZ • Sol yarı: FREN — Havada: Gaz arkaya, Fren öne yatırır', '→ / D: Gaz • ← / A: Fren — Havada yatırarak takla at']

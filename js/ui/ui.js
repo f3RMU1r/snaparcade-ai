@@ -14,8 +14,10 @@ import { cardUpgradeHTML, refreshEconomyHud } from './shop.js';
 import { afterRound, offerContinue, onRoundRewardShown } from './adui.js';
 import { noteRoundEnd } from '../core/ads.js';
 import { GAMES, GAME_IDS, MODE_LAUNCH_OPTS, MODE_TITLES, nextGameId } from '../games/registry.js';
-import { apexState, getVehicle } from '../config/apex.js';
+import { apexState, getStage, getVehicle } from '../config/apex.js';
+import { renderApexStageChips } from './garage.js';
 import { goldBoostMul } from '../core/rewards.js';
+import { leaveGameFs } from './fullscreen.js';
 import { refreshBoostChip, showBoostNote } from './rewardui.js';
 import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
 
@@ -162,7 +164,7 @@ export function renderLevelUI() {
     const el = document.getElementById(GAMES[id].card.playBtnId);
     if (!el) return;
     if (LEVEL_MODES.includes(id)) el.textContent = `▶ Oyna • Sv. ${state.selectedLevel[id]}`;
-    else if (id === 'apex') el.textContent = `▶ Sür • ${getVehicle(apexState().vehicle).name}`; // seviyesiz oyun: seçili araç
+    else if (id === 'apex') { const st = getStage(apexState().stage); el.textContent = `▶ ${st.icon} Etap ${st.id} • ${getVehicle(apexState().vehicle).name}`; } // v1.7.0: etap + araç
   });
 }
 /* ---- Vitrin oyun kartları (kayıt defterinden) ----
@@ -189,7 +191,7 @@ export function renderGameCards() {
             <h3 class="font-display text-lg font-black text-white leading-tight">${c.title}</h3>
             <p class="text-xs text-slate-300 leading-snug mt-1">${c.desc}</p>
           </div>
-          <div id="lvl-${id}" data-level-ui="${id}"></div>
+          <div id="lvl-${id}" data-level-ui="${id}"></div>${c.stageUI ? '\n          <div id="apexStages" class="apex-stages" aria-label="Etap seçimi"></div>' : ''}
           <div class="flex gap-2 mt-auto">
             <button id="${c.playBtnId}" data-action="launchGame" data-args='${c.playArgs}' class="arcade-btn btn-3d flex-1 py-3 rounded-2xl bg-gradient-to-r ${c.btn} text-slate-950 font-black text-sm">▶ Oyna</button>
             ${alt}
@@ -263,7 +265,7 @@ export function switchTab(tab) {
     if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   // Oyundan menüye dönüş: oyun müziği 0 gecikmeyle kesilir, menü müziği normal seviyede başlar
-  if (prevTab === 'game' && tab !== 'game') AudioManager.enterMenu();
+  if (prevTab === 'game' && tab !== 'game') { AudioManager.enterMenu(); leaveGameFs({ exitDoc: true }); } // v1.7.0: normal düzen + belge tam ekranından çık
   else if (tab !== 'game') AudioManager.playMusic('lobby');
   if (tab === 'studio') renderStudioSide();
   if (tab === 'console') renderConsoleLoadout();
@@ -288,6 +290,7 @@ export function updateTopHud() {
   document.getElementById('hsSmash').textContent = state.highScores.smash;
   const hsA = document.getElementById('hsApex');
   if (hsA) hsA.textContent = `${apexState().bestDist || 0}m`;
+  renderApexStageChips(); // v1.7.0: kart üzerindeki etap seçimi
   renderLevelUI();
   refreshEconomyHud(); // 🪙/⭐ bildirim noktaları + kuşanılan unvan
   refreshBoostChip();  // ⚡ 2x Altın Çarpanı rozeti

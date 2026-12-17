@@ -115,23 +115,24 @@ export function createDepth(style, pal, seed = 7) {
       ];
     }
     const sil = style === 'clouds' ? 'clouds' : style;
+    // v1.7.0 FPS: yan görünüm katmanları yalnızca içeriğin olduğu ALT bantta çizilir (tam ekran tuvalde
+    // her karede ~2 tam ekran karışımı daha az). Bant yüksekliği: uzak %46, orta %30, yakın sis %30.
+    const band = (frac) => Math.max(8, Math.round(h * frac));
+    const b1 = band(0.46), b2 = band(0.3), b3 = band(0.3);
     return [
-      { f: 0.06, drift: 3, y: 0, c: Gfx.layer(tw, h, (b, W, H) => {
-        // ışık huzmeleri (çapraz, çok saydam) + uzak siluet
-        b.fillStyle = 'rgba(255,255,255,0.035)';
-        for (let i = 0; i < 4; i++) { const x = (i + 0.3) * W / 4; b.beginPath(); b.moveTo(x, 0); b.lineTo(x + 40, 0); b.lineTo(x - 60, H); b.lineTo(x - 130, H); b.closePath(); b.fill(); }
-        silhouette(b, W, H, sil, H * 0.18, H * 0.42, col(pal.bg1, 0.55), rnd(seed), null);
+      { f: 0.06, drift: 3, bh: b1, c: Gfx.layer(tw, b1, (b, W, H) => {
+        silhouette(b, W, H, sil, h * 0.18, h * 0.42, col(pal.bg1, 0.55), rnd(seed), null);
       }) },
-      { f: 0.16, drift: 8, y: 0, c: Gfx.layer(tw, h, (b, W, H) => {
-        silhouette(b, W, H, sil, H * 0.08, H * 0.27, col(pal.bg0, 0.72), rnd(seed * 5 + 2), col(pal.a, 0.45));
+      { f: 0.16, drift: 8, bh: b2, c: Gfx.layer(tw, b2, (b, W, H) => {
+        silhouette(b, W, H, sil, h * 0.08, h * 0.27, col(pal.bg0, 0.72), rnd(seed * 5 + 2), col(pal.a, 0.45));
       }) },
-      { f: 0.34, drift: 18, y: 0, c: Gfx.layer(tw, h, (b, W, H) => {
+      { f: 0.34, drift: 18, bh: b3, c: Gfx.layer(tw, b3, (b, W, H) => {
         // yakın sis bandı + toz zerreleri
-        const q = b.createLinearGradient(0, H * 0.72, 0, H);
+        const q = b.createLinearGradient(0, H * 0.07, 0, H);
         q.addColorStop(0, col(pal.b, 0)); q.addColorStop(1, col(pal.b, 0.16));
-        b.fillStyle = q; b.fillRect(0, H * 0.72, W, H * 0.28);
+        b.fillStyle = q; b.fillRect(0, H * 0.07, W, H * 0.93);
         const r = rnd(seed * 11 + 5);
-        for (let i = 0; i < 40; i++) { b.fillStyle = col(i % 3 ? '#ffffff' : pal.a, 0.12 + r() * 0.25); const s = 1 + r() * 2.2; b.fillRect(r() * W, r() * H, s, s); }
+        for (let i = 0; i < 28; i++) { b.fillStyle = col(i % 3 ? '#ffffff' : pal.a, 0.12 + r() * 0.25); const s = 1 + r() * 2.2; b.fillRect(r() * W, r() * H, s, s); }
       }) }
     ];
   }
@@ -151,8 +152,8 @@ export function createDepth(style, pal, seed = 7) {
         const W = ly.c.width / ly.c._k;
         const off = camX * ly.f + t * ly.drift;
         let x = -(((off % W) + W) % W);
-        const y = (camY * ly.f * 0.3);
-        for (; x < w; x += W) g.drawImage(ly.c, x, y, W, h);
+        const y = h - ly.bh + (camY * ly.f * 0.3);
+        for (; x < w; x += W) g.drawImage(ly.c, x, y, W, ly.bh);
       }
     }
   };

@@ -193,7 +193,9 @@ export function clearCanvasListeners() {
   cv.onpointerdown = cv.onpointermove = cv.onpointerup = cv.onpointercancel = cv.onpointerleave = null;
 }
 /* v1.6.1: oyun başlangıç/bitiş kancaları (ör. "🎬 Süper Başlangıç" teklifi) — modül döngüsü olmadan */
-const launchSubs = new Set(), stopSubs = new Set();
+const launchSubs = new Set(), stopSubs = new Set(), startSubs = new Set();
+/** v1.7.0: launchGame'in EN BAŞINDA (eşzamanlı, kullanıcı dokunuşu içinde) — tam ekran isteği için. */
+export function onGameStart(fn) { startSubs.add(fn); return () => startSubs.delete(fn); }
 export function onGameLaunch(fn) { launchSubs.add(fn); return () => launchSubs.delete(fn); }
 export function onGameStop(fn) { stopSubs.add(fn); return () => stopSubs.delete(fn); }
 export function stopGameLoop() {
@@ -237,6 +239,7 @@ export function resizeGameCanvas() {
   cv.width = Math.round(cssW * dpr);
   cv.height = Math.round(cssH * dpr);
   updateGameView();
+  measureInsets(cv);
   if (currentGame?.onResize) currentGame.onResize(canvasCss.w, canvasCss.h);
 }
 /* Güvenli ekran sınırı: her oyunun dünyası başladığı andaki boyutta sabit kalır (worldW/H).
@@ -260,6 +263,30 @@ function trackFrame(dt) {
   }
 }
 export let canvasCss = { w: 320, h: 320, dpr: 1 };
+/** v1.7.0 tam ekran: oyun dünyası biriminde güvenli alan payları. top = yüzen DOM HUD'un alt kenarı (çentik dahil);
+ *  bottom/left/right = env(safe-area-inset-*). Normal düzende hepsi 0. Yalnızca HUD ve pedallar kullanır. */
+export const uiInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+let insetProbe = null;
+function measureInsets(cv) {
+  uiInsets.top = uiInsets.bottom = uiInsets.left = uiInsets.right = 0;
+  if (!document.body.classList.contains('game-fs')) { Run.hudTop = 0; return; }
+  if (!insetProbe) {
+    insetProbe = document.createElement('div');
+    insetProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:var(--sat) var(--sar) var(--sab) var(--sal)';
+    document.body.appendChild(insetProbe);
+  }
+  const cs = getComputedStyle(insetProbe);
+  const s = gameView.s || 1;
+  const cr = cv.getBoundingClientRect();
+  const hud = document.querySelector('#viewGame > .game-hud');
+  const hb = hud ? hud.getBoundingClientRect().bottom - cr.top : parseFloat(cs.paddingTop) || 0;
+  uiInsets.top = Math.max(0, hb) / s;
+  uiInsets.bottom = (parseFloat(cs.paddingBottom) || 0) / s;
+  uiInsets.left = (parseFloat(cs.paddingLeft) || 0) / s;
+  uiInsets.right = (parseFloat(cs.paddingRight) || 0) / s;
+  Run.hudTop = uiInsets.top;
+  document.documentElement.style.setProperty('--hud-h', `${Math.round(Math.max(0, hb))}px`);
+}
 // gameView: dünya -> CSS pikseli dönüşümü (letterbox). dpr ayrıca çizimde uygulanır.
 export let gameView = { s: 1, ox: 0, oy: 0 };
 export function updateGameView() {
@@ -295,6 +322,7 @@ function scheduleResize() {
 window.addEventListener('resize', scheduleResize);
 window.addEventListener('orientationchange', () => { scheduleResize(); setTimeout(scheduleResize, 250); }); // bazı WebView'ler ölçüyü geç günceller
 if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleResize);
+document.addEventListener('fullscreenchange', scheduleResize); // v1.7.0 tam ekrana giriş/çıkış
 export function mainLoop(now) {
   if (!currentGame || paused) return;
   // Kare süresi (deltaTime): en fazla 0.05 sn (20 FPS adımı) -> sekme/arka plan dönüşünde sıçrama yok
@@ -419,6 +447,7 @@ export let launchToken = 0;
 export async function launchGame(mode, opts = {}) {
   stopGameLoop();
   currentGame = null;
+  startSubs.forEach((fn) => { try { fn(mode, opts); } catch (e) { console.warn('start hook', e); } });
   const myToken = ++launchToken;
   AudioManager.unlock();
   AudioManager.sfx('click');

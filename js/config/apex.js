@@ -13,8 +13,36 @@ export const APEX_UPGRADES = [
   { id: 'engine', icon: '⚙️', name: 'Motor', per: '+%12 tork, +%6 azami hız' },
   { id: 'susp', icon: '🌀', name: 'Süspansiyon', per: '+%10 yay/amortisör, +%6 havada kontrol' },
   { id: 'tires', icon: '🛞', name: 'Lastikler', per: '+%9 tutunma' },
-  { id: 'fuel', icon: '⛽', name: 'Yakıt Deposu', per: '+%18 depo' }
+  { id: 'fuel', icon: '⛽', name: 'Yakıt Deposu', per: '+%18 depo' },
+  // v1.7.0: tekerlek yarıçapı tek kaynaktan büyür (fizik + çizim). Lv.5 = %35 daha büyük lastik.
+  { id: 'tireSize', icon: '⭕', name: 'Lastik Ebatı', per: '+%7 lastik çapı: yerden yükseklik, tümsek geçişi, tutuş' }
 ];
+export const UPG_IDS = APEX_UPGRADES.map((u) => u.id);
+export const TIRE_SIZE_STEP = 0.07;
+
+/* v1.7.0 Etaplar: uzunluk (m), arazi genliği, zemin tutuşu ve yerçekimi çarpanı, tema renkleri, dekor ve hava. */
+export const APEX_STAGES = [
+  { id: 1, key: 'valley', name: 'Yeşil Vadi', icon: '🌳', len: 650, amp: 0.55, mu: 1, grav: 1, gold: 250,
+    sky: ['#0ea5e9', '#7dd3fc', '#fde68a'], far: ['#64748b', '#475569'], caps: '#f1f5f9', mid: 'trees', midCol: ['#14532d', '#166534', '#15803d'],
+    dirt: ['#7c4a21', '#5b3412', '#8b5a2b', '#a16207'], top: ['#16a34a', '#4ade80'], deco: 'tree', weather: null },
+  { id: 2, key: 'canyon', name: 'Çöl Kanyonu', icon: '🌵', len: 850, amp: 0.7, mu: 0.97, grav: 1, gold: 350,
+    sky: ['#f59e0b', '#fcd34d', '#fef3c7'], far: ['#c2410c', '#9a3412'], caps: null, mid: 'mesa', midCol: ['#b45309', '#d97706', '#92400e'],
+    dirt: ['#c08446', '#a86b34', '#d6a266', '#8f5a2a'], top: ['#e9b872', '#fcd9a5'], deco: 'cactus', weather: null },
+  { id: 3, key: 'snow', name: 'Karlı Dağ', icon: '🏔️', len: 1050, amp: 0.85, mu: 0.78, grav: 1, gold: 450,
+    sky: ['#64748b', '#cbd5e1', '#f1f5f9'], far: ['#94a3b8', '#64748b'], caps: '#ffffff', mid: 'pines', midCol: ['#1e3a2f', '#14532d', '#e2e8f0'],
+    dirt: ['#64748b', '#475569', '#94a3b8', '#7dd3fc'], top: ['#e2e8f0', '#ffffff'], deco: 'pine', weather: 'snow' },
+  { id: 4, key: 'volcano', name: 'Volkanik Geçit', icon: '🌋', len: 1250, amp: 1, mu: 1.02, grav: 1, gold: 600,
+    sky: ['#1c0a0a', '#7f1d1d', '#f97316'], far: ['#292524', '#1c1917'], caps: '#f97316', mid: 'spires', midCol: ['#0c0a09', '#292524', '#ea580c'],
+    dirt: ['#292524', '#1c1917', '#44403c', '#7f1d1d'], top: ['#b91c1c', '#fb923c'], deco: 'rock', weather: 'embers' },
+  { id: 5, key: 'moon', name: 'Gece Otoyolu / Ay', icon: '🌙', len: 1500, amp: 0.95, mu: 1, grav: 0.72, gold: 800,
+    sky: ['#020617', '#1e1b4b', '#312e81'], far: ['#334155', '#1e293b'], caps: null, mid: 'city', midCol: ['#0f172a', '#1e1b4b', '#f0abfc'],
+    dirt: ['#4b5563', '#374151', '#6b7280', '#1f2937'], top: ['#6366f1', '#a5b4fc'], deco: 'lamp', weather: 'stars' }
+];
+export const STAGE_COUNT = APEX_STAGES.length;
+export const getStage = (id) => APEX_STAGES.find((s) => s.id === Number(id)) || APEX_STAGES[0];
+/** ★2 hedef süresi (sn): ortalama ~14 m/sn */
+export const stagePar = (st) => Math.round(st.len / 14);
+export const STAR_FUEL = 0.4; // ★2: bitişte depo >= %40 (veya hedef süre)
 
 /* Araçlar. Alanlar:
    wb: dingil mesafesi (px) • cw/ch: gövde ölçüsü • r: tekerlek yarıçapı • M/m: gövde/tekerlek kütlesi
@@ -27,7 +55,7 @@ export const VEHICLES = [
     desc: 'Hafif, dengeli, affedici. İlk tırmanış için ideal.',
     wb: 74, cw: 86, ch: 20, r: 17, M: 1, m: 0.16, k: 34, c: 4.4, rest: 24, up: 11, down: 9,
     torque: 9800, top: 760, mu: 1.18, fuel: 40, air: 6.5, grav: 1,
-    head: { x: -4, y: -36 }, exhaust: { x: -46, y: -2 },
+    head: { x: -4, y: -36 }, exhaust: { x: -46, y: -2 }, roof: 30,
     col: { body: '#f97316', dark: '#9a3412', trim: '#fde68a', cage: '#1f2937', rim: '#e5e7eb', helmet: '#ef4444' }
   },
   {
@@ -35,7 +63,7 @@ export const VEHICLES = [
     desc: 'Dev tekerlek, uzun süspansiyon: kayaları ezer geçer.',
     wb: 90, cw: 104, ch: 28, r: 26, M: 1.5, m: 0.3, k: 44, c: 7.2, rest: 32, up: 15, down: 12,
     torque: 19500, top: 650, mu: 1.32, fuel: 52, air: 4.6, grav: 1,
-    head: { x: 2, y: -44 }, exhaust: { x: -52, y: -10 },
+    head: { x: 2, y: -44 }, exhaust: { x: -52, y: -10 }, roof: 22,
     col: { body: '#22c55e', dark: '#14532d', trim: '#bbf7d0', cage: '#111827', rim: '#facc15', helmet: '#3b82f6' }
   },
   {
@@ -43,7 +71,7 @@ export const VEHICLES = [
     desc: 'Alçak gövde, yüksek hız. Düzlükte rakipsiz.',
     wb: 82, cw: 100, ch: 18, r: 16, M: 1.1, m: 0.15, k: 42, c: 5.2, rest: 18, up: 8, down: 8,
     torque: 12800, top: 1000, mu: 1.06, fuel: 46, air: 6, grav: 1,
-    head: { x: 0, y: -30 }, exhaust: { x: -52, y: 4 },
+    head: { x: 0, y: -30 }, exhaust: { x: -52, y: 4 }, roof: 22,
     col: { body: '#3b82f6', dark: '#1e3a8a', trim: '#f8fafc', cage: '#0f172a', rim: '#cbd5e1', helmet: '#f59e0b' }
   },
   {
@@ -51,7 +79,7 @@ export const VEHICLES = [
     desc: 'Düşük yerçekimi tahriği + havada itici. Taklaların ustası.',
     wb: 78, cw: 92, ch: 22, r: 18, M: 1.0, m: 0.16, k: 36, c: 4.8, rest: 24, up: 11, down: 10,
     torque: 11200, top: 900, mu: 1.2, fuel: 60, air: 9.5, grav: 0.8, thrust: 260,
-    head: { x: 0, y: -38 }, exhaust: { x: -48, y: 0 },
+    head: { x: 0, y: -38 }, exhaust: { x: -48, y: 0 }, roof: 18,
     col: { body: '#a855f7', dark: '#4c1d95', trim: '#67e8f9', cage: '#1e1b4b', rim: '#a5f3fc', helmet: '#e5e7eb' }
   }
 ];
@@ -76,9 +104,11 @@ export function apexState() {
 export function defaultApexState() {
   return {
     vehicle: 'buggy', owned: ['buggy'],
-    upg: Object.fromEntries(VEHICLE_IDS.map((id) => [id, { engine: 0, susp: 0, tires: 0, fuel: 0 }])),
+    upg: Object.fromEntries(VEHICLE_IDS.map((id) => [id, Object.fromEntries(UPG_IDS.map((u) => [u, 0]))])),
     bestDist: 0, bestByVehicle: {}, totalDist: 0, runs: 0, flips: 0,
-    paint: 'stock', paints: ['stock'] // v1.6.0 araç boyaları
+    paint: 'stock', paints: ['stock'], // v1.6.0 araç boyaları
+    // v1.7.0 etaplar: seçili, açık en yüksek, yıldız bitmaskesi (1: bitir, 2: yakıt/süre, 4: takla), en iyi mesafe, bitirme sayısı
+    stage: 1, stageMax: 1, stageStars: {}, stageBest: {}, stageClears: {}
   };
 }
 /** Eski/bozuk kaydı güvenli varsayılana tamamlar (state.js sanitizeState çağırır). */
@@ -91,7 +121,7 @@ export function sanitizeApex(raw) {
   d.vehicle = d.owned.includes(a.vehicle) ? a.vehicle : 'buggy';
   for (const id of VEHICLE_IDS) {
     const u = a.upg && typeof a.upg[id] === 'object' ? a.upg[id] : {};
-    for (const k of ['engine', 'susp', 'tires', 'fuel']) d.upg[id][k] = Math.floor(num(u[k], 0, APEX_UPG_MAX));
+    for (const k of UPG_IDS) d.upg[id][k] = Math.floor(num(u[k], 0, APEX_UPG_MAX)); // v1.7.0: tireSize eski kayıtta 0
   }
   d.bestDist = Math.floor(num(a.bestDist, 0, 1e7));
   if (a.bestByVehicle && typeof a.bestByVehicle === 'object') {
@@ -103,6 +133,15 @@ export function sanitizeApex(raw) {
   const paints = Array.isArray(a.paints) ? a.paints.filter((id) => PAINT_IDS.includes(id)) : [];
   d.paints = [...new Set(['stock', ...paints])];
   d.paint = d.paints.includes(a.paint) ? a.paint : 'stock';
+  // v1.7.0 etaplar
+  d.stageMax = Math.max(1, Math.min(STAGE_COUNT, Math.floor(num(a.stageMax, 1, STAGE_COUNT)) || 1));
+  d.stage = Math.max(1, Math.min(d.stageMax, Math.floor(num(a.stage, 1, STAGE_COUNT)) || 1));
+  for (const st of APEX_STAGES) {
+    const k = String(st.id);
+    if (a.stageStars && a.stageStars[k] != null) d.stageStars[k] = Math.floor(num(a.stageStars[k], 0, 7));
+    if (a.stageBest && a.stageBest[k] != null) d.stageBest[k] = Math.floor(num(a.stageBest[k], 0, st.len));
+    if (a.stageClears && a.stageClears[k] != null) d.stageClears[k] = Math.floor(num(a.stageClears[k], 0, 1e6));
+  }
   return d;
 }
 
@@ -184,21 +223,28 @@ export function selectVehicle(vid) {
 export function tunedVehicle(vid = apexState().vehicle) {
   const v = getVehicle(vid);
   const L = (uid) => upgLevel(v.id, uid);
-  const e = L('engine'), s = L('susp'), t = L('tires'), f = L('fuel');
+  const e = L('engine'), s = L('susp'), t = L('tires'), f = L('fuel'), z = L('tireSize');
+  // Lastik ebatı: yarıçap tek kaynak (fizik + çizim). Yay boyu yarıçapla aynı oranda uzar -> lastiğin
+  // çamurluğa göre konumu stok araçla aynı kalır, yerden yükseklik dr kadar artar. Tork r ile ölçeklenir
+  // (tekerlek itişi korunur), azami hız top/r ile aynı kalır; daha ağır lastik + geniş temas: tutuş ve denge.
+  const r = v.r * (1 + TIRE_SIZE_STEP * z), dr = r - v.r;
   return {
     ...v,
-    torque: v.torque * (1 + 0.12 * e),
+    r,
+    rest: v.rest + dr,
+    m: v.m * (1 + 0.06 * z),
+    torque: v.torque * (1 + 0.12 * e) * (r / v.r),
     top: v.top * (1 + 0.06 * e),
     k: v.k * (1 + 0.1 * s),
     c: v.c * (1 + 0.1 * s),
     up: v.up + s * 0.8,
     air: v.air * (1 + 0.06 * s),
-    mu: v.mu * (1 + 0.09 * t),
+    mu: v.mu * (1 + 0.09 * t) * (1 + 0.025 * z),
     fuel: v.fuel * (1 + 0.18 * f),
     // Boya: renkleri değiştirir (fizik aynı)
     col: getPaint(apexState().paint).col ? { ...v.col, ...getPaint(apexState().paint).col } : v.col,
     paint: apexState().paint,
-    levels: { engine: e, susp: s, tires: t, fuel: f }
+    levels: { engine: e, susp: s, tires: t, fuel: f, tireSize: z }
   };
 }
 /** Garaj kartındaki 0-1 arası özet çubukları. */
@@ -211,3 +257,38 @@ export function vehicleBars(vid) {
     yakit: Math.min(1, tv.fuel / 110)
   };
 }
+
+/* ---------------- v1.7.0 Etap mantığı ---------------- */
+export const stageUnlocked = (id) => Number(id) >= 1 && Number(id) <= apexState().stageMax;
+export function selectStage(id) {
+  if (!stageUnlocked(id)) return false;
+  apexState().stage = Number(id);
+  return true;
+}
+export const stageStars = (id) => Math.floor(Number(apexState().stageStars[String(id)]) || 0);
+export const starCount = (mask) => (mask & 1 ? 1 : 0) + (mask & 2 ? 1 : 0) + (mask & 4 ? 1 : 0);
+/** Etap bitti: yıldızlar (bitmaske), ilk bitirme altını / tekrar altını, yeni etap kilidi. */
+export function recordStageClear(id, { fuelFrac = 0, time = 999, flips = 0 } = {}) {
+  const a = apexState(), st = getStage(id), k = String(st.id);
+  const mask = 1 | (fuelFrac >= STAR_FUEL || time <= stagePar(st) ? 2 : 0) | (flips > 0 ? 4 : 0);
+  const prev = stageStars(st.id);
+  const newStars = starCount(mask | prev) - starCount(prev);
+  const first = !(a.stageClears[k] > 0);
+  a.stageStars[k] = mask | prev;
+  a.stageClears[k] = (a.stageClears[k] || 0) + 1;
+  a.stageBest[k] = st.len;
+  let unlocked = null;
+  if (st.id === a.stageMax && st.id < STAGE_COUNT) { a.stageMax = st.id + 1; unlocked = getStage(st.id + 1); }
+  if (unlocked) a.stage = unlocked.id;
+  const gold = (first ? st.gold : Math.round(st.gold * 0.25 / 10) * 10) + newStars * 50;
+  return { mask, stars: starCount(mask), newStars, first, gold, unlocked };
+}
+/** Yakıt bidonu temel aralığı (m): araç deposu ve etaba göre ~145–195 m. */
+export function fuelGapM(fuelCap, stageId) {
+  return Math.max(145, Math.min(195, 145 + (fuelCap - 40) * 1.6 + (Number(stageId) - 1) * 6));
+}
+
+/** v1.7.0: son Apex turunun sonucu ('finish' | 'crash' | 'flip' | 'fuel') — tur sonu ekranı ("↻ Tekrar Başla") için. */
+let lastOutcome = null;
+export const lastApexOutcome = () => lastOutcome;
+export function setLastApexOutcome(r) { lastOutcome = r; }

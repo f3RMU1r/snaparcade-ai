@@ -3,7 +3,7 @@
  */
 import { LEVEL_BLUEPRINTS, WORLDS, clampLevel, getBlueprint, levelRng } from '../config/worlds.js';
 import { AudioManager } from '../core/audio-manager.js';
-import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, touchDist } from '../core/engine.js';
+import { Gfx, ParticlePool, activePointers, bindCanvasTouch, keys, setHudText, touchDist, uiInsets } from '../core/engine.js';
 import { Juice } from '../core/juice.js';
 import { Run } from '../core/run.js';
 import { getActiveHero, progressQuest } from '../core/state.js';
@@ -467,12 +467,15 @@ export function createSkyGame(W, H, opts = {}) {
       }
       // Mesafe / Boss ilerleme çubuğu
       if (campaign) {
-        const bw = Math.min(260, w - 40), bx = (w - bw) / 2;
+        const bw = Math.min(260, w - 40), bx = (w - bw) / 2, oy = uiInsets.top; // v1.7.0 tam ekran payı
         const prog = boss ? boss.hp / boss.maxHp : dist / C.targetDist;
+        Run.hudTop = oy + 30;
+        if (oy) { g.save(); g.translate(0, oy); }
         Gfx.bar(g, bx, 12, bw, 10, prog, boss ? '#ef4444' : '#ffd166', boss ? '#f97316' : pal.b);
         g.font = '900 10px Outfit'; g.textAlign = 'center'; g.fillStyle = '#ffffff';
         g.fillText(boss ? `👾 BOSS: ${boss.hp}/${boss.maxHp}` : `🏁 ${Math.floor(dist)} / ${C.targetDist} m`, w / 2, 36);
         g.textAlign = 'left';
+        if (oy) g.restore();
       }
       // Kahraman
       Run.drawPickups(g);

@@ -12,7 +12,8 @@
 import { AudioManager } from '../core/audio-manager.js';
 import { dailyCapsuleUsed, ensureRewarded, lastRewardedFailed, maybeInterstitial, onAdsChange, onRewardEarned, openPrivacyOptions, rewardedPlacementVisible, showRewarded, todayKey } from '../core/ads.js';
 import { openCapsuleCore } from '../core/economy.js';
-import { currentGame, holdGame, isHeld, onGameLaunch, onGameStop, releaseGame } from '../core/engine.js';
+import { currentGame, holdGame, isHeld, launchGame, onGameLaunch, onGameStop, releaseGame } from '../core/engine.js';
+import { lastApexOutcome } from '../config/apex.js';
 import { Run } from '../core/run.js';
 import { saveState, state } from '../core/state.js';
 import { showCapsuleReveal, renderShop } from './shop.js';
@@ -41,7 +42,7 @@ export function offerContinue(finishFn) {
   const tt = $('contTitle'), ti = $('contIcon');
   if (tt) tt.textContent = g.continueTitle || 'Canın bitti!';
   if (ti) ti.textContent = g.continueIcon || '💔';
-  const fuelGame = g.continueIcon === '⛽' || g.continueIcon === '🪖'; // Apex Climb: depo
+  const fuelGame = g.continueIcon === '⛽' || g.continueIcon === '🪖' || g.continueIcon === '🙃'; // Apex Climb: depo
   const pf = $('contPerkFull'), pt = $('contPerkFullTxt');
   if (pf) pf.textContent = fuelGame ? '⛽' : '❤️';
   if (pt) pt.textContent = fuelGame ? 'Tam depo' : 'Tam can';
@@ -93,7 +94,7 @@ export async function acceptContinue() {
     Run.power('shield', CONT_SHIELD_S, null, null, { exact: true }); // 3 sn dokunulmazlık kalkanı
     Run.power('magnet', CONT_MAGNET_S);                               // aktif mıknatıs
     releaseGame();
-    showToast(`🎬 Devam! ${g.continueIcon === '⛽' || g.continueIcon === '🪖' ? '⛽ Depo dolu' : '❤️ Can dolu'} + 🛡️ ${CONT_SHIELD_S} sn kalkan + 🧲 mıknatıs`);
+    showToast(`🎬 Devam! ${['⛽', '🪖', '🙃'].includes(g.continueIcon) ? '⛽ Depo dolu' : '❤️ Can dolu'} + 🛡️ ${CONT_SHIELD_S} sn kalkan + 🧲 mıknatıs`);
     return;
   }
   // Reklam izlenmedi / yarıda kapatıldı / hata: ödül yok, normal bitiş
@@ -111,6 +112,8 @@ export function onRoundRewardShown(goldEarned) {
   roundGold = Math.max(0, Math.round(goldEarned || 0));
   doubled = false;
   resetRoundBonus();
+  // v1.7.0: Apex kaza/yakıt sonucunda beklemeden "↻ Tekrar Başla"
+  $('rewQuick')?.classList.toggle('hidden', !(state.lastMode === 'apex' && ['crash', 'flip', 'fuel'].includes(lastApexOutcome())));
   if (roundGold > 0) ensureRewarded(); // 2x butonu görünür; reklam hazır değilse şimdiden yüklensin
   refreshAdButtons();
   refreshPityBars(); refreshBoostChip(); // 🎯 garanti çubuğu + 🔕 reklamsız süre
@@ -194,6 +197,17 @@ export function refreshAdButtons() {
   if (c) c.disabled = contBusy;
   if (!$('shopModal')?.classList.contains('hidden')) renderShop();
 }
+/* ---------------- v1.7.0 ↻ Tekrar Başla (kaza ekranında beklemeden) ---------------- */
+/** Devam teklifi açıksa turu bitirir (ödüller verilir) ve aynı oyunu hemen yeniden başlatır; geçiş reklamı beklenmez. */
+export function quickRestart() {
+  if (contBusy) return;
+  if (pendingFinish) declineContinue();
+  const mode = state.lastMode, opts = state.lastOpts || {};
+  if (!mode) return;
+  $('rewardModal')?.classList.add('hidden');
+  launchGame(mode, opts);
+}
+
 /* ---------------- v1.6.1 ortak reklam izleme ---------------- */
 /** Ödüllü reklam: hazır değilse uyarı + arka planda yeniden yükleme (false). true yalnızca reklam tamamlanınca. */
 export async function watchAd(placement) {

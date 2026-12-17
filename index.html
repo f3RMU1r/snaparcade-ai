@@ -291,8 +291,8 @@
          ACTIVE GAME CANVAS VIEW
          ========================================================== -->
     <section id="viewGame" class="hidden flex-1 flex flex-col">
-      <!-- Top Game HUD -->
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 glass-panel rounded-2xl px-3 sm:px-4 py-2">
+      <!-- Top Game HUD (v1.7.0 tam ekranda tuvalin üstünde yüzer; çentik payı yalnız buna uygulanır) -->
+      <div class="game-hud flex flex-wrap items-center justify-between gap-2 mb-2.5 glass-panel rounded-2xl px-3 sm:px-4 py-2">
         <div class="flex items-center gap-2">
           <button id="pauseBtn" data-fast data-action="pauseGame" aria-label="Duraklat" class="arcade-btn btn-3d w-9 h-9 rounded-xl bg-slate-800 border border-white/15 text-sm font-black text-slate-100">⏸</button>
           <span id="hudModeTitle" class="font-display text-sm sm:text-base font-bold text-white">🏃 Fotoğraf Parkuru</span>
@@ -476,7 +476,11 @@
       </div>
       <div class="cont-bar mb-3"><i id="contBarFill"></i></div>
       <button id="contAdBtn" data-action="acceptContinue" class="arcade-btn btn-3d w-full py-3 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-sm">🎬 Reklam İzle ve Devam Et</button>
-      <button data-action="declineContinue" class="arcade-btn mt-2 w-full py-2.5 rounded-2xl bg-slate-800 border border-white/15 text-slate-200 font-black text-xs">Hayır, turu bitir</button>
+      <div class="grid grid-cols-2 gap-2 mt-2">
+        <button data-action="declineContinue" class="arcade-btn w-full py-2.5 rounded-2xl bg-slate-800 border border-white/15 text-slate-200 font-black text-xs">Hayır, turu bitir</button>
+        <!-- v1.7.0: beklemeden yeniden başla (reklamlı devam akışı korunur) -->
+        <button id="contQuick" data-fast data-action="quickRestart" class="arcade-btn w-full py-2.5 rounded-2xl bg-slate-700 border border-white/20 text-white font-black text-xs">↻ Tekrar Başla</button>
+      </div>
     </div>
   </div>
 
@@ -511,6 +515,8 @@
         <button data-action="closeGarage" aria-label="Kapat" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 text-sm font-bold text-slate-300">✖</button>
       </div>
       <div class="overflow-y-auto overscroll-contain px-4 pb-3">
+        <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">🗺️ Etap Seç</div>
+        <div id="garageStages" class="grid grid-cols-5 gap-1.5 mb-3"></div>
         <div id="garageVehicles" class="grid grid-cols-2 gap-2"></div>
         <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mt-3 mb-1.5">🎨 Boya</div>
         <div id="garagePaints" class="flex flex-wrap gap-1.5"></div>
@@ -612,6 +618,9 @@
       <!-- v1.6.0: ⚡ 2x Altın Çarpanı notu ve reklam bonus ödül kartı -->
       <p id="rewBoostNote" class="hidden -mt-2 mb-3 text-[11px] font-bold text-amber-200"></p>
       <div id="rewBonus" class="hidden mb-3"></div>
+      <!-- v1.7.0 Apex: etap tamamlandı (konfeti + yıldızlar + kilit) ve kazada hızlı yeniden başlama -->
+      <div id="rewStage" class="hidden relative mb-3"></div>
+      <button id="rewQuick" data-fast data-action="quickRestart" class="hidden arcade-btn btn-3d w-full py-2.5 mb-2 rounded-2xl bg-gradient-to-r from-lime-300 to-amber-400 text-slate-950 font-black text-sm">↻ Tekrar Başla (beklemeden)</button>
       <!-- v1.6.1: 🎯 garanti çubuğu ve 🔕 geçiş reklamı kapalı süresi -->
       <div id="rewPity" class="hidden mb-2"></div>
       <p id="rewAdFree" class="hidden -mt-1 mb-2 text-[11px] font-bold text-emerald-200">🔕 Geçiş reklamı kapalı • kalan <b data-adfree-left>30:00</b></p>

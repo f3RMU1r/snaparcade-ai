@@ -16,8 +16,9 @@ export const STORAGE_KEY = 'snaparcade_ai_32_state';
 // 5 = v1.4.0 (reklam: günlük kapsül günü + geçiş reklamı sıklık sayaçları),
 // 6 = v1.5.0 (Apex Climb: araçlar, garaj yükseltmeleri, mesafe rekorları),
 // 7 = v1.6.0 (ödüllü reklam bonusları: kupon, 2x altın süresi; oyun skinleri, araç boyaları),
-// 8 = v1.6.1 (garanti sayaç, reklamsız süre, İzle & Tamamla hakkı, Şans Çarkı günlük hakları)
-export const SCHEMA_VERSION = 8;
+// 8 = v1.6.1 (garanti sayaç, reklamsız süre, İzle & Tamamla hakkı, Şans Çarkı günlük hakları),
+// 9 = v1.7.0 (Apex: 5 etap ilerlemesi + yıldızlar, 5. yükseltme Lastik Ebatı)
+export const SCHEMA_VERSION = 9;
 export const BACKUP_KEY = STORAGE_KEY + '_backup';
 export const DEFAULT_QUESTS = [
   { id: 'q_play_plat', title: 'Parkur Koşucusu', desc: 'Fotoğraf Parkuru modunu 1 kez oyna', target: 1, prog: 0, gold: 40, xp: 30, claimed: false },

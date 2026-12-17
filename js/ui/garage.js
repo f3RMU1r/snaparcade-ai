@@ -8,7 +8,8 @@ import { launchGame } from '../core/engine.js';
 import { saveState, state } from '../core/state.js';
 import {
   APEX_PAINTS, APEX_UPGRADES, APEX_UPG_MAX, VEHICLES, apexState, buyApexUpgrade, buyPaint, equipPaint, getVehicle, paintOwned, selectVehicle,
-  getPaint, setTestDrive, tunedVehicle, unlockVehicle, upgCost, upgLevel, vehicleBars
+  APEX_STAGES, getPaint, getStage, selectStage, setTestDrive, stageStars, stageUnlocked, starCount, tunedVehicle, unlockVehicle,
+  upgCost, upgLevel, vehicleBars
 } from '../config/apex.js';
 import { coupons } from '../core/rewards.js';
 import { rewardedPlacementVisible } from '../core/ads.js';
@@ -101,7 +102,10 @@ export function renderGarage() {
     const tu = p && !paintOwned(p.id) && p.cost != null ? topupBtnHTML('paint', [p.id], p.cost) : '';
     pa.innerHTML = tu ? `<div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-300"><span>${p.icon} ${p.name}: 🪙 ${fmt(p.cost)}</span>${tu}</div>` : '';
   }
-  $('garageDriveBtn').textContent = `▶ Sür • ${getVehicle(a.vehicle).name}`;
+  const gs = $('garageStages');
+  if (gs) gs.innerHTML = APEX_STAGES.map((st) => stageCardHTML(st, 'g')).join('');
+  const cs = getStage(a.stage);
+  $('garageDriveBtn').textContent = `▶ Sür • ${cs.icon} Etap ${cs.id} • ${getVehicle(a.vehicle).name}`;
 }
 function changed() { saveState(); updateTopHud(); renderGarage(); }
 export function garageView(vid) { viewId = vid; AudioManager.sfx('click'); renderGarage(); }
@@ -162,6 +166,36 @@ export async function garageTestDrive(vid) {
   closeGarage();
   showToast(`🎬 Test sürüşü: ${getVehicle(vid).name} — 1 tur senin!`);
   launchGame('apex', { vehicle: vid, testDrive: true });
+}
+/* ---------------- v1.7.0 Etap seçimi (Garaj + Apex kartı) ---------------- */
+const starTxt = (id) => { const n = starCount(stageStars(id)); return '★'.repeat(n) + '☆'.repeat(3 - n); };
+function stageCardHTML(st, where) {
+  const open = stageUnlocked(st.id), on = apexState().stage === st.id;
+  if (!open) return `<div class="stage-chip locked" data-stage="${st.id}" title="Önceki etabı bitir"><b>🔒</b><span>${st.id}</span></div>`;
+  const best = Number(apexState().stageBest[String(st.id)]) || 0;
+  return `<button data-action="selectApexStage" data-args='[${st.id}]' data-stage="${st.id}" class="stage-chip ${on ? 'on' : ''}" title="${st.name} • ${st.len} m${best ? ` • en iyi ${best} m` : ''}">
+    <b>${st.icon}</b><span>${where === 'g' ? st.len + 'm' : st.id}</span><em>${starTxt(st.id)}</em></button>`;
+}
+/** Apex kartındaki 5 etap düğmesi (ui.updateTopHud çağırır). */
+export function renderApexStageChips() {
+  const el = $('apexStages');
+  if (!el) return;
+  const cs = getStage(apexState().stage);
+  el.innerHTML = `<div class="flex items-center justify-between text-[10px] font-black text-slate-400 mb-1"><span>🗺️ ETAP</span><span class="text-lime-300">${cs.icon} ${cs.name} • ${cs.len} m</span></div>
+    <div class="grid grid-cols-5 gap-1.5">${APEX_STAGES.map((st) => stageCardHTML(st, 'c')).join('')}</div>`;
+}
+export function selectApexStage(id) {
+  if (!selectStage(id)) { AudioManager.sfx('hit'); showToast('🔒 Önce önceki etabı bitir'); return; }
+  const st = getStage(id);
+  AudioManager.sfx('click');
+  showToast(`${st.icon} Etap ${st.id}: ${st.name} (${st.len} m) seçildi`);
+  changed();
+}
+/** Tur sonu "▶ Sonraki Etap" */
+export function playApexStage(id) {
+  if (!selectStage(id)) return;
+  saveState();
+  launchGame('apex', {});
 }
 export function garageDrive() {
   closeGarage();
