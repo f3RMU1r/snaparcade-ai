@@ -12,7 +12,7 @@ import { extractSobelPlatforms } from '../studio/studio.js';
 import { finishGame, showToast } from '../ui/ui.js';
 import { castShadow, createDepth, Light, styleForWorld } from '../core/depth.js';
 import { drawSkin, skinFor } from '../core/skinfx.js';
-import { PLAT_PHYS, platformerEnvelope, platformerParams } from '../config/difficulty.js';
+import { PLAT_EASY_L, PLAT_PHYS, PLAT_SAFE, platformerEnvelope, platformerParams } from '../config/difficulty.js';
 
 // Fotoğraf segmentlerini oynanabilir bir parkura çevirir; yeterli kenar yoksa null döner (yedek düzene düşülür)
 export function buildPhotoLayout(segs, W, H, iw = W, ih = H) {
@@ -125,7 +125,7 @@ export function createPlatformerGame(W, H, opts = {}) {
   // Ulaşılabilirlik sınırları (karakter menzilinin güvenli altı): çift zıplama ~190px, dash +100px.
   // platformerEnvelope() bu sınırların fiziksel zıplama zarfının içinde kaldığını hesaplar (test: phase12).
   const { MAX_UP, MAX_UP_TRAMP, MAX_GAP_UP, MAX_GAP_DOWN } = PLAT_PHYS;
-  const ENV = platformerEnvelope(world.phys.gravity);
+  const ENV = platformerEnvelope(world.phys.gravity), EASY = L <= PLAT_EASY_L;
   const groundY = H - 24, top = Math.max(90, H * 0.15);
   const clampX = (x, w) => Math.max(0, Math.min(W - w, x));
 
@@ -205,6 +205,9 @@ export function createPlatformerGame(W, H, opts = {}) {
     const up = A.y - B.y;
     const gap = Math.max(0, B.x - (A.x + A.w), A.x - (B.x + B.w));
     if (up > (A.tramp ? MAX_UP_TRAMP : MAX_UP)) return false;
+    // v2.4.2 ilk bölümler: her zorunlu atlayış tek zıplamayla güvenli payda (yükseklik ve yatay erişimin %78'i);
+    // değilse doğrulama ara basamak ekler. Sonraki bölümler: çift zıplama zarfı (eski sınırlar, zarfın ~%60'ı).
+    if (EASY && !A.tramp) return up <= ENV.h1 * PLAT_SAFE && gap <= ENV.singleAt(Math.max(0, up)) * PLAT_SAFE;
     return up > 0 ? gap <= MAX_GAP_UP : gap <= MAX_GAP_DOWN;
   };
   const reachable = (list) => {
@@ -441,6 +444,8 @@ export function createPlatformerGame(W, H, opts = {}) {
     return pl.hp >= 3 ? base : Math.max(1, base - (3 - pl.hp > 1 ? 1 : 0));
   };
   showToast(`${photo.length ? `🗺️ ${mapCard.name}: fotoğraftan ${photo.length} platform + ${bp.title}` : `🗺️ ${bp.title}`} • 🔒 portal için ${keyNeed} ⭐`);
+  // v2.4.2: Sv.1-10 tek zıplamayla rahat; çift zıplama gerektiren katların başladığı bölümde açık ipucu
+  let dblHint = L > PLAT_EASY_L && L <= PLAT_EASY_L + 2 ? 2.6 : 0; // update içinde (zamanlayıcı yok)
 
   return {
     debug() {
@@ -459,6 +464,8 @@ export function createPlatformerGame(W, H, opts = {}) {
       };
     },
     __player() { return { x: pl.x, y: pl.y, vx: pl.vx, vy: pl.vy, jumps: pl.jumps, dashTimer: pl.dashTimer, dashCd: pl.dashCd, onGround: pl.onGround, coyote: pl.coyote, jumpBuf: pl.jumpBuf, cutJump: pl.cutJump }; },
+    /** v2.4.2 test kancası: statik platformlar + trambolin + fizik (boşluk taraması). */
+    __plats() { return { W, H, G: GRAV, RUN, PW: pl.w, layout, fillers, tierStep: D.tierStep, dyStep, plats: platforms.map((p) => ({ x: p.x, y: p.y, w: p.w, ground: !!p.ground, tramp: !!p.tramp, filler: !!p.filler, photo: !!p.fromPhoto, fragile: !!p.fragile })), portal: { x: portal.x, y: portal.y } }; },
     __jump() { return doJump(); },
     __apex() { return pl.jumpY0 - pl.minY; },
     __setPlayer(o) { Object.assign(pl, o); },
@@ -486,6 +493,7 @@ export function createPlatformerGame(W, H, opts = {}) {
       if (code === 'ShiftLeft' || code === 'ShiftRight') doDash();
     },
     update(dt) {
+      if (dblHint > 0 && (dblHint -= dt) <= 0) showToast('💡 İpucu: havadayken bir kez daha zıpla = ÇİFT ZIPLAMA (yüksek katlar için)');
       t += dt;
       if (superT > 0) superT -= dt;
       if (lockHintT > 0) lockHintT -= dt;

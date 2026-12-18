@@ -34,6 +34,9 @@ export const PLAT_PHYS = { G: 1250, JUMP1: 520, JUMP2: 460, RUN: 290, TRAMP_V: 7
  * Fiziksel zıplama zarfı: çift zıplama (ikincisi birincinin tepesinde) ile ulaşılan en yüksek nokta ve
  * dy yüksekliğindeki bir platforma inerken kat edilebilen en geniş yatay boşluk (koşu hızı x havada kalma süresi).
  */
+/** v2.4.2 Parkur adillik: tek zıplama güvenli payı (erişimin %78'i) ve bu payla tasarlanan ilk bölümler. */
+export const PLAT_SAFE = 0.78;
+export const PLAT_EASY_L = 10;
 export function platformerEnvelope(gravMul = 1) {
   const G = PLAT_PHYS.G * gravMul, { JUMP1: v1, JUMP2: v2, RUN } = PLAT_PHYS;
   const h1 = (v1 * v1) / (2 * G), h2 = (v2 * v2) / (2 * G), t1 = v1 / G;
@@ -47,14 +50,21 @@ export function platformerEnvelope(gravMul = 1) {
     const tDown = (-b + Math.sqrt(Math.max(0, disc))) / (2 * a);
     return RUN * (t1 + tDown);
   };
-  return { maxH, h1, h2, gapAt, tramp: (PLAT_PHYS.TRAMP_V ** 2) / (2 * G) };
+  /** v2.4.2 tek zıplama: dy yüksekliğindeki kenara inişte yatay menzil (px); dy > h1 ise -1. */
+  const singleAt = (dy) => {
+    if (dy > h1) return -1;
+    return RUN * ((v1 + Math.sqrt(Math.max(0, v1 * v1 - 2 * G * Math.max(0, dy)))) / G);
+  };
+  return { maxH, h1, h2, gapAt, singleAt, tramp: (PLAT_PHYS.TRAMP_V ** 2) / (2 * G) };
 }
 export function platformerParams(L, tempo = 1) {
   L = clampL(L);
   const keyNeed = Math.ceil(2 * grow(L, 5));                 // portal için gereken yıldız: 2, 3, 4 ... (x1.3 / 5 sv.)
   return {
     keyStars: keyNeed,
-    tierStep: Math.max(92, 108 - (L - 1) * 0.4),              // daha çok kat = daha uzun tırmanış
+    // v2.4.2 kat aralığı: tek zıplama tepesi ~108 px. Sv.1-10 rahat tek zıplama (82 px = %76), sonra yavaşça artar
+    // (çift zıplama gerektiren katlar; en fazla 96 px = çift zıplama zarfının %50'si). Eski: 108 -> 92 px (ilk bölümler en zoru).
+    tierStep: L <= PLAT_EASY_L ? 82 : Math.min(96, 86 + (L - PLAT_EASY_L) * 0.25),
     widthK: Math.max(0.72, 1 - (L - 1) * 0.006),              // dar platformlar
     enemies: Math.min(6, (L >= 2 ? 2 : 1) + Math.floor((L + 2) / 9)),
     enemySpeed: Math.min(215, (90 + L * 2.7) * tempo),

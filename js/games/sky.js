@@ -64,13 +64,20 @@ export function createSkyGame(W, H, opts = {}) {
   bindCanvasTouch({
     down(p) {
       p.role = 'thrust';
+      p.anchor = pl.y - p.y; p.follow = false; // v2.4.2 sürükle-takip: parmak ile oyuncu arasındaki göreli fark
       if (p.t0 - lastTapT < 260) { doDash(); lastTapT = -1e9; } else lastTapT = p.t0;
     },
     move(p) {
+      // 10 px+ dikey sürükleme -> doğrudan takip modu (parmağı kaldırana dek). Basılı tutup kıpırdamamak = eski jetpack.
+      if (!p.follow && Math.abs(p.y - p.sy) >= touchDist(10)) { p.follow = true; p.anchor = pl.y - p.y + (p.y - p.sy); } // basış anından beri parmak yolu tam aktarılır
       if (!p.dashed && p.x - p.sx >= touchDist(45) && performance.now() - p.t0 < 350) { p.dashed = true; doDash(); }
     }
   });
   const touchThrustOn = () => { for (const p of activePointers.values()) if (p.role === 'thrust') return true; return false; };
+  /** v2.4.2: sürüklenen parmağın hedef Y'si (yoksa null). */
+  const touchFollowY = () => { for (const p of activePointers.values()) if (p.role === 'thrust' && p.follow) return p.y + p.anchor; return null; };
+  // Dokunmatik takip: hedef hıza en fazla FOLLOW_ACC ile yaklaşır (net fren / yön değişimi), hız tavanı FOLLOW_V
+  const FOLLOW_V = 560, FOLLOW_ACC = 4200, FOLLOW_K = 12, HOLD_BRAKE = 1.9;
 
   // ---- Dünya engel koreografileri ----
   const spd = () => C.hazardSpeed;
@@ -237,8 +244,9 @@ export function createSkyGame(W, H, opts = {}) {
       return true;
     },
     __visual() { return { skin, depth: depth.layers, style: depth.style }; },
-    __player() { return { x: pl.x, y: pl.y, vy: pl.vy, dashTimer: pl.dashTimer }; },
+    __player() { return { x: pl.x, y: pl.y, vy: pl.vy, dashTimer: pl.dashTimer, H }; },
     __autopilot() { pl.god = true; pl.auto = true; }, // test kancası: oyuncu Boss hizasını takip eder
+    __toBoss() { if (campaign) dist = C.targetDist; }, // test kancası: doğrudan Boss sahnesi
     __hurt() { return hurt(); },
     __hp() { return pl.hp; },
     __score() { return Math.floor(score); },
@@ -259,11 +267,25 @@ export function createSkyGame(W, H, opts = {}) {
       if (pl.inv > 0) pl.inv -= dt;
       if (fever > 0) { fever -= dt; if (fever <= 0 && !boss) AudioManager.setIntensity(0); }
 
-      const thrust = keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || touchThrustOn();
-      pl.vy += (thrust ? -820 : 620) * dt;
-      // Rüzgâr bölgeleri dikey iter
-      for (const wz of winds) if (pl.x > wz.x && pl.x < wz.x + wz.w) pl.vy += wz.force * dt;
-      pl.vy = Math.max(-340, Math.min(340, pl.vy));
+      const keyThrust = keys['Space'] || keys['ArrowUp'] || keys['KeyW'], touchHold = touchThrustOn();
+      const thrust = keyThrust || touchHold;
+      const fy = keyThrust ? null : touchFollowY();
+      if (fy !== null) {
+        // v2.4.2 dokunmatik sürükle-takip: oyuncu parmağın dikey hareketini (göreli) yumuşak ama hızlı izler
+        const ty = Math.max(28, Math.min(H - 28, fy));
+        const want = Math.max(-FOLLOW_V, Math.min(FOLLOW_V, (ty - pl.y) * FOLLOW_K));
+        const dv = want - pl.vy, mx = FOLLOW_ACC * dt;
+        pl.vy += Math.max(-mx, Math.min(mx, dv));
+        for (const wz of winds) if (pl.x > wz.x && pl.x < wz.x + wz.w) pl.vy += wz.force * 0.35 * dt;
+        pl.vy = Math.max(-FOLLOW_V, Math.min(FOLLOW_V, pl.vy));
+      } else {
+        // Klavye: v2.4.1 ile birebir. Dokunmatik basılı tut: aşağı düşerken basınca daha net fren (yön değişimi hızlı)
+        const brake = !keyThrust && touchHold && pl.vy > 0 ? HOLD_BRAKE : 1;
+        pl.vy += (thrust ? -820 * brake : 620) * dt;
+        // Rüzgâr bölgeleri dikey iter
+        for (const wz of winds) if (pl.x > wz.x && pl.x < wz.x + wz.w) pl.vy += wz.force * dt;
+        pl.vy = Math.max(-340, Math.min(340, pl.vy));
+      }
       if (pl.auto && boss) pl.vy = Math.max(-340, Math.min(340, (boss.y - pl.y) * 8));
       pl.y = Math.max(28, Math.min(H - 28, pl.y + pl.vy * dt));
       if (thrust && Math.random() < 0.5) ParticlePool.spawn(pl.x - 20, pl.y + 8, -160, (Math.random() - 0.5) * 60, fever > 0 ? pal.a : '#ffd166', 5, 0.25, 0);

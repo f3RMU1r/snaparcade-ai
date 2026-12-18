@@ -81,6 +81,23 @@ export function rampProfile(big) {
   };
   return { L, H, f, lipX: up + lip };
 }
+/** v2.4.2 Tepe atlaması (crest hop): ~25° tırmanış, kısa sırt, ~30° iniş, düzlüğe yumuşak dönüş. Sırt eğriliği
+ *  relaxCurvature (CREST_C) sınırında kalır: hızla gelen araç kısa havalanır. Havada sürekli gaz burnu kaldırır
+ *  (gaz = geri dönüş) -> kör tam gazla arkaüstü inme / devrilme riski; gaz kesmek / fren dokunuşu düz indirir. */
+export function hopProfile(H) {
+  // içbükey tırmanış (eğim 0 -> ~26° dudakta: araç yukarı fırlar), kısa dudak, ~34° iniş, düzlük
+  const lipT = Math.tan((26 * Math.PI) / 180), up = (2 * H) / lipT, lip = 20, Hl = H + lip * lipT;
+  const down = Hl / Math.tan((34 * Math.PI) / 180), out = 140;
+  const L = up + lip + down + out;
+  const f = (x) => {
+    if (x <= 0 || x >= L) return 0;
+    if (x < up) { const u = x / up; return H * u * u; }
+    if (x < up + lip) return H + (x - up) * lipT;
+    if (x < up + lip + down) return Hl * (1 - (x - up - lip) / down);
+    return 0;
+  };
+  return { L, H: Hl, f, lipX: up + lip };
+}
 // Krater: derinlik <= genişlik x 0.21 -> duvar eğimi <= ~34°
 export function craterProfile(w) {
   const D = Math.min(170, w * 0.21);
@@ -138,7 +155,7 @@ export function createStageTerrain(st, seed, o) {
   };
   // özellik yalnız görece düz zemine (ortalama eğim <= ~14°): rampa/krater/köprü tasarım açısı korunur
   const baseOk = (x0, x1) => Math.abs(h[idx(x1)] - h[idx(x0)]) / Math.max(1, x1 - x0) <= 0.25;
-  const free = (x0, x1) => ![...feat.ramps, ...feat.craters, ...feat.bridges, ...feat.tunnels].some((f) => x1 + 200 > f.x0 && x0 - 200 < f.x1);
+  const free = (x0, x1) => ![...feat.ramps, ...feat.craters, ...feat.bridges, ...feat.tunnels, ...(feat.hops || [])].some((f) => x1 + 200 > f.x0 && x0 - 200 < f.x1);
   // biyom mekaniği: adet etapla (k) artar
   const k = st.k || 1;
   const place = (n, minL, maxL, fn, key) => {
@@ -189,6 +206,18 @@ export function createStageTerrain(st, seed, o) {
       return true;
     }, 31);
   }
+  // v2.4.2 tepe atlamaları: vadi, kanyon, bataklık, bazalt (etapla 2 -> 4)
+  feat.hops = [];
+  if (['bridges', 'sand', 'mud', 'basalt'].includes(st.mech)) { // kar (buz yamaları) hariç: buz tutuşu dengesi aynı kalır
+    const n = 2 + Math.min(2, Math.floor((k - 1) / 2)), Hh = 40 + 5 * Math.min(4, k - 1) + (st.amp || 0.6) * 8;
+    place(n, 470, 520, (x0) => {
+      const pr = hopProfile(Hh);
+      if (!baseOk(x0 - 60, x0 + pr.L + 60) || feat.hops.some((q) => x0 < q.x1 + 900 && x0 + pr.L > q.x0 - 900)) return false;
+      addProfile(x0, pr);
+      feat.hops.push({ x0, x1: x0 + pr.L, lipX: x0 + pr.lipX, H: pr.H });
+      return true;
+    }, 61);
+  }
   clamp();
   relaxCurvature(h, count);
   clamp();
@@ -214,7 +243,7 @@ export function createStageTerrain(st, seed, o) {
     place(2 + k, 260, 520, (x0, L) => { if (slopeMax(x0, x0 + L) > Math.tan((25 * Math.PI) / 180)) return false; mark(x0, x0 + L, SURF_SAND); feat.ramps.push({ x0: x0 - 150, x1: x0 + L + 150, patch: true }); return true; }, 51);
   }
   feat.ramps = feat.ramps.filter((r) => !r.patch);
-  for (const k of ['ramps', 'craters', 'bridges', 'tunnels', 'patches']) feat[k].sort((p, q) => p.x0 - q.x0); // konuma göre sıralı
+  for (const k of ['ramps', 'craters', 'bridges', 'tunnels', 'patches', 'hops']) feat[k].sort((p, q) => p.x0 - q.x0); // konuma göre sıralı
   const clear = o.clearance || 256;
   const T = {
     h, surf, count, ...feat, clearance: clear, bytes: h.byteLength + surf.byteLength,

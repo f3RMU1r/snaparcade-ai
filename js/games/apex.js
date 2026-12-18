@@ -217,8 +217,11 @@ export function createApexGame(W, H, opts = {}) {
   let airT = 0, rotAcc = 0, jumpFlips = 0, rpm = 0.12, ended = false, endReason = '';
   let noFuelT = 0, fuelOutT = 0, lowFuelWarned = false, headImmune = 0, lastMilestone = 0, smokeT = 0;
   let gasIn = false, brakeIn = false, crashedFlag = false, noAbsorb = false;
+  // v2.4.2 kör tam gaz: kesintisiz gaz süresi + tepe kalkışında motor tepkisi (bir kez)
+  let gasHoldT = 0, launchKicked = false;
+  const LAUNCH_KICK = 7, KICK_HOLD = 0.45, KICK_V0 = 220, KICK_V1 = 500;
   let invertT = 0, crashing = null, crashT = 0, finished = false, barrierHits = 0, testNoHead = false;
-  const stats = { steps: 0, maxComp: 0, minComp: 99, flips: 0, landings: 0, cans: 0, cansSpawned: 0, maxAngle: 0, ceilHits: 0, superCans: 0, planksFallen: 0, ramps: 0, kmBonus: 0 };
+  const stats = { steps: 0, maxComp: 0, minComp: 99, flips: 0, landings: 0, cans: 0, cansSpawned: 0, maxAngle: 0, ceilHits: 0, superCans: 0, planksFallen: 0, ramps: 0, kmBonus: 0, launchKicks: 0 };
   let superT = 0, surfNow = 0, surfFxT = 0, bridgeFxT = 0, rampIdx = 0, biomeNow = 0, kmPaid = 0;
   // v2.3.0 Takla Kafesi (şarj) + Nitro (depo, sn). Yeniden başlamada yeni oyun nesnesi -> yenilenir.
   const CAGE_LV = V.levels?.rollCage || 0, NITRO_LV = V.levels?.nitro || 0;
@@ -389,6 +392,7 @@ export function createApexGame(W, H, opts = {}) {
     stats.steps++;
     t += dt;
     readInput();
+    gasHoldT = gasIn && !brakeIn ? gasHoldT + dt : 0; // v2.4.2 kesintisiz gaz süresi
     const hasFuel = fuel > 0;
     const gas = gasIn && hasFuel, brake = brakeIn;
     const c = Math.cos(body.a), s = Math.sin(body.a);
@@ -477,7 +481,14 @@ export function createApexGame(W, H, opts = {}) {
     }
 
     // 4) Havada açısal kontrol + uzay itici
+    if (!airborne) launchKicked = false;
     if (airborne && airT > 0.06) {
+      // v2.4.2 tepe kalkışı: tekerlekler yükten kurtulduğu anda kesintisiz tam gaz tutuluyorsa serbest kalan motor torku
+      // gövdeyi arkaya çevirir (hızla artar). Kalkıştan önce gazı kısmak (ya da havada fren) bunu önler.
+      if (!launchKicked) {
+        launchKicked = true;
+        if (gasIn && hasFuel && gasHoldT > KICK_HOLD && fwdSpeed > KICK_V0) { body.w -= LAUNCH_KICK * Math.min(1, (fwdSpeed - KICK_V0) / (KICK_V1 - KICK_V0)); stats.launchKicks++; }
+      }
       if ((gasIn || nitroOn) && hasFuel) body.w -= V.air * dt;
       if (brakeIn) body.w += V.air * dt;
       if (V.thrust && gasIn && hasFuel) { body.vx += c * V.thrust * dt; body.vy += s * V.thrust * dt - G * 0.18 * dt; }
@@ -2272,11 +2283,14 @@ export function createApexGame(W, H, opts = {}) {
         carBox: { ...car.box }, roofY: car.geo.roofY, paint: V.paint, kmhConst: PX_KMH };
     },
     /** v2.2.0 arazi / özellik / hayalet durumu (test/teşhis). */
+    /** v2.4.2 test / rapor: etap zemin profili (her `step` px'te y, aşağı +). */
+    __profile(step = 8) { const out = []; for (let x = START_X; x <= FINISH_X; x += step) out.push(Math.round(groundY(x))); return { x0: START_X, step, ys: out }; },
     __ter() {
       const pm = (x) => +(((x - START_X) / PX_PER_M).toFixed(1));
       return { mech: STAGE.mech, key: STAGE.key, biome: ENDLESS ? biomeNow : STAGE.biome, endless: ENDLESS, daily: DAILY, bytes: TER.bytes, ring: TER.ring || 0, lo: TER.lo || 0, hi: TER.hi || TER.count,
         feats: TER.featCount ? TER.featCount() : 0, clearance: TER.clearance, mu: MU, grav: G, surfNow, superT: +superT.toFixed(2),
         ramps: TER.ramps.filter((r) => r.lipX !== undefined).map((r) => ({ m0: pm(r.x0), m1: pm(r.x1), lip: pm(r.lipX), hit: !!r.hit })),
+        hops: (TER.hops || []).map((r) => ({ x0: r.x0, x1: r.x1, lipX: r.lipX, H: r.H, m0: pm(r.x0), lip: pm(r.lipX) })),
         bridges: BR.map((b) => ({ m0: pm(b.x0), m1: pm(b.x1), n: b.n, intact: b.state.reduce((s, v) => s + (v === 0 ? 1 : 0), 0), deckY: b.deckY })),
         tunnels: TER.tunnels.map((tn) => ({ m0: pm(tn.x0), m1: pm(tn.x1) })),
         patches: (ENDLESS ? TER.ramps.filter((p) => p.kind === 'patch') : TER.patches).map((p) => ({ m0: pm(p.x0), m1: pm(p.x1), code: p.code })),

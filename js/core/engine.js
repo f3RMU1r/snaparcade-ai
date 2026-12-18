@@ -371,7 +371,7 @@ export let canvasCss = { w: 320, h: 320, dpr: 1 };
 /** v1.7.0 tam ekran: oyun dünyası biriminde güvenli alan payları. top = yüzen DOM HUD'un alt kenarı (çentik dahil);
  *  bottom/left/right = env(safe-area-inset-*). Normal düzende hepsi 0. Yalnızca HUD ve pedallar kullanır. */
 export const uiInsets = { top: 0, bottom: 0, left: 0, right: 0 };
-let insetProbe = null;
+let insetProbe = null, hudObs = null;
 function measureInsets(cv) {
   uiInsets.top = uiInsets.bottom = uiInsets.left = uiInsets.right = 0;
   if (!document.body.classList.contains('game-fs')) { Run.hudTop = 0; return; }
@@ -384,6 +384,12 @@ function measureInsets(cv) {
   const s = gameView.s || 1;
   const cr = cv.getBoundingClientRect();
   const hud = document.querySelector('#viewGame > .game-hud');
+  // v2.4.2: HUD satırları (can, Boss, dünya adı) oyun açıldıktan SONRA dolunca yükseklik büyür; eski ölçüm kalırsa
+  // tuvaldeki üst göstergeler (Gökyüzü Boss çubuğu) HUD'un altında kalıyordu. Boyut değişince yeniden ölç.
+  if (hud && !hudObs && window.ResizeObserver) {
+    hudObs = new ResizeObserver(() => { if (document.body.classList.contains('game-fs')) measureInsets(cv); });
+    hudObs.observe(hud);
+  }
   const hb = hud ? hud.getBoundingClientRect().bottom - cr.top : parseFloat(cs.paddingTop) || 0;
   uiInsets.top = Math.max(0, hb) / s;
   uiInsets.bottom = (parseFloat(cs.paddingBottom) || 0) / s;
