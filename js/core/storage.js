@@ -57,13 +57,15 @@ export function warnStorage(msg) {
 export function isQuotaError(e) {
   return e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
 }
+let placeholderUrl = ''; // v2.4.0: tek kez kodlanır (her kart için yeniden değil)
 export function makePlaceholderImg() {
+  if (placeholderUrl) return placeholderUrl;
   const c = document.createElement('canvas');
   c.width = 128; c.height = 128;
   const g = c.getContext('2d');
   g.fillStyle = '#1e293b'; g.fillRect(0, 0, 128, 128);
   g.fillStyle = '#ffd166'; g.font = '900 64px Outfit'; g.textAlign = 'center'; g.fillText('?', 64, 86);
-  return c.toDataURL('image/png');
+  return (placeholderUrl = c.toDataURL('image/png'));
 }
 export function syncImagesToIdb() {
   const liveIds = new Set();

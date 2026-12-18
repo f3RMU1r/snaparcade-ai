@@ -5,7 +5,7 @@
 import { LEVEL_MODES, MAX_LEVEL, WORLDS, isBossLevel, worldOf } from '../config/worlds.js';
 import { AudioManager } from '../core/audio-manager.js';
 import { launchGame, setCurrentGame, stopGameLoop } from '../core/engine.js';
-import { getActiveHero, getActiveMap, getActiveWeapon, levelStarTotal, progressQuest, saveState, state } from '../core/state.js';
+import { ensureStarterSprites, getActiveHero, getActiveMap, getActiveWeapon, levelStarTotal, progressQuest, saveState, state } from '../core/state.js';
 import { imageCache } from '../core/storage.js';
 import { getLoadout } from '../core/loadout.js';
 import { Run } from '../core/run.js';
@@ -241,8 +241,11 @@ export function showToast(msg, opts = {}) {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { box.style.opacity = '0'; }, opts.priority ? 4500 : 2400);
 }
-export function switchTab(tab) {
-  AudioManager.sfx('click');
+export function switchTab(tab, opts = {}) {
+  // v2.4.0: açılıştaki ilk sekme sessiz (tıklama sesi ses grafiğini — AudioContext, yankı, müzik oturumu — dokunuştan
+  // önce kurduruyordu; dokunuştan önce zaten duyulamaz). İlk dokunuşta AudioManager.unlock() kurar.
+  if (!opts.boot) AudioManager.sfx('click');
+  if (tab !== 'console' && tab !== 'game') ensureStarterSprites(); // koleksiyon / stüdyo / füzyon kart görselleri
   if (state.currentTab === 'game' && tab !== 'game') {
     stopGameLoop();
     setCurrentGame(null);

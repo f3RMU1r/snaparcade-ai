@@ -7,7 +7,10 @@
  *    yeniden yüklenmeden 1.5 → 1.25 → 1.0 kademeli düşer. En alt kademede efektler "Düşük" düzeyine iner.
  *  - Düşük: DPR 1.0, ortam parçacıkları %25, far huzmesi / ekstra ışık / dekor efektleri kapalı.
  *  - Dengeli: DPR ≤ 1.5 + ~1.1 MP piksel bütçesi, ortam parçacıkları %60.
- *  - Yüksek: DPR ≤ 2 (v2.0.0 görünümü), tüm efektler.
+ *  - Yüksek (v2.4.0): masaüstünde DPR ≤ 2; mobilde DPR ≤ 1.75 + ~1.05 MP piksel bütçesi (eskiden sabit 2x: 393x851
+ *    ekranda 1.34 MP + her karede CanvasPattern arazi = Android WebView'de 10-15 FPS). Tüm efektler açık: %100 ortam
+ *    parçacığı, far huzmesi, dekor, zengin arazi (Apex: tek geçiş, desen dolgusu yok). Güvenlik ağı: kare süresi art
+ *    arda > 27 ms ise YALNIZ çözünürlük kademeli iner (1.75 → 1.5 → 1.25); görsel zenginlik ve dekor kapanmaz.
  */
 export const GFX_MODES = ['auto', 'low', 'balanced', 'high'];
 export const GFX_LABELS = Object.freeze({ auto: 'Otomatik', low: 'Düşük', balanced: 'Dengeli', high: 'Yüksek' });
@@ -24,8 +27,13 @@ export const SLOW_HOLD_S = 1.5;
 export const GFX_PROFILES = Object.freeze({
   low: Object.freeze({ dpr: 1, budget: 700000, fx: 0, amb: 0.25, smooth: 'low' }),
   balanced: Object.freeze({ dpr: 1.5, budget: 1100000, fx: 1, amb: 0.6, smooth: 'low' }),
-  high: Object.freeze({ dpr: 2, budget: Infinity, fx: 1, amb: 1, smooth: 'high' })
+  high: Object.freeze({ dpr: 2, budget: Infinity, fx: 1, amb: 1, smooth: 'high', rich: 1 })
 });
+/** v2.4.0 Yüksek mod: mobil DPR tavanı / piksel bütçesi ve yalnız-çözünürlük güvenlik ağı kademeleri. */
+export const HIGH_MOBILE = Object.freeze({ dpr: 1.75, budget: 1050000, smooth: 'low' });
+export const HIGH_DPR_STEPS = Object.freeze([2, 1.75, 1.5, 1.25]); // masaüstü 0'dan (2x), mobil 1'den (1.75x) başlar
+export const HIGH_SLOW_MS = 27;
+export const HIGH_HOLD_S = 1.5;
 export function sanitizeGfxPrefs(p) {
   const o = (p && typeof p === 'object') ? p : {};
   return { quality: GFX_MODES.includes(o.quality) ? o.quality : GFX_DEFAULTS.quality, showFps: o.showFps === true };

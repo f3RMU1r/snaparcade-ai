@@ -12,7 +12,7 @@ const HINT = {
   auto: 'Cihaza göre ayarlanır; Apex Climb yavaşlarsa çözünürlük kendiliğinden düşer.',
   low: 'En akıcı: düşük çözünürlük, az parçacık, ekstra ışık/dekor yok.',
   balanced: 'Akıcılık ve netlik dengesi.',
-  high: 'En net görüntü (güçlü cihazlar için).'
+  high: 'En zengin görüntü: tüm efektler + detaylı arazi. Telefonda en fazla 1.75x çözünürlük; kasarsa yalnız çözünürlük düşer, efektler kalır.'
 };
 function html() {
   return `<div class="gfx-ctl">

@@ -12,7 +12,18 @@ import { bindHoloTilt, renderHoloCardHTML, showToast, updateTopHud } from '../ui
    ========================================================================= */
 /* Başlangıç sprite'ları: 512x512 (harita 960x600). Çizim 256'lık tasarım koordinatlarında yapılır,
    tuval 2x ölçeklenir; böylece Retina ekranlarda bile keskin kalır. */
+/* v2.4.0: başlangıç sprite'ı tür başına BİR KEZ çizilip PNG'ye kodlanır (eskiden modül yüklenirken + loadState + her
+   sanitizeState'te yeniden: soğuk açılışta ~10-15 kodlama). Açılışta hiç çizilmez; state.warmStarterSprites boşta çizer. */
+const starterMemo = new Map();
 export function drawStarterSprite(type) {
+  let u = starterMemo.get(type);
+  if (!u) { u = paintStarterSprite(type); starterMemo.set(type, u); }
+  return u;
+}
+/** Çizilmişse veri URL'si, değilse null (çizmez). */
+export function starterSpriteIfReady(type) { return starterMemo.get(type) || null; }
+export function starterSpriteStats() { return { ready: [...starterMemo.keys()] }; }
+function paintStarterSprite(type) {
   const c = document.createElement('canvas');
   const g = c.getContext('2d');
   const S = 2; // 256 -> 512

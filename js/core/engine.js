@@ -6,11 +6,11 @@ import { MAX_LEVEL, clampLevel, getBlueprint, isBossLevel } from '../config/worl
 import { isAudioMixerOpen } from './audio.js';
 import { AudioManager } from './audio-manager.js';
 import { Juice, tint } from './juice.js';
-import { AUTO_DPR_STEPS, AUTO_MOBILE_START, GFX_PROFILES, PIXEL_BUDGET, SLOW_FRAME_MS, SLOW_HOLD_S, budgetDpr, gfxPrefs } from '../config/gfx-quality.js';
+import { AUTO_DPR_STEPS, AUTO_MOBILE_START, GFX_PROFILES, HIGH_DPR_STEPS, HIGH_HOLD_S, HIGH_MOBILE, HIGH_SLOW_MS, PIXEL_BUDGET, SLOW_FRAME_MS, SLOW_HOLD_S, budgetDpr, gfxPrefs } from '../config/gfx-quality.js';
 import { Run } from './run.js';
 import { newRound } from './ads.js';
 import { hideLoadoutBadge, showLoadoutBadge, startLoadout } from './loadout.js';
-import { getActiveMap, state } from './state.js';
+import { ensureStarterSprites, getActiveMap, state } from './state.js';
 import { getCardImage, whenImageReady } from './storage.js';
 import { GAMES, isLevelRun } from '../games/registry.js';
 import { hideChapterCard, renderPauseGamePicker, showChapterCard, switchTab } from '../ui/ui.js';
@@ -262,6 +262,8 @@ let dprCap = MAX_DPR;
 let slowT = 0, frameAvg = 1 / 60;
 let autoIdx = -1;          // Otomatik + perfAdaptive: AUTO_DPR_STEPS kademesi (-1 = oyun başında belirlenecek)
 let dprDrops = 0;          // bu oturumdaki otomatik düşüş sayısı (teşhis / test)
+let highIdx = -1;          // v2.4.0 Yüksek: HIGH_DPR_STEPS kademesi (-1 = belirlenecek; masaüstü 0, mobil 1)
+let highDrops = 0;         // Yüksek güvenlik ağı düşüş sayısı
 let perfWarm = 0;          // oyun başı ısınma süresi (sn) — bu sürede otomatik düşürme ölçümü yapılmaz
 export const PERF_WARMUP_S = 1;
 export function isMobileDevice() {
@@ -274,10 +276,16 @@ export function isMobileDevice() {
 function adaptiveOn() { return gfxPrefs.quality === 'auto' && !!currentGame?.perfAdaptive; }
 function autoStart() { return isMobileDevice() ? AUTO_MOBILE_START : 0; } // mobil: 1.5, masaüstü: 2
 /** Etkin grafik profili (oyunlar her kare okuyabilir; tahsis yok). fx 0/1, amb 0..1, smooth: imageSmoothingQuality. */
-const LIVE_LVL = { mode: 'auto', fx: 1, amb: 1, smooth: 'high', step: 0 };
+const LIVE_LVL = { mode: 'auto', fx: 1, amb: 1, smooth: 'high', step: 0, rich: 0 };
 export function gfxLevel() {
   const q = gfxPrefs.quality;
-  if (q !== 'auto') { const P = GFX_PROFILES[q]; LIVE_LVL.mode = q; LIVE_LVL.fx = P.fx; LIVE_LVL.amb = P.amb; LIVE_LVL.smooth = P.smooth; LIVE_LVL.step = 0; return LIVE_LVL; }
+  if (q !== 'auto') {
+    const P = GFX_PROFILES[q]; LIVE_LVL.mode = q; LIVE_LVL.fx = P.fx; LIVE_LVL.amb = P.amb; LIVE_LVL.step = 0;
+    // v2.4.0 Yüksek mobil: katmanlar / sprite'lar tuval çözünürlüğünde 1:1 -> 'high' (bikübik/mipmap) yumuşatma gereksiz yük
+    LIVE_LVL.smooth = q === 'high' && isMobileDevice() ? HIGH_MOBILE.smooth : P.smooth;
+    LIVE_LVL.rich = q === 'high' ? 1 : 0;
+    return LIVE_LVL;
+  }
   LIVE_LVL.mode = 'auto';
   if (adaptiveOn()) {
     const i = Math.max(0, autoIdx);
@@ -286,14 +294,20 @@ export function gfxLevel() {
     LIVE_LVL.fx = v <= 1 ? 0 : 1;
     LIVE_LVL.amb = v >= 2 ? 1 : v >= 1.5 ? 0.8 : v > 1 ? 0.6 : 0.25;
     LIVE_LVL.smooth = isMobileDevice() ? 'low' : 'high';
+    LIVE_LVL.rich = !isMobileDevice() && v >= 2 ? 1 : 0; // masaüstü Otomatik 2x: zengin arazi (eski: desenli)
     return LIVE_LVL;
   }
-  LIVE_LVL.fx = 1; LIVE_LVL.amb = 1; LIVE_LVL.smooth = 'high'; LIVE_LVL.step = 0;
+  LIVE_LVL.fx = 1; LIVE_LVL.amb = 1; LIVE_LVL.smooth = 'high'; LIVE_LVL.step = 0; LIVE_LVL.rich = 0;
   return LIVE_LVL;
 }
 export function currentDpr(cssW = canvasCss.w, cssH = canvasCss.h) {
   const dev = window.devicePixelRatio || 1;
   const q = gfxPrefs.quality;
+  if (q === 'high') {
+    if (highIdx < 0) highIdx = isMobileDevice() ? 1 : 0;
+    const d = Math.min(dev, HIGH_DPR_STEPS[highIdx]);
+    return isMobileDevice() ? budgetDpr(d, cssW, cssH, HIGH_MOBILE.budget) : d;
+  }
   if (q !== 'auto') { const P = GFX_PROFILES[q]; return budgetDpr(Math.min(dev, P.dpr), cssW, cssH, P.budget); }
   if (adaptiveOn()) {
     if (autoIdx < 0) autoIdx = autoStart();
@@ -305,13 +319,15 @@ export function currentDpr(cssW = canvasCss.w, cssH = canvasCss.h) {
 export function dprInfo() {
   return { cap: dprCap, max: MAX_DPR, safe: SAFE_DPR, frameAvgMs: +(frameAvg * 1000).toFixed(2), slowT: +slowT.toFixed(2),
     quality: gfxPrefs.quality, adaptive: adaptiveOn(), autoStep: autoIdx, autoDpr: autoIdx >= 0 ? AUTO_DPR_STEPS[autoIdx] : null, drops: dprDrops,
+    highStep: highIdx, highDpr: highIdx >= 0 ? HIGH_DPR_STEPS[highIdx] : null, highDrops,
     px: (gameCanvasEl ? gameCanvasEl.width * gameCanvasEl.height : 0), dpr: canvasCss.dpr };
 }
 export function __setDprCap(v) { dprCap = v; } // test kancası
 export function __setAutoStep(i) { autoIdx = i; slowT = 0; resizeGameCanvas(); } // test kancası
+export function __setHighStep(i) { highIdx = i; slowT = 0; resizeGameCanvas(); } // test kancası
 /** Grafik kalitesi değişti (Ayarlar): ölçüm sıfırlanır, tuval yeni DPR ile yeniden boyutlanır (oyun sürer). */
 export function applyGfxQuality() {
-  autoIdx = -1; slowT = 0; frameAvg = 1 / 60;
+  autoIdx = -1; highIdx = -1; slowT = 0; frameAvg = 1 / 60;
   if (currentGame) resizeGameCanvas();
 }
 function trackFrame(dt) {
@@ -327,6 +343,20 @@ function trackFrame(dt) {
         autoIdx++; slowT = 0; dprDrops++; frameAvg = 1 / 60;
         resizeGameCanvas();
         console.info(`[SnapArcade] Otomatik kalite: DPR ${AUTO_DPR_STEPS[autoIdx]} (ortalama kare > ${SLOW_FRAME_MS} ms)`);
+      }
+    }
+    return;
+  }
+  if (gfxPrefs.quality === 'high') {
+    // v2.4.0 Yüksek güvenlik ağı: art arda yavaş kare -> yalnız çözünürlük bir kademe iner (efekt / dekor aynı kalır)
+    if (highIdx < 0) return;
+    if (perfWarm > 0 || (currentGame && currentGame.introT > 0)) { perfWarm -= dt; slowT = 0; frameAvg = 1 / 60; return; }
+    if (highIdx < HIGH_DPR_STEPS.length - 1 && Math.min(window.devicePixelRatio || 1, HIGH_DPR_STEPS[highIdx]) > HIGH_DPR_STEPS[HIGH_DPR_STEPS.length - 1]) {
+      slowT = frameAvg * 1000 > HIGH_SLOW_MS ? slowT + dt : Math.max(0, slowT - dt * 0.5);
+      if (slowT > HIGH_HOLD_S) {
+        highIdx++; slowT = 0; highDrops++; frameAvg = 1 / 60;
+        resizeGameCanvas();
+        console.info(`[SnapArcade] Yüksek kalite güvenlik ağı: DPR ${HIGH_DPR_STEPS[highIdx]} (ortalama kare > ${HIGH_SLOW_MS} ms)`);
       }
     }
     return;
@@ -543,6 +573,7 @@ export async function launchGame(mode, opts = {}) {
   startSubs.forEach((fn) => { try { fn(mode, opts); } catch (e) { console.warn('start hook', e); } });
   const myToken = ++launchToken;
   perfWarm = PERF_WARMUP_S;
+  ensureStarterSprites(); // v2.4.0: açılışta ertelenen başlangıç kart görselleri (çoğu zaman zaten hazır: maliyet 0)
   AudioManager.unlock();
   AudioManager.sfx('click');
   document.getElementById('rewardModal').classList.add('hidden');

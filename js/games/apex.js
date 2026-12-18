@@ -1063,14 +1063,9 @@ export function createApexGame(W, H, opts = {}) {
     if (!car || Math.abs(car._sk - sk) > 0.01) { car = buildCar(V, sk); car._sk = sk; wheelSpr = buildWheel(V, sk); }
     gaugeRpm = null; pedalKey = '';
   }
-  // v1.8.0 yol dokuları: etap temalı üst şerit + toprak (gömülü taşlar) + derin kaya katmanı — desenler ilk karede BİR KEZ
+  // v1.8.0 yol dokuları (etap temalı karolar) — v2.4.0'dan beri yalnız ortalama renk kaynağı: hiçbir modda her karede
+  // CanvasPattern dolgusu yok (eski Yüksek: toprak + kaya + üst şerit deseni, aynı alan iki kez = mobilde 10-15 FPS)
   let road = buildRoad(STAGE, hash);
-  let topPattern = null, dirtPattern = null, rockPattern = null;
-  function mkPat(g, img) {
-    const p = g.createPattern(img, 'repeat');
-    try { p.setTransform(new window.DOMMatrix().scale(1 / 2)); } catch (e) { /* eski WebView: 2x karo */ }
-    return p;
-  }
   // araç / tekerlek sprite'ları (boya + Lastik Ebatı dahil) — oyun başında bir kez (tuval DPR'ı değişirse yeniden)
   let car = null, wheelSpr = null;
   let pedalSpr = null, pedalKey = '', gaugeRpm = null, gaugeKmh = null, pedalW = 0, pedalH = 0, pedalSc = 0;
@@ -1079,7 +1074,6 @@ export function createApexGame(W, H, opts = {}) {
   let roadCol = { dirt: avgColor(road.dirt), rock: avgColor(road.rock), top: avgColor(road.top) };
   function refreshTheme() {
     road = buildRoad(STAGE, hash);
-    dirtPattern = rockPattern = topPattern = null;
     roadCol = { dirt: avgColor(road.dirt), rock: avgColor(road.rock), top: avgColor(road.top) };
     SKY_KEY = `apexsky|${STAGE.key}|${STAGE.tod || 1}|`;
     BEAM_KEY = `apexbeam|${V.id}|${STAGE.key === 'moon' || STAGE.key === 'volcano' || STAGE.key === 'cave' ? 1 : 0.6}`;
@@ -1143,6 +1137,134 @@ export function createApexGame(W, H, opts = {}) {
       }
       g.fill();
       g.globalAlpha = 1;
+    }
+  }
+  /* v2.4.0 Yüksek mod zengin arazi: hepsi görünür örneklerden (GS) ya da görünür hücrelerden üretilir (ekran dışı çizim
+     yok), renk başına tek yol + tek dolgu/çizgi, karede dizi / nesne / degrade / desen üretimi yok. */
+  const DASH_LANE = [20, 16], DASH_WET = [10, 14], DASH_NONE = [];
+  const EC = 14; // üst kenar damga hücresi (dünya px)
+  function richCols() {
+    if (roadCol.rich) return roadCol.rich;
+    const d = STAGE.dirt, t = STAGE.top, k = STAGE.key;
+    roadCol.rich = {
+      strata: [d[2], d[1]],
+      a: k === 'valley' ? '#4ade80' : k === 'swamp' ? '#84cc16' : k === 'snow' ? '#ffffff' : k === 'canyon' ? '#fde7c2' : t[1],
+      b: k === 'valley' ? '#15803d' : k === 'swamp' ? '#365314' : k === 'snow' ? '#bae6fd' : k === 'canyon' ? '#b7793d' : t[0]
+    };
+    return roadCol.rich;
+  }
+  /** Toprak bandında iki ince katman çizgisi (zemini izler; tek yol, çizgi). */
+  function drawStrata(g, x0, gn, stepX) {
+    const c = richCols();
+    g.lineJoin = 'round';
+    // kenar altı gölge bandı (derinlik) + iki katman çizgisi
+    g.strokeStyle = '#000'; g.globalAlpha = 0.22; g.lineWidth = 6;
+    g.beginPath();
+    for (let i = 0; i < gn; i += 2) { const x = x0 + i * stepX, y = GS[i] + 14; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+    g.stroke();
+    g.lineWidth = 3;
+    for (let L = 0; L < 2; L++) {
+      const off = L ? 46 : 28, amp = L ? 5 : 4, fq = L ? 0.021 : 0.033;
+      g.strokeStyle = c.strata[L]; g.globalAlpha = L ? 0.75 : 0.9;
+      g.beginPath();
+      for (let i = 0; i < gn; i += 2) { const x = x0 + i * stepX, y = GS[i] + off + Math.sin(x * fq + L * 2) * amp; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+      g.stroke();
+    }
+    // kaya katmanında tek ince damar (derin bölgede düzlük hissini kırar)
+    g.strokeStyle = STAGE.dirt[2]; g.globalAlpha = 0.28; g.lineWidth = 4;
+    g.beginPath();
+    for (let i = 0; i < gn; i += 3) { const x = x0 + i * stepX, y = GS[i] + 104 + Math.sin(x * 0.012) * 12; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+  /** Yüksek: toprakta seyrek iri gömülü taşlar (gövde + üst ışık kenarı; renk başına tek yol, görünür hücreler). */
+  function drawRichStones(g, x0, x1) {
+    const SC = 72, c0 = Math.floor(x0 / SC), c1 = Math.ceil(x1 / SC), k = STAGE.key;
+    const body = k === 'snow' ? '#64748b' : k === 'volcano' ? '#0c0a09' : k === 'moon' ? '#374151' : k === 'canyon' ? '#8f5a2a' : '#57534e';
+    const lit = k === 'snow' ? '#e2e8f0' : k === 'volcano' ? '#f97316' : k === 'moon' ? '#9ca3af' : k === 'canyon' ? '#e9b872' : '#a8a29e';
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass) { g.strokeStyle = lit; g.lineWidth = 1.6; g.globalAlpha = k === 'volcano' ? 0.7 : 0.8; } else g.fillStyle = body;
+      g.beginPath();
+      for (let cI = c0; cI <= c1; cI++) {
+        const h0 = hash(cI * 7.13 + 1.5); if (h0 < 0.3) continue;
+        const x = cI * SC + h0 * SC, gy = groundY(x) + 22 + hash(cI * 3.37) * 26, sz = 5 + hash(cI * 9.1) * 6;
+        if (pass) { g.moveTo(x - sz * 0.8, gy - sz * 0.3); g.lineTo(x - sz * 0.4, gy - sz * 0.75); g.lineTo(x + sz * 0.6, gy - sz * 0.65); }
+        else { g.moveTo(x - sz, gy + sz * 0.5); g.lineTo(x - sz * 0.5, gy - sz * 0.8); g.lineTo(x + sz * 0.7, gy - sz * 0.7); g.lineTo(x + sz, gy + sz * 0.3); g.lineTo(x + sz * 0.2, gy + sz * 0.8); g.closePath(); }
+      }
+      if (pass) g.stroke(); else g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  /** Biyoma özel net üst kenar: çimen tutamları / kar kenarı + saçak / kum sırtı / ıslak çamur yansıması / çakıl /
+   *  bazalt çatlağı / mağara kaya kenarı / gece otoyolu şeridi. */
+  function drawRichEdge(g, x0, x1, gn, stepX) {
+    const c = richCols(), k = STAGE.key;
+    const c0 = Math.floor(x0 / EC), c1 = Math.ceil(x1 / EC);
+    const edgeLine = (off, col, lw, alpha, dash) => {
+      g.strokeStyle = col; g.lineWidth = lw; g.globalAlpha = alpha; if (dash) g.setLineDash(dash);
+      g.beginPath();
+      for (let i = 0; i < gn; i++) { const x = x0 + i * stepX, y = GS[i] + off; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+      g.stroke();
+      if (dash) g.setLineDash(DASH_NONE);
+      g.globalAlpha = 1;
+    };
+    if (k === 'valley' || k === 'swamp') {
+      // çimen / saz tutamları: hücre başına 2-3 ince üçgen, iki ton (renk başına tek yol)
+      for (let pass = 0; pass < 2; pass++) {
+        g.fillStyle = pass ? c.b : c.a;
+        g.beginPath();
+        for (let cI = c0; cI <= c1; cI++) {
+          const h0 = hash(cI * 1.37 + pass * 5.1);
+          const x = cI * EC + h0 * EC, gy = groundY(x) + 1, hgt = (k === 'swamp' ? 12 : 9) + hash(cI * 2.9 + pass) * 7;
+          g.moveTo(x - 2.4, gy); g.lineTo(x - 0.6 + (pass ? 1.5 : -1.5), gy - hgt); g.lineTo(x + 1.2, gy);
+          g.moveTo(x + 1.6, gy); g.lineTo(x + 3.6, gy - hgt * 0.7); g.lineTo(x + 4.4, gy);
+        }
+        g.fill();
+      }
+      if (k === 'swamp') edgeLine(9, 'rgba(226,240,203,0.9)', 2, 0.28, DASH_WET); // ıslak çamur yansıması
+    } else if (k === 'snow') {
+      edgeLine(0.5, '#ffffff', 9, 1, null); // dolgun kar kenarı
+      edgeLine(6, '#bae6fd', 2, 0.9, null);
+      g.fillStyle = '#e0f2fe';
+      g.beginPath();
+      for (let cI = c0; cI <= c1; cI += 2) { // saçak / buz damlaları
+        const h0 = hash(cI * 3.1); if (h0 < 0.35) continue;
+        const x = cI * EC + h0 * EC, gy = groundY(x) + 6, l = 4 + hash(cI * 1.7) * 7;
+        g.moveTo(x - 2.2, gy); g.lineTo(x, gy + l); g.lineTo(x + 2.2, gy);
+      }
+      g.fill();
+    } else if (k === 'canyon') {
+      edgeLine(-0.5, c.a, 3, 0.95, null);  // kum sırtı ışık çizgisi
+      edgeLine(11, c.b, 3, 0.7, null);     // sırt gölgesi
+      g.strokeStyle = c.b; g.lineWidth = 1.8; g.globalAlpha = 0.7; // rüzgâr dalgacıkları
+      g.beginPath();
+      for (let cI = c0; cI <= c1; cI += 2) { const x = cI * EC + hash(cI * 4.3) * EC, gy = groundY(x) + 17; g.moveTo(x - 6, gy); g.quadraticCurveTo(x, gy - 3, x + 6, gy); }
+      g.stroke(); g.globalAlpha = 1;
+    } else if (k === 'site' || k === 'cave') {
+      // çakıl / mağara kaya kenarı: kenar boyunca köşeli bloklar (iki ton)
+      for (let pass = 0; pass < 2; pass++) {
+        g.fillStyle = pass ? (k === 'cave' ? '#292524' : '#3f3f46') : c.a;
+        g.beginPath();
+        for (let cI = c0; cI <= c1; cI++) {
+          const h0 = hash(cI * 2.17 + pass * 3.3); if (h0 < (pass ? 0.55 : 0.3)) continue;
+          const x = cI * EC + h0 * EC, gy = groundY(x) + (pass ? 9 : 2), sz = (k === 'cave' ? 3.2 : 2.2) + hash(cI * 5.9) * 2.4;
+          g.moveTo(x - sz, gy + sz * 0.5); g.lineTo(x - sz * 0.5, gy - sz * 0.6); g.lineTo(x + sz * 0.7, gy - sz * 0.5); g.lineTo(x + sz, gy + sz * 0.4); g.closePath();
+        }
+        g.fill();
+      }
+      if (k === 'cave') edgeLine(12, '#1c1917', 2, 0.6, null);
+    } else if (k === 'volcano') {
+      // bazalt çatlakları: kenardan aşağı zikzak (tek yol)
+      g.strokeStyle = '#ea580c'; g.lineWidth = 2; g.globalAlpha = 0.75;
+      g.beginPath();
+      for (let cI = c0 - (c0 & 1); cI <= c1; cI += 2) {
+        const x = cI * EC + hash(cI * 6.1) * EC * 2, gy = groundY(x) + 6, l = 14 + hash(cI * 2.2) * 22;
+        g.moveTo(x, gy); g.lineTo(x + 4, gy + l * 0.35); g.lineTo(x - 2, gy + l * 0.7); g.lineTo(x + 3, gy + l);
+      }
+      g.stroke(); g.globalAlpha = 1;
+    } else if (k === 'moon') {
+      edgeLine(6, '#e0e7ff', 2.4, 0.75, DASH_LANE); // gece otoyolu şeridi
+      edgeLine(13, '#312e81', 1.5, 0.6, null);
     }
   }
   /** Amortisör: gövde bağlantısı (ax,ay) -> tekerlek göbeği (x,y). Dış silindir + krom piston mili + yay sarmalı;
@@ -1686,7 +1808,7 @@ export function createApexGame(W, H, opts = {}) {
     const bx = lerp(body.px, body.x, k), by = lerp(body.py, body.y, k), ba = lerp(body.pa, body.a, k);
 
     ensureLayers();
-    const lv = gfxLevel(), hiTex = lv.mode === 'high' || (lv.mode === 'auto' && lv.smooth === 'high'); // desenli arazi yalnız Yüksek (+ masaüstü Otomatik)
+    const lv = gfxLevel(), hiTex = !!lv.rich; // v2.4.0 zengin tek geçişli arazi: Yüksek (+ masaüstü Otomatik 2x)
     // 0) Görünür zemin örnekleri BİR KEZ (eskiden 3 geçişte ayrı ayrı groundY): x0..x1, stepX adım
     const x0 = rcx - OX / rcz - 20, x1 = rcx + (w - OX) / rcz + 20, yb = rcy + (h - OY) / rcz + 40;
     const stepX = Math.max(6, 9 / rcz);
@@ -1728,25 +1850,9 @@ export function createApexGame(W, H, opts = {}) {
     prof('decor');
     const RD = 62;
     const xe = x0 + (gn - 1) * stepX;
-    if (hiTex) {
-      // Yüksek: v2.0.0 desenli arazi (toprak + kaya katmanı + dokulu üst şerit)
-      if (!dirtPattern) { dirtPattern = mkPat(g, road.dirt); rockPattern = mkPat(g, road.rock); topPattern = mkPat(g, road.top); }
-      g.beginPath(); g.moveTo(x0, yb);
-      for (let i = 0; i < gn; i++) g.lineTo(x0 + i * stepX, GS[i]);
-      g.lineTo(xe, yb); g.closePath();
-      g.fillStyle = dirtPattern; g.fill();
-      if (yb > rcy - 400) {
-        g.beginPath(); g.moveTo(x0, yb);
-        for (let i = 0; i < gn; i += 2) { const x = x0 + i * stepX; g.lineTo(x, GS[i] + RD + Math.sin(x * 0.03) * 6); }
-        g.lineTo(xe, yb); g.closePath();
-        g.fillStyle = rockPattern; g.fill();
-      }
-      g.beginPath();
-      for (let i = 0; i < gn; i++) { const x = x0 + i * stepX, y = GS[i] + 5; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-      g.lineJoin = 'round'; g.lineCap = 'butt';
-      g.strokeStyle = topPattern; g.lineWidth = 13; g.stroke();
-    } else {
-      // v2.1.0 hafif arazi: toprak YALNIZ ince bantta (kaya katmanıyla üst üste boyama yok), tek renk + seyrek doku
+    {
+      // v2.1.0 hafif arazi: toprak YALNIZ ince bantta (kaya katmanıyla üst üste boyama yok), tek renk + seyrek doku.
+      // v2.4.0 Yüksek de bu tek geçişi kullanır; üstüne yalnız ince çizgi / seyrek damga katmanları (drawRichTerrain).
       const rs = Math.min(gn - 1, 2);
       g.beginPath(); g.moveTo(x0, GS[0]);
       for (let i = 1; i < gn; i++) g.lineTo(x0 + i * stepX, GS[i]);
@@ -1757,11 +1863,14 @@ export function createApexGame(W, H, opts = {}) {
       for (let i = 0; i < gn; i += rs) { const x = x0 + i * stepX; g.lineTo(x, GS[i] + RD + Math.sin(x * 0.03) * 6); }
       g.lineTo(xe, yb); g.closePath();
       g.fillStyle = roadCol.rock; g.fill();
+      if (hiTex) drawStrata(g, x0, gn, stepX);
       drawSparseTexture(g, x0, x1, lv.fx);
+      if (hiTex) drawRichStones(g, x0, x1);
       g.beginPath();
       for (let i = 0; i < gn; i++) { const x = x0 + i * stepX, y = GS[i] + 5; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
       g.lineJoin = 'round'; g.lineCap = 'butt';
       g.strokeStyle = roadCol.top; g.lineWidth = 13; g.stroke();
+      if (hiTex) drawRichEdge(g, x0, x1, gn, stepX);
     }
     g.beginPath();
     for (let i = 0; i < gn; i++) { const x = x0 + i * stepX; if (i === 0) g.moveTo(x, GS[i]); else g.lineTo(x, GS[i]); }
@@ -2187,7 +2296,7 @@ export function createApexGame(W, H, opts = {}) {
       const lv = gfxLevel();
       return { hudRefresh: HV.refresh, hudStrings: HV.strings, hudHz: HUD_HZ, ambLive, ambMax: Math.round(AMB_MAX * Math.max(0.05, lv.amb)), pmax: PMAX,
         quality: lv.mode, fx: lv.fx, amb: lv.amb, smooth: lv.smooth, layerK, farPx: [farLayer.width, farLayer.height], carK: car._sk,
-        texturedTerrain: lv.mode === 'high' || (lv.mode === 'auto' && lv.smooth === 'high'), pedalKey, gaugeK: gaugeRpm ? gaugeRpm._k : 0 };
+        texturedTerrain: !!lv.rich, richTerrain: !!lv.rich, patternTerrain: false /* v2.4.0: zengin arazi desensiz (tek geçiş) */, pedalKey, gaugeK: gaugeRpm ? gaugeRpm._k : 0 };
     },
     /** Havadan iniş senaryosu: yükseklik (px), açı, açısal hız. */
     __dropTest(hgt = 300, a = 0, w0 = 0) { placeCar(body.x, a); body.y -= hgt; for (const wh of wheels) wh.y -= hgt; body.w = w0; body.vy = 0; savePrev(); },

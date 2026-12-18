@@ -4,6 +4,54 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>SnapArcade AI 3.2 — Studio Synthwave Audio Edition</title>
+  <meta name="theme-color" content="#070914" />
+  <!-- v2.4.0 açılış fragmanı: ilk boyamada koyu zemin (siyah/beyaz sıçrama yok) + kritik CSS satır içi.
+       Video / GIF yok: yalnız DOM + CSS (transform / opacity). Yalnız soğuk açılışta (sayfa yüklenişi) oynar. -->
+  <style>
+    html, body { background-color: #070914; color-scheme: dark; }
+    #splash { position: fixed; inset: 0; z-index: 9999; background: #070914; display: flex; align-items: center; justify-content: center;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      overflow: hidden; contain: strict; animation: sp-out 2s linear forwards; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html.no-splash #splash { display: none; }
+    #splash.sp-click { pointer-events: none; }
+    #splash.sp-skip { animation: sp-skip 0.18s linear forwards; pointer-events: none; }
+    .sp-wrap { position: relative; width: min(84vw, 420px); height: min(72vh, 440px); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .sp-logo { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; padding: 6px 10px; animation: sp-logo 2s cubic-bezier(.2,.8,.2,1) both; will-change: transform, opacity; }
+    .sp-badge { width: clamp(40px, 11vw, 58px); height: clamp(40px, 11vw, 58px); border-radius: 16px; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #00f5d4, #ff2e93 55%, #ffd166); font-size: clamp(20px, 6vw, 30px); }
+    .sp-name { font: 900 clamp(30px, 9.4vw, 54px)/1 'Outfit', system-ui, sans-serif; letter-spacing: -0.03em; white-space: nowrap;
+      background: linear-gradient(90deg, #00f5d4, #ffffff 50%, #ff2e93); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .sp-sheen { position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.75), transparent);
+      transform: translateX(-160%) skewX(-18deg); animation: sp-sheen 2s ease-out both; pointer-events: none; }
+    .sp-stage { position: relative; width: 100%; height: clamp(130px, 30vh, 190px); margin-top: 18px; }
+    .sp-card { position: absolute; left: 50%; top: 0; width: clamp(112px, 34vw, 150px); height: 100%; margin-left: calc(clamp(112px, 34vw, 150px) / -2);
+      border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #fff;
+      font: 800 clamp(13px, 3.8vw, 16px)/1.1 'Outfit', system-ui, sans-serif; opacity: 0; animation: sp-cut 0.26s cubic-bezier(.2,.8,.2,1) both; will-change: transform, opacity; }
+    .sp-card i { font-style: normal; font-size: clamp(40px, 12vw, 56px); line-height: 1; }
+    .sp-c1 { background: linear-gradient(160deg, #22d3ee, #4338ca); animation-delay: 0.5s; }
+    .sp-c2 { background: linear-gradient(160deg, #f472b6, #7c3aed); animation-delay: 0.66s; }
+    .sp-c3 { background: linear-gradient(160deg, #38bdf8, #1d4ed8); animation-delay: 0.82s; }
+    .sp-c4 { background: linear-gradient(160deg, #fbbf24, #ea580c); animation-delay: 0.98s; }
+    .sp-c5 { background: linear-gradient(160deg, #4ade80, #0f766e); animation-delay: 1.14s; animation-name: sp-cut-last; animation-duration: 0.3s; }
+    .sp-tag { margin-top: 14px; font: 800 clamp(14px, 4.2vw, 18px)/1.2 'Outfit', system-ui, sans-serif; color: #e2e8f0; letter-spacing: 0.02em; animation: sp-tag 2s linear both; white-space: nowrap; }
+    .sp-bar { position: relative; width: min(56vw, 240px); height: 4px; margin-top: 16px; border-radius: 4px; background: rgba(148,163,184,0.18); overflow: hidden; }
+    .sp-bar b { position: absolute; inset: 0; border-radius: 4px; background: linear-gradient(90deg, #00f5d4, #ff2e93); transform-origin: 0 50%; transform: scaleX(0); animation: sp-bar 2s linear both; }
+    @keyframes sp-out { 0%, 85% { opacity: 1; visibility: visible; } 99.9% { opacity: 0; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+    @keyframes sp-skip { to { opacity: 0; visibility: hidden; } }
+    @keyframes sp-logo { 0% { opacity: 0; transform: scale(1.35); } 14% { opacity: 1; transform: scale(0.97); } 22% { transform: scale(1); } 65% { transform: scale(1); } 75%, 100% { opacity: 1; transform: scale(1.06); } }
+    @keyframes sp-sheen { 0%, 7% { transform: translateX(-160%) skewX(-18deg); } 28%, 100% { transform: translateX(420%) skewX(-18deg); } }
+    @keyframes sp-cut { 0% { opacity: 0; transform: translateX(26px) scale(0.9); } 22% { opacity: 1; transform: translateX(0) scale(1); } 78% { opacity: 1; transform: translateX(0) scale(1); } 100% { opacity: 0; transform: translateX(-22px) scale(0.96); } }
+    @keyframes sp-cut-last { 0% { opacity: 0; transform: translateX(26px) scale(0.9); } 25%, 80% { opacity: 1; transform: translateX(0) scale(1); } 100% { opacity: 0; transform: scale(1.04); } }
+    @keyframes sp-tag { 0%, 27% { opacity: 0; transform: translateY(8px); } 34%, 62% { opacity: 1; transform: translateY(0); } 70%, 100% { opacity: 0; transform: translateY(0); } }
+    @keyframes sp-bar { 0%, 65% { transform: scaleX(0); } 85%, 100% { transform: scaleX(1); } }
+    @media (prefers-reduced-motion: reduce) {
+      #splash { animation-duration: 1.2s; }
+      .sp-logo { animation: sp-fade 1.2s linear both; } .sp-sheen, .sp-stage { display: none; }
+      .sp-tag { animation: sp-fade 1.2s linear both; } .sp-bar b { animation: none; transform: scaleX(1); }
+      @keyframes sp-fade { 0% { opacity: 0; } 30%, 100% { opacity: 1; } }
+    }
+  </style>
+  <script>try { if (sessionStorage.getItem('sa_booted')) document.documentElement.classList.add('no-splash'); sessionStorage.setItem('sa_booted', '1'); } catch (e) {}</script>
   <!-- Tamamen yerel: internetsiz çalışır (Android / Capacitor paketi için CDN ve Google Fonts yok) -->
   <link rel="stylesheet" href="./css/fonts.css" />
   <link rel="stylesheet" href="./css/styles.css" />
@@ -11,6 +59,22 @@
   <link rel="stylesheet" href="./css/tailwind.css" />
 </head>
 <body class="flex flex-col min-h-screen">
+  <!-- v2.4.0 açılış fragmanı (~2 sn): logo + ışık şeridi, 5 oyun kartı kesiti, slogan, ilerleme çizgisi, yumuşak geçiş.
+       Dokununca atlanır; js/ui/splash.js bitince kaldırır. -->
+  <div id="splash" role="img" aria-label="SnapArcade açılış">
+    <div class="sp-wrap">
+      <div class="sp-logo"><span class="sp-badge">⚡</span><span class="sp-name">SnapArcade</span><span class="sp-sheen"></span></div>
+      <div class="sp-stage" aria-hidden="true">
+        <div class="sp-card sp-c1"><i>🏃</i>Parkur</div>
+        <div class="sp-card sp-c2"><i>🧟</i>Hayatta Kalma</div>
+        <div class="sp-card sp-c3"><i>🚀</i>Gökyüzü</div>
+        <div class="sp-card sp-c4"><i>💥</i>Sapan</div>
+        <div class="sp-card sp-c5"><i>🏔️</i>Apex Climb</div>
+      </div>
+      <div class="sp-tag">5 Oyun. Tek Arena.</div>
+      <div class="sp-bar"><b></b></div>
+    </div>
+  </div>
   <!-- Animated Cyber-Arcade Starfield & Neon Grid (Pauses during gameplay) -->
   <canvas id="bgStarfield"></canvas>
 

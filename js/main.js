@@ -2,12 +2,13 @@
  * Giriş noktası: modülleri yükler, data-action olay delegasyonunu kurar ve sayfa yüklenince durumu başlatır.
  */
 import './core/polyfills.js'; // en önce: eski Safari roundRect yedeği
+import { afterSplash, initSplash } from './ui/splash.js';
 import { closeAudioMixer } from './core/audio.js';
 import { AudioManager, selectJukeboxTrack, setEngineVolume, setMusicVolume, setSfxVolume, toggleAudioMixer, toggleMusicPlay, toggleReverbFx, toggleSfxPlay } from './core/audio-manager.js';
 import { initAudioUI, previewAudioLevel, setAudioLevel, setGameMusicMode, toggleAudioMute } from './ui/audio-ui.js';
 import { initGfxUI, setGfxQuality, setShowFps } from './ui/gfx-ui.js';
 import { exitActiveGame, launchGame, pauseGame, restartGame, resumeGame } from './core/engine.js';
-import { loadState, state } from './core/state.js';
+import { loadState, state, warmStarterSprites } from './core/state.js';
 import { initBackButton } from './core/android.js';
 import { applyTheme } from './core/economy.js';
 import { initAds } from './core/ads.js';
@@ -18,12 +19,16 @@ import { closeGarage, garageCoupon, garageDrive, garagePaint, garageSelect, gara
 import { buyPaintLook, buySkin, closePity, equipPaintLook, equipSkin, topUp, wheelSpin } from './ui/rewardui.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
-import { changeLevel, claimQuest, clearApiKey, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, saveApiKey, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
+import { renderConsoleLoadout, renderCollection, changeLevel, claimQuest, clearApiKey, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, saveApiKey, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
 
 /* =========================================================================
    14. BOOTSTRAP ON LOAD
    ========================================================================= */
+initSplash(); // v2.4.0: fragman zamanlaması (animasyon CSS'te; modül yüklenir yüklenmez)
+/** v2.4.0: boşta çalıştır (yoksa kısa gecikme). */
+const whenIdle = (fn, timeout = 1200) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout }) : setTimeout(fn, 200));
 window.onload = async function () {
+  performance.mark('sa-boot-start');
   renderGameCards();   // vitrin kartları (skor/seviye öğeleri updateTopHud'dan önce var olmalı)
   await loadState();
   AudioManager.syncFromState(); // v2.0.0: ses tercihleri kayıt şemasıyla (state.audio) eşitlenir
@@ -31,13 +36,24 @@ window.onload = async function () {
   initGfxUI();                  // v2.1.0: Grafik Kalitesi + FPS Göster (state.gfx)
   applyTheme(); // kuşanılan tema (CSS değişkenleri + oyun içi palet)
   state.cards.forEach((c) => getCardImage(c));
-  switchTab('console');
+  switchTab('console', { boot: true }); // sessiz: ses grafiği ilk dokunuşta kurulur
   AudioManager.refreshUI();
   initBackButton(); // Android geri tuşu (Capacitor App eklentisi veya geçmiş yedeği)
   initAdUI();
   initFullscreen(); // v1.7.0: 5 oyun tam ekran
-  // Reklam + UMP onayı: açılışı/onboarding'i bloklamadan, arayüz oturduktan sonra (tarayıcıda sessizce devre dışı)
-  setTimeout(() => { initAds().catch(() => {}); }, 1500);
+  performance.mark('sa-menu-ready');
+  // v2.4.0 ertelenen işler: menünün ilk karesi boyandıktan SONRA, boşta.
+  //  1) başlangıç kart görselleri (eskiden açılışta 10+ kez çizim + PNG kodlama: ana iş parçacığında ~1 sn takılma)
+  //  2) reklam + UMP onayı (akış aynı; yalnızca zamanı: ilk kare + boşta, en erken fragman bitince)
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    performance.mark('sa-menu-frame');
+    warmStarterSprites(() => {
+      performance.mark('sa-starters-ready');
+      renderConsoleLoadout();
+      if (state.currentTab === 'collection') renderCollection();
+    });
+    afterSplash(() => whenIdle(() => { performance.mark('sa-ads-init'); initAds().catch(() => {}); }, 1500));
+  }));
 };
 /* =========================================================================
    OLAY DELEGASYONU: ES Modules global kapsamı izole ettiği için HTML'de satır içi

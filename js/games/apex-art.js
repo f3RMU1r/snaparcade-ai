@@ -106,7 +106,10 @@ function paintPattern(g, V, x0, y0, w, h) {
  *  lamp: ön far merkezi, tail: stop lambası merkezi, pipe: egzoz ucu, hand: direksiyon tutma noktası,
  *  hip/knee/foot: sürücü iskeleti dayanakları, roofY: görsel tavan.
  */
+/** v2.4.0 teşhis: araç sprite'ı üretim sayısı (açılışta 0 olmalı: oyun açılınca üretilir). */
+export const artStats = { cars: 0 };
 export function buildCar(V, k = spriteScale()) {
+  artStats.cars++;
   const { cw, ch, col } = V;
   const H = V.head;
   const top = -ch / 2, bot = ch / 2;

@@ -6,7 +6,7 @@ import { sanitizeAudioPrefs } from '../config/audio-prefs.js';
 import { sanitizeGfxPrefs } from '../config/gfx-quality.js';
 import { LEVEL_MODES, MAX_LEVEL, clampLevel } from '../config/worlds.js';
 import { ImageStore, idbReady, imgSyncChain, isQuotaError, makePlaceholderImg, persistedImgs, setIdbReady, syncImagesToIdb, warnStorage } from './storage.js';
-import { STARTER_SPRITES, drawStarterSprite } from '../studio/studio.js';
+import { STARTER_SPRITES, drawStarterSprite, starterSpriteIfReady } from '../studio/studio.js';
 import { showToast, updateTopHud } from '../ui/ui.js';
 import { sanitizeApex } from '../config/apex.js';
 import { sanitizeCosmetics } from '../config/cosmetics.js';
@@ -35,27 +35,27 @@ export function buildStarterCards() {
   return [
     {
       id: 'starter_cat', role: 'hero', name: 'Süper Kedi', rarity: 'EFSANEVİ', element: '⚡ Siber',
-      atk: 84, def: 72, spd: 92, lvl: 1, xp: 0, img: drawStarterSprite('cat'),
+      atk: 84, def: 72, spd: 92, lvl: 1, xp: 0, img: starterSpriteIfReady('cat') || '',
       special: 'Lazer Miyavlama', quote: 'Mama kabı boşsa arena yanar!', custom: false
     },
     {
       id: 'starter_coffee', role: 'hero', name: 'Sert Kahve', rarity: 'EPİK', element: '🔥 Alev',
-      atk: 88, def: 66, spd: 80, lvl: 1, xp: 0, img: drawStarterSprite('coffee'),
+      atk: 88, def: 66, spd: 80, lvl: 1, xp: 0, img: starterSpriteIfReady('coffee') || '',
       special: 'Espresso Patlaması', quote: 'Pazartesi sabahı benden sorulur!', custom: false
     },
     {
       id: 'starter_slipper', role: 'hero', name: 'Güdümlü Terlik', rarity: 'EFSANEVİ', element: '🌪️ Fırtına',
-      atk: 95, def: 68, spd: 86, lvl: 1, xp: 0, img: drawStarterSprite('slipper'),
+      atk: 95, def: 68, spd: 86, lvl: 1, xp: 0, img: starterSpriteIfReady('slipper') || '',
       special: 'Isı Güdümlü Fırlatma', quote: 'Kaçabilirsin ama saklanamazsın!', custom: false
     },
     {
       id: 'starter_map', role: 'map', name: 'Neon Oda', rarity: 'NADİR', element: '🌃 Harita',
-      atk: 0, def: 0, spd: 0, lvl: 1, xp: 0, img: drawStarterSprite('map'),
+      atk: 0, def: 0, spd: 0, lvl: 1, xp: 0, img: starterSpriteIfReady('map') || '',
       special: 'Yüksek Platformlar', quote: 'Kendi odanda siber parkur!', custom: false
     },
     {
       id: 'starter_weapon', role: 'weapon', name: 'Plazma Lazer', rarity: 'EPİK', element: '⚡ Silah',
-      atk: 24, def: 0, spd: 12, lvl: 1, xp: 0, img: drawStarterSprite('laser'),
+      atk: 24, def: 0, spd: 12, lvl: 1, xp: 0, img: starterSpriteIfReady('laser') || '',
       special: 'Hızlı Plazma Atışı', quote: 'Işık hızında darbe!', custom: false
     }
   ];
@@ -307,9 +307,11 @@ export async function loadState() {
   } catch (e) { console.warn('Kayıt yüklenemedi, varsayılanlarla devam:', e); }
   try { sanitizeState(); } catch (e) { console.warn('Kayıt doğrulanamadı:', e); }
 
-  // Başlangıç kartlarının görselleri her açılışta yeniden çizilir; kaydetmeye gerek yok
+  // Başlangıç kartlarının görselleri kaydedilmez, yeniden çizilir. v2.4.0: açılışı bloklamamak için burada ÇİZİLMEZ
+  // (hazırsa önbellekten); ilk menü karesinden sonra warmStarterSprites() boşta tek tek çizer, oyun açılırken
+  // ensureStarterSprites() eksikleri tamamlar. O ana kadar hafif yer tutucu görünür (açılış fragmanının altında).
   state.cards.forEach((c) => {
-    if (STARTER_SPRITES[c.id] && !c.custom) c.img = drawStarterSprite(STARTER_SPRITES[c.id]);
+    if (STARTER_SPRITES[c.id] && !c.custom) c.img = starterSpriteIfReady(STARTER_SPRITES[c.id]) || '';
   });
 
   try {
@@ -367,4 +369,38 @@ export function progressQuest(id, val, mode = 'add') {
   if (q.prog > q.target) q.prog = q.target;
   saveState();
   updateTopHud();
+}
+
+/* v2.4.0 ertelenmiş başlangıç sprite'ları */
+const isStarter = (c) => !!(c && STARTER_SPRITES[c.id] && !c.custom);
+function applyStarter(type) {
+  const u = drawStarterSprite(type);
+  for (const c of state.cards) if (isStarter(c) && STARTER_SPRITES[c.id] === type) c.img = u;
+}
+function pendingStarterTypes() {
+  // önce kuşanılan kahraman / harita / silah (menü yüklemesi), sonra diğerleri
+  const act = [state.activeHeroId, state.activeMapId, state.activeWeaponId];
+  const out = [];
+  for (const c of [...state.cards].sort((a, b) => (act.includes(b.id) ? 1 : 0) - (act.includes(a.id) ? 1 : 0))) {
+    if (!isStarter(c)) continue;
+    const t = STARTER_SPRITES[c.id];
+    if (!starterSpriteIfReady(t) || c.img !== starterSpriteIfReady(t)) { if (!out.includes(t)) out.push(t); }
+  }
+  return out;
+}
+/** Eksik başlangıç sprite'larını hemen çizer (oyun / koleksiyon / stüdyo açılırken). Eksik yoksa maliyeti yok. */
+export function ensureStarterSprites() {
+  for (const t of pendingStarterTypes()) applyStarter(t);
+}
+export function starterSpritesPending() { return pendingStarterTypes().length; }
+/** Boşta (requestIdleCallback; yoksa kısa setTimeout) her dilimde BİR sprite çizer; bitince onDone(). */
+export function warmStarterSprites(onDone) {
+  const idle = window.requestIdleCallback ? (fn) => window.requestIdleCallback(fn, { timeout: 400 }) : (fn) => setTimeout(fn, 16);
+  const step = () => {
+    const p = pendingStarterTypes();
+    if (!p.length) { if (onDone) onDone(); return; }
+    applyStarter(p[0]);
+    idle(step);
+  };
+  idle(step);
 }
