@@ -16,8 +16,23 @@ export const APEX_UPGRADES = [
   { id: 'tires', icon: '🛞', name: 'Lastikler', per: '+%9 tutunma' },
   { id: 'fuel', icon: '⛽', name: 'Yakıt Deposu', per: '+%18 depo' },
   // v1.7.0: tekerlek yarıçapı tek kaynaktan büyür (fizik + çizim). Lv.5 = %35 daha büyük lastik.
-  { id: 'tireSize', icon: '⭕', name: 'Lastik Ebatı', per: '+%7 lastik çapı: yerden yükseklik, tümsek geçişi, tutuş' }
+  { id: 'tireSize', icon: '⭕', name: 'Lastik Ebatı', per: '+%7 lastik çapı: yerden yükseklik, tümsek geçişi, tutuş' },
+  // v2.3.0: Lv.0 kapalı. Takla Kafesi = kırılabilir kask kalkanı (şarj); Nitro = elle turbo (depo + itiş)
+  { id: 'rollCage', icon: '🛡️', name: 'Takla Kafesi', per: 'kask darbesini emen kırılabilir kalkan (Lv.1–5: 1/1/2/2/3 şarj, artan kurtarma)' },
+  { id: 'nitro', icon: '🔥', name: 'Nitro', per: 'elle turbo: depo 1.2→3.0 sn, itiş artar; takla / yakıt ile dolar' }
 ];
+/** v2.3.0 Takla Kafesi: seviye -> şarj, dokunulmazlık (sn), kurtarma itişi (px/sn) */
+export const CAGE_CHARGES = [0, 1, 1, 2, 2, 3];
+export const cageImmune = (lv) => (lv > 0 ? 1.0 + 0.1 * lv : 0);
+export const cagePush = (lv) => (lv > 0 ? 40 + 14 * lv : 0);
+/** v2.3.0 Nitro: seviye -> depo (sn), tork çarpanı, ileri itiş ivmesi (px/sn²). Süper Başlangıç / Süper Yakıt ile
+ *  çarpılmaz: tork çarpanı = en büyük (tavan NITRO_PUSH_CAP), ileri itiş toplamı tavanlı (NITRO_ACCEL_CAP). */
+export const NITRO_CAP = [0, 1.2, 1.6, 2.0, 2.5, 3.0];
+export const nitroTorque = (lv) => (lv > 0 ? 1.22 + 0.05 * lv : 1);
+export const nitroAccel = (lv) => (lv > 0 ? 120 + 30 * lv : 0);
+export const NITRO_PUSH_CAP = 1.6;
+export const NITRO_ACCEL_CAP = 300;
+export const NITRO_REFILL = { flip: 0.25, can: 0.35 };
 export const UPG_IDS = APEX_UPGRADES.map((u) => u.id);
 export const TIRE_SIZE_STEP = 0.07;
 
@@ -92,6 +107,9 @@ export const STAR_FUEL = 0.4; // ★2: bitişte depo >= %40 (veya hedef süre)
    k/c: yay/amortisör (birim kütle başına) • rest: yay boşta boyu • up/down: sıkışma/uzama payı
    torque: motor torku • top: azami hız (px/s) • mu: tutunma • fuel: depo (sn gaz) • air: havada açısal ivme
    grav: yerçekimi çarpanı • head: sürücü kafa noktası (gövde yerel) • exhaust: egzoz noktası */
+/* v2.3.0 araç özellikleri (isteğe bağlı): kind (çizim türü), iceGrip (buzda tutuş oranı; varsayılan 0.42), snowK (Karlı Dağ
+   tutuş çarpanı), mudK (çamur/kum direnci çarpanı), stab (zemindeyken doğrultma; devrilme direnci), downforce (hız² ile
+   yere bastırma), axles (görsel aks sayısı), sled/tracks (kayak / palet çizimi; temas yüzeyi fizik yarıçapında). */
 export const VEHICLES = [
   {
     id: 'buggy', name: 'Arazi Buggy', emoji: '🏎️', cost: 0, costMul: 1,
@@ -102,12 +120,28 @@ export const VEHICLES = [
     col: { body: '#f97316', dark: '#9a3412', trim: '#fde68a', cage: '#1f2937', rim: '#e5e7eb', helmet: '#ef4444' }
   },
   {
+    id: 'moto', name: 'Moto Kros', emoji: '🏍️', cost: 1200, costMul: 1.25, kind: 'moto',
+    desc: 'Hafif ve çevik: hızlı ivmelenir, havada seri takla atar. Sürücü açıkta — denge ister.',
+    wb: 70, cw: 64, ch: 14, r: 18, M: 0.72, m: 0.12, k: 30, c: 3.9, rest: 22, up: 12, down: 10,
+    torque: 8800, top: 840, mu: 1.16, fuel: 38, air: 10.5, grav: 1,
+    head: { x: 4, y: -44 }, exhaust: { x: -30, y: 2 }, roof: 0,
+    col: { body: '#ef4444', dark: '#7f1d1d', trim: '#f8fafc', cage: '#111827', rim: '#d1d5db', helmet: '#facc15' }
+  },
+  {
     id: 'monster', name: 'Monster Truck', emoji: '🛻', cost: 1500, costMul: 1.4,
     desc: 'Dev tekerlek, uzun süspansiyon: kayaları ezer geçer.',
     wb: 90, cw: 104, ch: 28, r: 26, M: 1.5, m: 0.3, k: 44, c: 7.2, rest: 32, up: 15, down: 12,
     torque: 19500, top: 650, mu: 1.32, fuel: 52, air: 4.6, grav: 1,
     head: { x: 2, y: -44 }, exhaust: { x: -52, y: -10 }, roof: 22,
     col: { body: '#22c55e', dark: '#14532d', trim: '#bbf7d0', cage: '#111827', rim: '#facc15', helmet: '#3b82f6' }
+  },
+  {
+    id: 'pickup', name: 'Çöl Kamyoneti', emoji: '🚙', cost: 2200, costMul: 1.55, kind: 'pickup',
+    desc: 'Uzun yollu yumuşak süspansiyon: çukur ve tümsekleri yutar. Dengeli orta sınıf.',
+    wb: 88, cw: 110, ch: 24, r: 21, M: 1.3, m: 0.22, k: 30, c: 6.4, rest: 32, up: 17, down: 14,
+    torque: 15200, top: 770, mu: 1.2, fuel: 56, air: 5, grav: 1,
+    head: { x: 6, y: -38 }, exhaust: { x: -56, y: 4 }, roof: 18,
+    col: { body: '#d97706', dark: '#78350f', trim: '#fef3c7', cage: '#1c1917', rim: '#e7e5e4', helmet: '#0ea5e9' }
   },
   {
     id: 'rally', name: 'Ralli Arabası', emoji: '🚗', cost: 3000, costMul: 1.7,
@@ -118,12 +152,44 @@ export const VEHICLES = [
     col: { body: '#3b82f6', dark: '#1e3a8a', trim: '#f8fafc', cage: '#0f172a', rim: '#cbd5e1', helmet: '#f59e0b' }
   },
   {
+    id: 'sled', name: 'Kar Kızağı', emoji: '🛷', cost: 4200, costMul: 1.9, kind: 'sled', sled: true, iceGrip: 0.95, snowK: 1.18,
+    desc: 'Ön kayak + arka palet: Karlı Dağ ve buz yamalarında rakipsiz tutuş.',
+    wb: 80, cw: 96, ch: 18, r: 17, M: 1.0, m: 0.18, k: 36, c: 5, rest: 22, up: 10, down: 9,
+    torque: 12000, top: 820, mu: 1.15, fuel: 50, air: 6.5, grav: 1,
+    head: { x: 0, y: -36 }, exhaust: { x: -48, y: 0 }, roof: 14,
+    col: { body: '#06b6d4', dark: '#164e63', trim: '#f0f9ff', cage: '#0f172a', rim: '#cbd5e1', helmet: '#f43f5e' }
+  },
+  {
     id: 'space', name: 'Uzay Aracı', emoji: '🛸', cost: 6000, costMul: 2.2,
     desc: 'Düşük yerçekimi tahriği + havada itici. Taklaların ustası.',
     wb: 78, cw: 92, ch: 22, r: 18, M: 1.0, m: 0.16, k: 36, c: 4.8, rest: 24, up: 11, down: 10,
     torque: 11200, top: 900, mu: 1.2, fuel: 60, air: 9.5, grav: 0.8, thrust: 260,
     head: { x: 0, y: -38 }, exhaust: { x: -48, y: 0 }, roof: 18,
     col: { body: '#a855f7', dark: '#4c1d95', trim: '#67e8f9', cage: '#1e1b4b', rim: '#a5f3fc', helmet: '#e5e7eb' }
+  },
+  {
+    id: 'truck6', name: '6x6 Ağır Kamyon', emoji: '🚛', cost: 7500, costMul: 2.4, kind: 'truck6', axles: 3, mudK: 0.4, stab: 1.0,
+    desc: 'Çift arka aks, ağır ve devrilmeye dirençli: Bataklık ve Şantiye uzmanı.',
+    wb: 104, cw: 124, ch: 30, r: 23, M: 1.9, m: 0.32, k: 46, c: 7.6, rest: 30, up: 14, down: 11,
+    torque: 26000, top: 640, mu: 1.36, fuel: 64, air: 3.8, grav: 1,
+    head: { x: 26, y: -44 }, exhaust: { x: -60, y: -14 }, roof: 20,
+    col: { body: '#65a30d', dark: '#365314', trim: '#ecfccb', cage: '#1a2e05', rim: '#a3a3a3', helmet: '#f97316' }
+  },
+  {
+    id: 'formula', name: 'Formül Hill Climber', emoji: '🏁', cost: 11500, costMul: 2.8, kind: 'formula', downforce: 0.0011,
+    desc: 'Yüksek hız + yere bastırma kuvveti: sert yokuş, gece otoyolu ve ay rampalarında güçlü.',
+    wb: 92, cw: 112, ch: 14, r: 17, M: 1.05, m: 0.15, k: 52, c: 6, rest: 17, up: 7, down: 7,
+    torque: 16500, top: 1180, mu: 1.2, fuel: 52, air: 6.2, grav: 1,
+    head: { x: -2, y: -28 }, exhaust: { x: -58, y: -2 }, roof: 10,
+    col: { body: '#e11d48', dark: '#4c0519', trim: '#f8fafc', cage: '#0f172a', rim: '#94a3b8', helmet: '#22d3ee' }
+  },
+  {
+    id: 'tank', name: 'Zırhlı Tank', emoji: '🪖', cost: 17000, costMul: 3.2, kind: 'tank', tracks: true, mudK: 0.35, iceGrip: 0.7, stab: 1.4,
+    desc: 'Paletli ağır tırmanıcı: en yüksek tutuş ve devrilme direnci. Geç etapların zirve aracı.',
+    wb: 96, cw: 122, ch: 30, r: 20, M: 2.2, m: 0.36, k: 52, c: 8.4, rest: 22, up: 10, down: 8,
+    torque: 31000, top: 600, mu: 1.55, fuel: 72, air: 3.2, grav: 1,
+    head: { x: -4, y: -46 }, exhaust: { x: -62, y: -16 }, roof: 22,
+    col: { body: '#4d7c0f', dark: '#1a2e05', trim: '#d9f99d', cage: '#111827', rim: '#57534e', helmet: '#a3a3a3' }
   }
 ];
 export const VEHICLE_IDS = VEHICLES.map((v) => v.id);
@@ -326,7 +392,7 @@ export function tunedVehicle(vid = apexState().vehicle) {
     // Boya: renkleri değiştirir (fizik aynı)
     col: getPaint(apexState().paint).col ? { ...v.col, ...getPaint(apexState().paint).col } : v.col,
     paint: apexState().paint,
-    levels: { engine: e, susp: s, tires: t, fuel: f, tireSize: z }
+    levels: { engine: e, susp: s, tires: t, fuel: f, tireSize: z, rollCage: L('rollCage'), nitro: L('nitro') }
   };
 }
 /** Garaj kartındaki 0-1 arası özet çubukları. */

@@ -64,6 +64,9 @@ export function renderGarage() {
       ${btn}
     </div>`;
   }).join('');
+  // v2.3.0: 10 araç yatay şeritte; görüntülenen / seçili kart görünür alana kaydırılır (yalnız şerit, sayfa değil)
+  const strip = $('garageVehicles'), cur = strip.querySelector('.g-card.look') || strip.querySelector('.g-card.on');
+  if (cur && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = Math.max(0, cur.offsetLeft - strip.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2);
   const v = getVehicle(viewId || a.vehicle), owned = a.owned.includes(v.id);
   $('garageUpgTitle').textContent = `${v.emoji} ${v.name} Yükseltmeleri`;
   $('garageUpgrades').innerHTML = APEX_UPGRADES.map((u) => {

@@ -47,6 +47,7 @@ import { showStageClear } from '../ui/rewardui.js';
 import { createEngineSound, fx as driveFx } from '../core/engine-sound.js';
 import { GA0, GA1, avgColor, buildCar, buildGaugeFace, buildPedal, buildRoad, buildWheel, spriteScale } from './apex-art.js';
 import {
+  CAGE_CHARGES, NITRO_ACCEL_CAP, NITRO_CAP, NITRO_PUSH_CAP, NITRO_REFILL, cageImmune, cagePush, nitroAccel, nitroTorque,
   APEX_BIOMES, CAVE_CLEARANCE, ENDLESS_BIOME_M, ENDLESS_KM_BONUS, PX_PER_M, apexState, claimDaily, clearTestDrive, fuelGapM, getStage, getVehicle,
   recordEndless, recordStageClear, setLastApexOutcome, tunedVehicle
 } from '../config/apex.js';
@@ -85,12 +86,14 @@ export function createApexGame(W, H, opts = {}) {
   const SUPER_M = 300;               // v1.6.1 "Süper Başlangıç": ilk 300 m turbo + sınırsız yakıt
   let turbo = false;
   let G = 620 * V.grav * STAGE.grav;
-  let MU = V.mu * STAGE.mu;          // Karlı Dağ: kaygan (Sonsuz Modda biyomla değişir)
+  // v2.3.0: Kar Kızağı Karlı Dağ'da ek tutuş (snowK)
+  const muOf = () => V.mu * STAGE.mu * (STAGE.key === 'snow' ? (V.snowK || 1) : 1);
+  let MU = muOf();                   // Karlı Dağ: kaygan (Sonsuz Modda biyomla değişir)
   // v2.2.0 yüzey: buzda tutuş %42 (alt sınır 0.32 -> fren/kontrol kalır); çamur/kum viskoz direnç (hızla orantılı,
   // 0 hızda kuvvet 0 -> araç kalıcı kilitlenmez). Büyük lastik direnci azaltır: (17 / r)^2.
   const ICE_MU_K = 0.42, ICE_MU_MIN = 0.32;
   const tireK = Math.pow(17 / V.r, 2);
-  const MUD_DRAG = 5.2 * tireK, SAND_DRAG = 1.2 * tireK;
+  const MUD_DRAG = 5.2 * tireK * (V.mudK || 1), SAND_DRAG = 1.2 * tireK * (V.mudK || 1); // 6x6 / tank: mudK
   const I = V.M * (V.cw * V.cw + V.ch * V.ch) / 12;
   const Iw = 0.5 * V.m * V.r * V.r;
   const K = V.k * V.M, C = V.c * V.M;
@@ -165,7 +168,7 @@ export function createApexGame(W, H, opts = {}) {
     const st = getStage(b * 5 + 1 + Math.min(4, Math.floor(seg / 8)));
     Object.assign(STAGE, { key: st.key, icon: st.icon, biomeName: st.biomeName, mech: st.mech, surf: st.surf, sky: st.sky, far: st.far, caps: st.caps,
       mid: st.mid, midCol: st.midCol, dirt: st.dirt, top: st.top, deco: st.deco, weather: st.weather, mu: st.mu, burn: st.burn, grav: st.grav, biome: b, k: st.k, tod: st.tod });
-    MU = V.mu * STAGE.mu; G = 620 * V.grav * STAGE.grav;
+    MU = muOf(); G = 620 * V.grav * STAGE.grav;
     themeColors();
     if (road) refreshTheme();
     if (announce) {
@@ -217,6 +220,11 @@ export function createApexGame(W, H, opts = {}) {
   let invertT = 0, crashing = null, crashT = 0, finished = false, barrierHits = 0, testNoHead = false;
   const stats = { steps: 0, maxComp: 0, minComp: 99, flips: 0, landings: 0, cans: 0, cansSpawned: 0, maxAngle: 0, ceilHits: 0, superCans: 0, planksFallen: 0, ramps: 0, kmBonus: 0 };
   let superT = 0, surfNow = 0, surfFxT = 0, bridgeFxT = 0, rampIdx = 0, biomeNow = 0, kmPaid = 0;
+  // v2.3.0 Takla Kafesi (şarj) + Nitro (depo, sn). Yeniden başlamada yeni oyun nesnesi -> yenilenir.
+  const CAGE_LV = V.levels?.rollCage || 0, NITRO_LV = V.levels?.nitro || 0;
+  const CAGE_MAX = CAGE_CHARGES[CAGE_LV] || 0, NITRO_MAX = NITRO_CAP[NITRO_LV] || 0;
+  let cage = CAGE_MAX, cageFlash = 0, nitro = NITRO_MAX, nitroOn = false, nitroIn = false, nitroFxT = 0, nitroWas = false;
+  stats.cageUsed = 0; stats.nitroTime = 0; stats.nitroRefill = 0;
   // v1.8.0 sürüş hissi: sürücü eğimi, kalkış boostu, hız ibresi (yaylı), pedal çökmesi, akrobasi rozetleri
   let lean = 0, boostT = 0, prevGasIn = false, fwdNow = 0, loadS = 0, ambT = 0;
   let kmhNeedle = 0, kmhVel = 0, rpmNeedle = 0.12;
@@ -237,7 +245,7 @@ export function createApexGame(W, H, opts = {}) {
   function finalizeGhost(reason) {
     if (!ghostRec || ghostSaved) return;
     ghostSaved = true; ghostRec.stop();
-    try { saveGhost(STAGE.id, ghostRec, { dist: distM(maxX), finished: reason === 'finish', time: t }); } catch (e) { /* hayalet kaydı ana oyunu asla durdurmaz */ }
+    try { saveGhost(STAGE.id, ghostRec, { dist: distM(maxX), finished: reason === 'finish', time: t, v: V.id }); } catch (e) { /* hayalet kaydı ana oyunu asla durdurmaz */ }
   }
   let SURF = STAGE.surf || 'grass';   // biyom zemini (sıçrama türü); buz/çamur yamasında yama türü
   placeCar(START_X);
@@ -336,14 +344,18 @@ export function createApexGame(W, H, opts = {}) {
     }
   }
   /* ---------------- Girdi ---------------- */
-  bindCanvasTouch({ down(p) { p.role = p.x < W / 2 ? 'brake' : 'gas'; } });
+  // v2.3.0: NITRO butonu (gaz pedalının üstünde) kendi rolü; bırakma / iptal (pointerup/cancel) rolü siler -> takılmaz
+  const NITRO_BTN = { x: 0, y: 0, w: 0, h: 0, on: false };
+  const inNitro = (p) => NITRO_BTN.on && p.x >= NITRO_BTN.x - 6 && p.x <= NITRO_BTN.x + NITRO_BTN.w + 6 && p.y >= NITRO_BTN.y - 6 && p.y <= NITRO_BTN.y + NITRO_BTN.h + 4;
+  bindCanvasTouch({ down(p) { p.role = inNitro(p) ? 'nitro' : p.x < W / 2 ? 'brake' : 'gas'; } });
   let forced = null; // test kancası
   function readInput() {
     gasIn = !!(keys['ArrowRight'] || keys['KeyD'] || keys['ArrowUp'] || keys['KeyW']);
     brakeIn = !!(keys['ArrowLeft'] || keys['KeyA'] || keys['ArrowDown'] || keys['KeyS']);
-    for (const p of activePointers.values()) { if (p.role === 'gas') gasIn = true; else if (p.role === 'brake') brakeIn = true; }
-    if (forced) { gasIn = forced.gas; brakeIn = forced.brake; }
-    if (crashing || finished) { gasIn = false; brakeIn = false; }
+    nitroIn = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyN']);
+    for (const p of activePointers.values()) { if (p.role === 'gas') gasIn = true; else if (p.role === 'brake') brakeIn = true; else if (p.role === 'nitro') nitroIn = true; }
+    if (forced) { gasIn = forced.gas; brakeIn = forced.brake; nitroIn = !!forced.nitro; }
+    if (crashing || finished) { gasIn = false; brakeIn = false; nitroIn = false; }
   }
 
   /* ---------------- Yardımcılar ---------------- */
@@ -413,11 +425,15 @@ export function createApexGame(W, H, opts = {}) {
 
     // 3) Motor / fren
     // Süper Başlangıç turbosu / Süper Yakıt itişi çarpılmaz (büyük olan geçerli); kalkış boostu ayrı
-    const pushK = turbo ? 1.6 : superT > 0 ? 1.32 : 1;
+    // v2.3.0 Nitro: elle turbo (gaz gibi sürer). Çarpılmaz: en büyük çarpan, tavan NITRO_PUSH_CAP
+    nitroOn = nitroIn && nitro > 0 && hasFuel && !crashing && !finished && NITRO_LV > 0;
+    if (nitroOn) { if (!nitroWas) driveFx('nitro'); nitro = Math.max(0, nitro - dt); stats.nitroTime += dt; }
+    nitroWas = nitroOn;
+    const pushK = Math.min(NITRO_PUSH_CAP, Math.max(turbo ? 1.6 : 1, superT > 0 ? 1.32 : 1, nitroOn ? nitroTorque(NITRO_LV) : 1));
     const driveT = (V.torque / 2) * pushK * (boostT > 0 ? 1.12 : 1);
-    const sMax = S_MAX * (turbo ? 1.35 : superT > 0 ? 1.2 : 1);
+    const sMax = S_MAX * (turbo ? 1.35 : superT > 0 ? 1.2 : nitroOn ? 1.22 : 1); // v2.2.0 değerleri korunur
     for (const wh of wheels) {
-      if (gas) {
+      if (gas || nitroOn) {
         const k = Math.max(0, 1 - wh.s / sMax);
         wh.s += (driveT / Iw) * k * dt;
         if (!airborne) body.w -= (driveT * 0.32 / I) * k * dt;
@@ -445,11 +461,24 @@ export function createApexGame(W, H, opts = {}) {
         body.vx *= 1 - k; body.vy *= 1 - k * 0.3;
       }
     }
-    if (superT > 0) { superT = Math.max(0, superT - dt); if (!airborne && gasIn) { body.vx += c * 90 * dt; body.vy += s * 90 * dt; } }
+    if (superT > 0) superT = Math.max(0, superT - dt);
+    // ileri itiş: Süper Yakıt (90) + Nitro (seviyeye göre) toplamı NITRO_ACCEL_CAP ile tavanlı (çarpım / sınırsız toplama yok)
+    const pushA = Math.min(NITRO_ACCEL_CAP, (superT > 0 && gasIn ? 90 : 0) + (nitroOn ? nitroAccel(NITRO_LV) * (airborne ? 0.45 : 1) : 0));
+    if (pushA > 0 && (!airborne || nitroOn)) { body.vx += c * pushA * dt; body.vy += s * pushA * dt; }
+    stats.pushMax = Math.max(stats.pushMax || 0, pushA);
+    if (nitroOn) { nitroFxT -= dt; if (nitroFxT <= 0) { nitroFxT = 0.06; const ex = bodyPoint(V.exhaust.x, V.exhaust.y); emit(2, ex.x, ex.y, -c * 160, -s * 160, 0.25, 4, '#38bdf8'); } }
+    // v2.3.0 araç özellikleri: yere bastırma (Formül, hız²) + zeminde devrilme direnci (6x6 / Tank)
+    if (!airborne) {
+      if (V.downforce) { const df = Math.min(620, V.downforce * fwdSpeed * fwdSpeed); body.vx -= s * df * dt; body.vy += c * df * dt; }
+      if (V.stab) {
+        const sl = Math.atan(slopeAt(body.x)), dev = normAng(body.a - sl);
+        if (Math.abs(dev) > 0.35 && Math.abs(dev) < 2.4) body.w -= Math.sign(dev) * V.stab * 7 * Math.min(1, Math.abs(dev) - 0.35) * dt;
+      }
+    }
 
     // 4) Havada açısal kontrol + uzay itici
     if (airborne && airT > 0.06) {
-      if (gasIn && hasFuel) body.w -= V.air * dt;
+      if ((gasIn || nitroOn) && hasFuel) body.w -= V.air * dt;
       if (brakeIn) body.w += V.air * dt;
       if (V.thrust && gasIn && hasFuel) { body.vx += c * V.thrust * dt; body.vy += s * V.thrust * dt - G * 0.18 * dt; }
     }
@@ -564,7 +593,8 @@ export function createApexGame(W, H, opts = {}) {
       else if (invertT >= INVERT_LIMIT_S) kind = 'flip';
       if (kind) {
         const sp = toScreen(hp.x, hp.y);
-        if (!noAbsorb && Run.absorb(sp.x, sp.y)) { righten(); headImmune = 1.5; invertT = 0; } // kahraman kartı kalkanı
+        if (kind === 'head' && cage > 0) cageBreak(hp, sp);   // v2.3.0 Takla Kafesi: kask darbesini emer, kırılır
+        else if (!noAbsorb && Run.absorb(sp.x, sp.y)) { righten(); headImmune = 1.5; invertT = 0; } // kahraman kartı kalkanı
         else startCrash(kind, hp.x, Math.min(hp.y, groundY(hp.x)));
       }
     }
@@ -639,6 +669,7 @@ export function createApexGame(W, H, opts = {}) {
       const cn = cans[i];
       if (!cn.got && Math.abs(cn.x - body.x) < 46 && Math.abs(cn.y - body.y) < 60) {
         cn.got = true; fuel = V.fuel; lowFuelWarned = false; stats.cans++;
+        if (NITRO_MAX > 0) { const add = cn.sup ? NITRO_MAX - nitro : Math.min(NITRO_MAX - nitro, NITRO_REFILL.can); if (add > 0) { nitro += add; stats.nitroRefill += add; } }
         const sp = toScreen(cn.x, cn.y);
         if (cn.sup) {
           // Süper Yakıt: Süper Başlangıç turbosu sürerken yalnız depo dolar (itişler üst üste binmez)
@@ -764,7 +795,7 @@ export function createApexGame(W, H, opts = {}) {
     const meff = 1 / (1 / V.m + (V.r * V.r) / Iw);
     let jt = -vt * meff;
     const sc = TER.surfAt(wh.x);
-    const mu = sc === SURF_ICE ? Math.max(ICE_MU_MIN, MU * ICE_MU_K) : sc === SURF_MUD ? MU * 0.85 : MU;
+    const mu = sc === SURF_ICE ? Math.max(ICE_MU_MIN, MU * (V.iceGrip || ICE_MU_K)) : sc === SURF_MUD ? MU * 0.85 : MU; // kızak/tank: iceGrip
     const lim = mu * (jn + wh.load * APEX_STEP * 0.5);
     jt = Math.max(-lim, Math.min(lim, jt));
     wh.vx += (jt / V.m) * tx; wh.vy += (jt / V.m) * ty;
@@ -779,6 +810,19 @@ export function createApexGame(W, H, opts = {}) {
     placeCar(body.x + 10, 0);
     body.vx = 60; Juice.shake(3, 0.15);
   }
+  /** Takla Kafesi kırıldı: şarj düşer, kıvılcım + yumuşatılmış SFX, araç yüzeyden hafifçe uzaklaşıp doğrulur,
+   *  kısa dokunulmazlık (aynı karede / ardışık ikinci darbe ölüm getirmez). Seviye: kurtarma itişi + süre artar. */
+  function cageBreak(hp, sp) {
+    cage--; stats.cageUsed++; cageFlash = 0.6;
+    for (let i = 0; i < 14; i++) emit(3, hp.x, hp.y, (Math.random() - 0.5) * 320, -80 - Math.random() * 220, 0.35 + Math.random() * 0.2, 1.6, i % 2 ? '#fde047' : '#e2e8f0');
+    const inTunnel = TER.tunnels.length && TER.tunnelAt(body.x);
+    placeCar(body.x + 8, 0);
+    body.vx = 40 + cagePush(CAGE_LV) * 0.6; body.vy = inTunnel ? 20 : -cagePush(CAGE_LV); body.w = 0;
+    headImmune = cageImmune(CAGE_LV); invertT = 0;
+    Juice.text(sp.x, sp.y - 12, cage > 0 ? `🛡️ KAFES! (${cage} kaldı)` : '🛡️ KAFES KIRILDI', { color: '#e2e8f0', size: 15, force: true });
+    Juice.shake(4, 0.2);
+    driveFx('cage');
+  }
   /** İniş: takla kombosu + akrobasi rozetleri (HAVA SÜRESİ / ÖN-ARKA TAKLA / TEMİZ İNİŞ) + küçük altın + toz/kıvılcım. */
   function landed(air, bodyHit) {
     stats.landings++;
@@ -787,6 +831,7 @@ export function createApexGame(W, H, opts = {}) {
     if (jumpFlips > 0) {
       const bonus = 50 * jumpFlips * jumpFlips;
       flipsTotal += jumpFlips; stats.flips += jumpFlips;
+      if (NITRO_MAX > 0) { const add = Math.min(NITRO_MAX - nitro, NITRO_REFILL.flip * jumpFlips); if (add > 0) { nitro += add; stats.nitroRefill += add; } }
       flipScore += Run.award(bonus, sp.x, sp.y, { color: '#fde68a' });
       coins += 5 * jumpFlips;
       Run.hit(sp.x, sp.y - 10, { window: 6 });
@@ -1142,6 +1187,52 @@ export function createApexGame(W, H, opts = {}) {
     if (braking) { g.strokeStyle = 'rgba(253,186,116,0.55)'; g.lineWidth = 1; g.stroke(); }
     g.restore();
   }
+  /* v2.3.0 palet / kayak: save/restore yok, döndürme elle (cos/sin); palet dış kenarı TAM fizik yarıçapında (V.r) */
+  function capsulePath(g, ax, ay, bx2, by2, R) {
+    const dx = bx2 - ax, dy = by2 - ay, a = Math.atan2(dy, dx);
+    g.beginPath();
+    g.arc(bx2, by2, R, a - Math.PI / 2, a + Math.PI / 2);
+    g.arc(ax, ay, R, a + Math.PI / 2, a + Math.PI * 1.5);
+    g.closePath();
+  }
+  function trackBand(g, ax, ay, bx2, by2, roll) {
+    capsulePath(g, ax, ay, bx2, by2, V.r - 3);
+    g.lineJoin = 'round';
+    g.strokeStyle = '#0b0f17'; g.lineWidth = 6; g.stroke();
+    g.setLineDash(TREAD_DASH); g.lineDashOffset = -roll * V.r;
+    g.strokeStyle = '#475569'; g.lineWidth = 3; g.stroke();
+    g.setLineDash(NO_DASH);
+  }
+  const TREAD_DASH = [3, 4], NO_DASH = [];
+  function drawTracks(g, A, B, braking, ba) {
+    drawWheel(g, A.x, A.y, A.r, ba, false); drawWheel(g, B.x, B.y, B.r, ba, false);
+    // yol tekerlekleri (3, küçük) tek yol + tek dolgu
+    g.fillStyle = '#44403c'; g.beginPath();
+    for (let i = 1; i <= 3; i++) { const k = i / 4, x = A.x + (B.x - A.x) * k, y = A.y + (B.y - A.y) * k; g.moveTo(x + V.r * 0.48, y); g.arc(x, y, V.r * 0.48, 0, Math.PI * 2); }
+    g.fill();
+    g.fillStyle = '#a8a29e'; g.beginPath();
+    for (let i = 1; i <= 3; i++) { const k = i / 4, x = A.x + (B.x - A.x) * k, y = A.y + (B.y - A.y) * k; g.moveTo(x + V.r * 0.16, y); g.arc(x, y, V.r * 0.16, 0, Math.PI * 2); }
+    g.fill();
+    trackBand(g, A.x, A.y, B.x, B.y, A.r);
+  }
+  function drawSledTrack(g, A, ba) {
+    const ux = Math.cos(ba) * V.r * 0.75, uy = Math.sin(ba) * V.r * 0.75;
+    trackBand(g, A.x - ux, A.y - uy, A.x + ux, A.y + uy, A.r);
+  }
+  function drawSki(g, F, ba) {
+    const c = Math.cos(ba), sn = Math.sin(ba), P = (lx, ly) => { SKI.x = F.x + lx * c - ly * sn; SKI.y = F.y + lx * sn + ly * c; return SKI; };
+    const r = V.r, yb = r - 2.5;
+    g.lineCap = 'round';
+    // kayak gövdesi: alt kenar fizik temas çizgisinde (r), uç yukarı kıvrık
+    g.strokeStyle = '#0f172a'; g.lineWidth = 5; g.beginPath();
+    let p = P(-r * 1.7, yb); g.moveTo(p.x, p.y); p = P(r * 1.3, yb); g.lineTo(p.x, p.y);
+    p = P(r * 1.95, yb - 3); const cx = p.x, cy = p.y; p = P(r * 2.2, yb - 11); g.quadraticCurveTo(cx, cy, p.x, p.y); g.stroke();
+    g.strokeStyle = V.col.trim; g.lineWidth = 1.6; g.stroke();
+    // bağlantı ayağı (göbek -> kayak)
+    g.strokeStyle = '#334155'; g.lineWidth = 3; g.beginPath(); g.moveTo(F.x, F.y); p = P(0, yb - 3); g.lineTo(p.x, p.y); g.stroke();
+    g.fillStyle = '#94a3b8'; g.beginPath(); g.arc(F.x, F.y, 3, 0, Math.PI * 2); g.fill();
+  }
+  const SKI = { x: 0, y: 0 };
   /** Zemine oturan dinamik gölge: araç gövdesinin altına ve tekerleklere; yükseldikçe küçülür/silikleşir. */
   function groundShadow(g, x, wy, rx, alpha) {
     const gy = groundY(x), hgt = Math.max(0, gy - wy);
@@ -1522,7 +1613,7 @@ export function createApexGame(W, H, opts = {}) {
     }
   }
   /** Hayalet: en iyi sürüş, yarı saydam tek katman siluet (Düşük: tek basit şekil). Çarpışma / parçacık yok. */
-  let ghostSpr = null, ghostSprK = 0;
+  let ghostSpr = null, ghostSprK = 0, ghostCar = null, ghostCarK = 0;
   const GH = { x: 0, y: 0, a: 0, on: false };
   function ghostAt(time) {
     const gd = ghost, f = (time * 1000) / gd.dtMs;
@@ -1536,21 +1627,27 @@ export function createApexGame(W, H, opts = {}) {
   function drawGhost(g, x0, x1, fx) {
     const p = ghostAt(t);
     if (!p.on || p.x < x0 - 80 || p.x > x1 + 80) return;
-    const B = car.box;
+    // v2.3.0: hayalet kendi aracının silueti (kayıttaki kompakt kimlik); yoksa / bilinmiyorsa o anki araç
+    if (!ghostCar || ghostCarK !== car._sk) { // sprite ölçeği değişince bir kez (karede yeniden üretim yok)
+      ghostCarK = car._sk; ghostSpr = null;
+      ghostCar = ghost.v && ghost.v !== V.id && getVehicle(ghost.v).id === ghost.v ? buildCar({ ...getVehicle(ghost.v), paint: 'stock' }, car._sk) : car;
+    }
+    const GV = ghost.v && getVehicle(ghost.v).id === ghost.v ? getVehicle(ghost.v) : V;
+    const B = ghostCar.box;
     g.globalAlpha = 0.34;
     if (!fx) { g.fillStyle = '#a5f3fc'; g.save(); g.translate(p.x, p.y); g.rotate(p.a); Gfx.rrect(g, B.x, B.y, B.w, B.h, 8); g.fill(); g.restore(); g.globalAlpha = 1; return; }
     if (!ghostSpr || ghostSprK !== car._sk) {
       ghostSprK = car._sk;
       const c = document.createElement('canvas');
-      c.width = car.front.width; c.height = car.front.height;
+      c.width = ghostCar.front.width; c.height = ghostCar.front.height;
       const cg = c.getContext('2d');
-      cg.drawImage(car.back, 0, 0); cg.drawImage(car.front, 0, 0);
+      cg.drawImage(ghostCar.back, 0, 0); cg.drawImage(ghostCar.front, 0, 0);
       cg.globalCompositeOperation = 'source-in'; cg.fillStyle = '#a5f3fc'; cg.fillRect(0, 0, c.width, c.height);
       ghostSpr = c;
     }
     g.save(); g.translate(p.x, p.y); g.rotate(p.a);
     g.drawImage(ghostSpr, B.x, B.y, B.w, B.h);
-    g.fillStyle = '#a5f3fc'; g.beginPath(); g.arc(-V.wb / 2, V.ch * 0.32 + V.rest, V.r, 0, Math.PI * 2); g.moveTo(V.wb / 2 + V.r, V.ch * 0.32 + V.rest); g.arc(V.wb / 2, V.ch * 0.32 + V.rest, V.r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#a5f3fc'; g.beginPath(); g.arc(-GV.wb / 2, GV.ch * 0.32 + GV.rest, GV.r, 0, Math.PI * 2); g.moveTo(GV.wb / 2 + GV.r, GV.ch * 0.32 + GV.rest); g.arc(GV.wb / 2, GV.ch * 0.32 + GV.rest, GV.r, 0, Math.PI * 2); g.fill();
     g.restore();
     g.globalAlpha = 1;
   }
@@ -1743,9 +1840,17 @@ export function createApexGame(W, H, opts = {}) {
     g.drawImage(car.back, B.x, B.y, B.w, B.h);
     g.restore();
     const braking = brakeIn && !crashing;
-    for (let i = 0; i < 2; i++) drawWheel(g, WP[i].x, WP[i].y, WP[i].r, ba, braking);
+    if (V.tracks) drawTracks(g, WP[0], WP[1], braking, ba);                       // Tank: iki dişli + palet bandı
+    else if (V.sled) { drawWheel(g, WP[0].x, WP[0].y, WP[0].r, ba, braking); drawSledTrack(g, WP[0], ba); drawSki(g, WP[1], ba); }
+    else {
+      for (let i = 0; i < 2; i++) drawWheel(g, WP[i].x, WP[i].y, WP[i].r, ba, braking);
+      if (V.axles === 3) { // 6x6: ikinci arka aks (görsel; arka tekerlek ile ön tekerlek çizgisi üzerinde, aynı dönüş)
+        const dx = WP[1].x - WP[0].x, dy = WP[1].y - WP[0].y, d = Math.hypot(dx, dy) || 1, q = (V.r * 2 + 8) / d;
+        drawWheel(g, WP[0].x + dx * q, WP[0].y + dy * q, WP[0].r, ba, braking);
+      }
+    }
     // eğik coilover amortisörler: gövde üst bağlantısı (içe doğru) -> göbek; boy fizikteki sıkışmayla değişir
-    for (let i = 0; i < 2; i++) {
+    for (let i = V.tracks ? 2 : 0; i < 2; i++) {
       const lx = wheels[i].lx * 0.52, ly = -V.ch / 2 + 3;
       shock(g, bx + lx * cc - ly * ss, by + lx * ss + ly * cc, WP[i].x, WP[i].y, Math.max(0, wheels[i].comp / Math.max(1, V.up)));
     }
@@ -1793,6 +1898,13 @@ export function createApexGame(W, H, opts = {}) {
         g.fillStyle = '#f8fafc'; g.font = '900 11px Outfit, sans-serif'; g.fillText(HV.ndTxt, fx + 24, 57 + top);
         g.globalAlpha = 1;
       }
+    }
+    // v2.3.0 Takla Kafesi göstergesi (yakıt panelinin altında, düşük yakıt okunun sağında): şarj noktaları
+    if (CAGE_MAX > 0) {
+      const cx0 = fx + 84, cy0 = 46 + top, cwid = 14 + CAGE_MAX * 9;
+      g.fillStyle = cageFlash > 0 ? 'rgba(226,232,240,0.9)' : 'rgba(8,12,28,0.72)'; Gfx.rrect(g, cx0, cy0, cwid, 18, 7); g.fill();
+      g.font = '900 10px Outfit, sans-serif'; g.textAlign = 'left'; g.fillStyle = cage > 0 ? '#e2e8f0' : '#64748b'; g.fillText('🛡', cx0 + 3, cy0 + 9.5);
+      for (let i = 0; i < CAGE_MAX; i++) { g.fillStyle = i < cage ? '#a5f3fc' : '#334155'; g.beginPath(); g.arc(cx0 + 18 + i * 9, cy0 + 9, 3, 0, Math.PI * 2); g.fill(); }
     }
     // ikiz gösterge kümesi: hız (km/h) + devir (RPM) — kadranlar önbellekli, ibreler yaylı
     const GR = w < 400 ? 21 : 25, sc = Math.min(3, Math.max(1, canvasCss.dpr || 1)); // v2.1.0: tuval DPR'ı (aşırı küçültme yok)
@@ -1860,6 +1972,18 @@ export function createApexGame(W, H, opts = {}) {
     const pdw = Math.min(96, w * 0.24), ph = pdw * 1.32, py = h - ph - 14 - ins.bottom;
     pedal(g, 14 + ins.left, py, pdw, ph, 0, '#ef4444', brakeIn);
     pedal(g, w - pdw - 14 - ins.right, py, pdw, ph, 1, '#22c55e', gasIn && fuel > 0);
+    // v2.3.0 🔥 NITRO: gaz pedalının üstünde, aynı sütun (güvenli alan payı dahil); depo çubuğu içinde
+    if (NITRO_MAX > 0) {
+      const bh = 34, bx = w - pdw - 14 - ins.right, by = py - bh - 12, nf = nitro / NITRO_MAX;
+      NITRO_BTN.x = bx; NITRO_BTN.y = by; NITRO_BTN.w = pdw; NITRO_BTN.h = bh; NITRO_BTN.on = true;
+      g.fillStyle = nitroOn ? 'rgba(2,132,199,0.92)' : 'rgba(8,12,28,0.8)'; Gfx.rrect(g, bx, by, pdw, bh, 11); g.fill();
+      g.strokeStyle = nf > 0 ? '#38bdf8' : '#475569'; g.lineWidth = 1.6; g.stroke();
+      g.fillStyle = '#0f172a'; Gfx.rrect(g, bx + 6, by + bh - 8, pdw - 12, 4, 2); g.fill();
+      if (nf > 0) { g.fillStyle = nf > 0.25 ? '#38bdf8' : '#f97316'; Gfx.rrect(g, bx + 6, by + bh - 8, Math.max(3, (pdw - 12) * nf), 4, 2); g.fill(); }
+      g.font = '900 12px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = nf > 0 ? '#f0f9ff' : '#64748b'; g.fillText('🔥 NITRO', bx + pdw / 2, by + 13);
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    } else NITRO_BTN.on = false;
   }
   function needle(g, cx, cy, len, f, col) {
     const a = GA0 + (GA1 - GA0) * Math.max(0, Math.min(1.04, f));
@@ -1928,7 +2052,7 @@ export function createApexGame(W, H, opts = {}) {
 
   /* ---------------- Oyun nesnesi ---------------- */
   let lastHudM = -1, lastHudC = -1;
-  const ENG_IN = { turbo: false, skid: 0 }; // motor sesi girdisi (karede yeni nesne yok)
+  const ENG_IN = { turbo: false, skid: 0, speed: 0 }; // motor sesi girdisi (karede yeni nesne yok)
   const game = {
     ownParticles: true,
     perfAdaptive: true, // v2.1.0: Otomatik kalitede piksel bütçesi + kademeli DPR (engine)
@@ -1951,11 +2075,13 @@ export function createApexGame(W, H, opts = {}) {
       if (crashing && crashT >= CRASH_SLOW_S && !ended) { endCrash(); return; }
       // motor sesi: devir + gaz yükü (kazada / bitişte durur)
       if (!crashing && !finished && !ended) {
-        ENG_IN.turbo = turbo || boostT > 0;
+        ENG_IN.turbo = turbo || boostT > 0 || nitroOn;
+        ENG_IN.speed = Math.abs(fwdNow);
         ENG_IN.skid = brakeIn && (wheels[0].contact || wheels[1].contact) ? Math.abs(wheels[0].slip) + Math.abs(wheels[1].slip) : 0;
         eng.update(rpm, loadS, ENG_IN, dt);
       }
       else eng.stop();
+      if (cageFlash > 0) cageFlash = Math.max(0, cageFlash - dt);
       // pedal çökmesi, yaylı ibreler, rozet zamanlayıcıları (gerçek süre)
       const pk = Math.min(1, dt * 18);
       pedK[0] += ((brakeIn ? 1 : 0) - pedK[0]) * pk;
@@ -2046,10 +2172,15 @@ export function createApexGame(W, H, opts = {}) {
         tunnels: TER.tunnels.map((tn) => ({ m0: pm(tn.x0), m1: pm(tn.x1) })),
         patches: (ENDLESS ? TER.ramps.filter((p) => p.kind === 'patch') : TER.patches).map((p) => ({ m0: pm(p.x0), m1: pm(p.x1), code: p.code })),
         craters: TER.craters.map((c) => ({ m0: pm(c.x0), m1: pm(c.x1) })), stats: { ...stats }, kmPaid,
-        ghost: ghost ? { n: ghost.n, dtMs: ghost.dtMs, dist: ghost.dist, finished: ghost.finished } : null, rec: ghostRec ? ghostRec.count : 0 };
+        ghost: ghost ? { n: ghost.n, dtMs: ghost.dtMs, dist: ghost.dist, finished: ghost.finished, v: ghost.v } : null, rec: ghostRec ? ghostRec.count : 0 };
     },
     __terrainY: (x) => TER.y(x), __ceilY: (x) => TER.ceilAt(x), __surfAt: (x) => TER.surfAt(x), __mToX: (m) => START_X + m * PX_PER_M,
     __collapseBridges() { for (const b of BR) { b.state.fill(2); b.done = b.n; } },
+    /** v2.3.0 Takla Kafesi / Nitro durumu (test). */
+    __perk() { return { cage, cageMax: CAGE_MAX, cageLv: CAGE_LV, nitro: +nitro.toFixed(3), nitroMax: NITRO_MAX, nitroLv: NITRO_LV, nitroOn, nitroIn, headImmune: +headImmune.toFixed(2), btn: { ...NITRO_BTN }, stats: { cageUsed: stats.cageUsed, nitroTime: +stats.nitroTime.toFixed(2), nitroRefill: +stats.nitroRefill.toFixed(2), pushMax: stats.pushMax || 0 }, kind: V.kind || V.id }; },
+    __noShield() { noAbsorb = true; },
+    __setNitro(v) { nitro = Math.max(0, Math.min(NITRO_MAX, v)); },
+    __input3(gas, brake, nitroK) { forced = { gas, brake, nitro: nitroK }; },
     __superCan() { const x = body.x + 120; cans.push({ x, y: groundY(x) - 26, got: false, m: distM(x), sup: true }); return x; },
     /** v2.1.0 performans durumu (test/teşhis). */
     __perf() {

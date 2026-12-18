@@ -149,6 +149,68 @@ export function buildCar(V, k = spriteScale()) {
       g.lineTo(-cw / 2 + 3, bot); g.closePath();
     };
     winPath = (g) => { g.moveTo(cpx + 6, roofY + 4); g.lineTo(wsx - 1, roofY + 4); g.lineTo(cw / 2 - 26, top - 2); g.lineTo(cpx + 1, top - 2); g.closePath(); };
+  } else if (V.id === 'moto') {
+    // Moto Kros: yakıt deposu + sele + ön maske (gövde ince; sürücü açıkta, sele üstünde)
+    geo.lamp = { x: cw / 2 - 2, y: top - 2 }; geo.tail = { x: -cw / 2 + 2, y: top - 4 };
+    geo.hand = { x: H.x + 18, y: H.y + 20 }; geo.hip = { x: H.x - 8, y: H.y + 30 }; geo.foot = { x: H.x + 2, y: bot + 4 };
+    bodyPath = (g) => {
+      g.beginPath();
+      g.moveTo(-cw / 2, top - 4); g.lineTo(-cw / 2 + 4, top - 7); g.lineTo(-4, top - 6);           // arka çamurluk + sele
+      g.quadraticCurveTo(6, top - 14, 18, top - 9); g.lineTo(cw / 2 - 2, top - 6);                  // depo
+      g.lineTo(cw / 2 + 2, top + 2); g.lineTo(cw / 2 - 8, top + 4); g.lineTo(10, bot - 2);           // ön maske + motor altı
+      g.lineTo(-10, bot - 2); g.lineTo(-cw / 2 + 6, top + 2); g.closePath();
+    };
+  } else if (V.id === 'pickup') {
+    geo.lamp = { x: cw / 2 - 3, y: top + 7 }; geo.tail = { x: -cw / 2 + 2, y: top + 5 };
+    const cx0 = -10, wsx = cw / 2 - 34;
+    bodyPath = (g) => {
+      g.beginPath();
+      g.moveTo(-cw / 2, bot - 3); g.lineTo(-cw / 2, top + 1); g.lineTo(cx0 - 3, top + 1); g.lineTo(cx0 - 3, roofY + 4);
+      g.quadraticCurveTo(cx0 - 3, roofY, cx0 + 3, roofY); g.lineTo(wsx, roofY); g.lineTo(cw / 2 - 18, top + 1);
+      g.lineTo(cw / 2 - 3, top + 4); g.quadraticCurveTo(cw / 2 + 1, top + 6, cw / 2, bot - 4); g.quadraticCurveTo(cw / 2, bot, cw / 2 - 4, bot);
+      g.lineTo(-cw / 2 + 4, bot); g.closePath();
+    };
+    winPath = (g) => { g.moveTo(cx0 + 2, roofY + 4); g.lineTo(wsx - 2, roofY + 4); g.lineTo(cw / 2 - 22, top); g.lineTo(cx0 + 2, top); g.closePath(); };
+  } else if (V.id === 'sled') {
+    // Kar Kızağı: sivri burun kaporta + rüzgârlık; altta kayak/palet (karede çizilir)
+    geo.lamp = { x: cw / 2 - 8, y: top + 4 }; geo.tail = { x: -cw / 2 + 3, y: top + 4 };
+    bodyPath = (g) => {
+      g.beginPath();
+      g.moveTo(-cw / 2, bot - 2); g.lineTo(-cw / 2, top + 2); g.lineTo(H.x - 14, top + 2); g.lineTo(H.x - 10, top - 3);
+      g.lineTo(H.x + 12, top - 3); g.lineTo(H.x + 20, top - 10); g.lineTo(cw / 2 - 18, top - 2);
+      g.quadraticCurveTo(cw / 2 + 4, top + 2, cw / 2, bot - 4); g.lineTo(cw / 2 - 10, bot); g.lineTo(-cw / 2 + 4, bot); g.closePath();
+    };
+  } else if (V.id === 'truck6') {
+    // 6x6: yüksek kabin önde, uzun kasa arkada (çift arka aks karede çizilir)
+    geo.lamp = { x: cw / 2 - 3, y: top + 8 }; geo.tail = { x: -cw / 2 + 2, y: top + 8 };
+    const cx0 = 10, wsx = cw / 2 - 16;
+    bodyPath = (g) => {
+      g.beginPath();
+      g.moveTo(-cw / 2, bot - 2); g.lineTo(-cw / 2, top - 2); g.lineTo(cx0 - 6, top - 2); g.lineTo(cx0 - 6, top + 2);
+      g.lineTo(cx0, top + 2); g.lineTo(cx0, roofY + 3); g.quadraticCurveTo(cx0, roofY, cx0 + 4, roofY); g.lineTo(wsx, roofY);
+      g.lineTo(cw / 2 - 4, top + 2); g.lineTo(cw / 2, top + 6); g.lineTo(cw / 2, bot - 3); g.quadraticCurveTo(cw / 2, bot, cw / 2 - 3, bot);
+      g.lineTo(-cw / 2 + 3, bot); g.closePath();
+    };
+    winPath = (g) => { g.moveTo(cx0 + 4, roofY + 4); g.lineTo(wsx - 3, roofY + 4); g.lineTo(cw / 2 - 8, top + 2); g.lineTo(cx0 + 4, top + 2); g.closePath(); };
+  } else if (V.id === 'formula') {
+    // Formül: alçak ince gövde, ön/arka kanat, açık kokpit
+    geo.lamp = { x: cw / 2 - 4, y: top + 7 }; geo.tail = { x: -cw / 2 + 6, y: top + 2 };
+    bodyPath = (g) => {
+      g.beginPath();
+      g.moveTo(-cw / 2 + 4, bot); g.lineTo(-cw / 2 + 2, top + 2); g.lineTo(H.x - 16, top - 2); g.lineTo(H.x - 8, top + 1);
+      g.lineTo(H.x + 14, top + 1); g.lineTo(H.x + 22, top - 1); g.quadraticCurveTo(cw / 2 - 10, top + 2, cw / 2, bot - 2);
+      g.lineTo(cw / 2 - 2, bot); g.closePath();
+    };
+  } else if (V.id === 'tank') {
+    // Zırhlı Tank: eğimli zırh gövde + taret (paletler karede, tekerlek merkezlerinden fizik yarıçapında)
+    geo.lamp = { x: cw / 2 - 6, y: top + 6 }; geo.tail = { x: -cw / 2 + 3, y: top + 6 };
+    bodyPath = (g) => {
+      g.beginPath();
+      g.moveTo(-cw / 2 + 6, bot); g.lineTo(-cw / 2, top + 6); g.lineTo(-cw / 2 + 10, top); g.lineTo(H.x - 18, top);
+      const tt = top - 20; // taret üstü (komutan kaskı kapaktan dışarıda)
+      g.lineTo(H.x - 14, tt + 6); g.quadraticCurveTo(H.x - 12, tt, H.x - 4, tt); g.lineTo(H.x + 20, tt);
+      g.quadraticCurveTo(H.x + 28, tt + 2, H.x + 30, top); g.lineTo(cw / 2 - 10, top); g.lineTo(cw / 2, top + 10); g.lineTo(cw / 2 - 8, bot); g.closePath();
+    };
   } else { // space
     geo.lamp = { x: cw / 2 - 3, y: 1 }; geo.tail = { x: -cw / 2 + 4, y: -3 };
     bodyPath = (g) => { g.beginPath(); g.ellipse(0, 0, cw / 2, ch / 2 + 2, 0, 0, TAU); };
@@ -159,7 +221,14 @@ export function buildCar(V, k = spriteScale()) {
   // ---------- ARKA KATMAN: kafes arka direkleri, koltuk, kabin içi ----------
   const back = mk(box.w, box.h, k, (g) => {
     g.translate(-x0, -y0);
-    if (V.id === 'space') {
+    if (V.id === 'moto' || V.id === 'formula' || V.id === 'sled' || V.id === 'tank') {
+      // açık kokpitli araçlar: koltuk sırtı (+ tank: taret kapağı iç kısmı, formül: güvenlik çemberi)
+      g.fillStyle = darken(col.dark, 0.3);
+      if (V.id === 'moto') { rr(g, H.x - 16, top - 12, 14, 5, 2); g.fill(); }
+      else { rr(g, H.x - 14, H.y + 3, 7, top - H.y - 1, 3); g.fill(); }
+      if (V.id === 'formula') tube(g, [H.x - 12, top, H.x - 10, H.y - 4, H.x - 2, H.y - 6], col.cage, 3);
+      if (V.id === 'tank') { g.fillStyle = '#111827'; rr(g, H.x - 10, top - 24, 18, 6, 2); g.fill(); }
+    } else if (V.id === 'space') {
       g.fillStyle = 'rgba(15,23,42,0.78)'; g.beginPath(); g.ellipse(canopy.cx, canopy.cy, canopy.rx, canopy.ry, 0, Math.PI, TAU); g.fill();
       g.fillStyle = darken(col.dark, 0.3); rr(g, H.x - 13, H.y + 4, 7, 26, 3); g.fill(); // koltuk sırtı
     } else if (winPath) {
@@ -179,7 +248,7 @@ export function buildCar(V, k = spriteScale()) {
   const front = mk(box.w, box.h, k, (g) => {
     g.translate(-x0, -y0);
     // şasi rayı (gövdenin altında koyu çelik)
-    g.fillStyle = '#1f2937'; rr(g, -V.wb / 2 - 4, bot - 3, V.wb + 8, 5, 2); g.fill();
+    if (V.id !== 'moto') { g.fillStyle = '#1f2937'; rr(g, -V.wb / 2 - 4, bot - 3, V.wb + 8, 5, 2); g.fill(); }
     // egzoz borusu (krom) — uç noktası fizikteki egzozla aynı
     const px = V.exhaust.x, py = V.exhaust.y;
     if (V.id === 'space') {
@@ -196,7 +265,7 @@ export function buildCar(V, k = spriteScale()) {
     // kaporta
     bodyPath(g);
     if (winPath) winPath(g);
-    g.fillStyle = metal(g, (V.id === 'buggy' || V.id === 'space') ? top - 2 : roofY, bot, col.body);
+    g.fillStyle = metal(g, (V.id === 'buggy' || V.id === 'space' || V.id === 'moto' || V.id === 'sled' || V.id === 'formula') ? top - 14 : roofY, bot, col.body);
     g.fill('evenodd');
     // boya deseni (gövdeye kırpılmış)
     g.save(); bodyPath(g); if (winPath) winPath(g); g.clip('evenodd');
@@ -266,8 +335,50 @@ export function buildCar(V, k = spriteScale()) {
       g.fillStyle = '#facc15'; for (let i = 0; i < 2; i++) { g.beginPath(); g.arc(cw / 2 - 14 + i * 6, top + 1, 2.2, 0, TAU); g.fill(); }
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(cw / 2 - 18, top - 1, 12, 1);
     }
+    if (V.id === 'moto') {
+      // motor bloğu + gidon + numara plakası + egzoz susturucu
+      g.fillStyle = '#374151'; rr(g, -8, top + 1, 18, ch - 3, 3); g.fill();
+      g.strokeStyle = '#9ca3af'; g.lineWidth = 1; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-5 + i * 5, top + 3); g.lineTo(-5 + i * 5, bot - 4); g.stroke(); }
+      tube(g, [cw / 2 - 8, top - 6, H.x + 20, H.y + 16, H.x + 14, H.y + 14], '#111827', 2.4);
+      g.fillStyle = '#f8fafc'; rr(g, cw / 2 - 6, top - 4, 8, 8, 2); g.fill();
+      g.fillStyle = col.dark; g.font = '900 6px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('47', cw / 2 - 2, top + 0.5);
+    } else if (V.id === 'pickup') {
+      // kasa kapağı çizgisi, kasa demiri, yan ayna, ızgara
+      g.strokeStyle = darken(col.dark, 0.25); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(-cw / 2 + 4, top + 7); g.lineTo(-14, top + 7); g.moveTo(-13, top + 2); g.lineTo(-13, bot - 4); g.stroke();
+      tube(g, [-cw / 2 + 6, top + 1, -cw / 2 + 10, top - 10, -18, top - 10, -16, top + 1], col.cage, 2.4);
+      g.fillStyle = '#111827'; rr(g, cw / 2 - 5, top + 9, 4, 8, 1); g.fill();
+      g.fillStyle = col.trim; g.font = '900 6px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DESERT', -cw / 4, top + 12);
+    } else if (V.id === 'sled') {
+      // rüzgârlık + gidon + yan şerit
+      g.fillStyle = 'rgba(186,230,253,0.55)'; g.beginPath(); g.moveTo(H.x + 12, top - 3); g.lineTo(H.x + 22, top - 18); g.lineTo(H.x + 26, top - 16); g.lineTo(H.x + 20, top - 3); g.closePath(); g.fill();
+      tube(g, [H.x + 14, top - 2, H.x + 16, H.y + 18], '#111827', 2.2);
+      g.fillStyle = col.trim; g.globalAlpha = 0.8; g.fillRect(-cw / 2 + 4, top + 7, cw - 20, 2); g.globalAlpha = 1;
+    } else if (V.id === 'truck6') {
+      // kasa nervürleri, egzoz bacası, tavan lambaları, kapı kolu
+      g.strokeStyle = darken(col.dark, 0.2); g.lineWidth = 1;
+      for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(-cw / 2 + 8 + i * 13, top); g.lineTo(-cw / 2 + 8 + i * 13, bot - 4); g.stroke(); }
+      g.fillStyle = chrome(g, roofY - 4, top); rr(g, 3, roofY - 4, 4, top - roofY + 6, 1.5); g.fill();
+      for (let i = 0; i < 3; i++) { g.fillStyle = '#fbbf24'; g.beginPath(); g.arc(20 + i * 8, roofY - 1, 1.6, 0, TAU); g.fill(); }
+      g.fillStyle = col.trim; g.font = '900 7px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('6X6', -cw / 4, top + 10);
+    } else if (V.id === 'formula') {
+      // ön kanat, arka kanat + destek, yan hava girişi, numara
+      g.fillStyle = darken(col.dark, 0.1); rr(g, cw / 2 - 18, bot - 3, 22, 4, 1.5); g.fill();
+      g.fillStyle = col.dark; g.fillRect(-cw / 2 + 4, top - 12, 3, 12);
+      g.fillStyle = metal(g, top - 16, top - 10, col.dark); rr(g, -cw / 2 - 4, top - 16, 22, 6, 2); g.fill();
+      g.fillStyle = '#0b1220'; rr(g, H.x + 22, top + 2, 12, 5, 2); g.fill();
+      g.fillStyle = '#f8fafc'; g.beginPath(); g.arc(cw / 2 - 24, 2, 4.5, 0, TAU); g.fill();
+      g.fillStyle = col.dark; g.font = '900 7px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('1', cw / 2 - 24, 2.5);
+    } else if (V.id === 'tank') {
+      // namlu + zırh plakası perçinleri + kamuflaj kapağı
+      g.fillStyle = metal(g, top - 13, top - 7, col.dark); rr(g, H.x + 26, top - 13, 40, 6, 2); g.fill();
+      g.fillStyle = '#111827'; rr(g, H.x + 62, top - 15, 6, 10, 2); g.fill();
+      g.fillStyle = '#111827'; rr(g, H.x - 12, top - 22, 22, 3, 1.5); g.fill(); // kapak
+      g.fillStyle = 'rgba(255,255,255,0.4)'; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(-cw / 2 + 12 + i * 15, top + 4, 1, 0, TAU); g.fill(); }
+      g.strokeStyle = darken(col.dark, 0.3); g.lineWidth = 1; g.beginPath(); g.moveTo(-cw / 2 + 2, top + 10); g.lineTo(cw / 2 - 6, top + 10); g.stroke();
+    }
     // ön / arka tampon (krom + koyu)
-    if (V.id !== 'space') {
+    if (V.id !== 'space' && V.id !== 'moto' && V.id !== 'tank' && V.id !== 'formula') {
       g.fillStyle = '#1f2937'; rr(g, cw / 2 - 3, bot - 8, 8, 7, 2); g.fill();
       g.fillStyle = chrome(g, bot - 8, bot - 1); rr(g, cw / 2 - 1, bot - 7.5, 5, 3, 1.5); g.fill();
       g.fillStyle = '#1f2937'; rr(g, -cw / 2 - 5, bot - 8, 8, 7, 2); g.fill();
@@ -325,8 +436,13 @@ export function buildWheel(V, k = spriteScale()) {
     g.strokeStyle = '#5b6474'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, disc * 0.62, 0, TAU); g.stroke();
     g.fillStyle = '#3f4756';
     for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; g.beginPath(); g.arc(Math.cos(a) * disc * 0.8, Math.sin(a) * disc * 0.8, Math.max(0.7, r * 0.03), 0, TAU); g.fill(); }
-    // jant kolları (5)
-    const sp = 5;
+    // jant kolları (5) — Moto Kros: ince tel jant (24 tel)
+    if (V.kind === 'moto') {
+      g.strokeStyle = lighten(V.col.rim, 0.2); g.lineWidth = 0.7; g.beginPath();
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; g.moveTo(Math.cos(a) * r * 0.16, Math.sin(a) * r * 0.16); g.lineTo(Math.cos(a + 0.35) * rim * 0.98, Math.sin(a + 0.35) * rim * 0.98); }
+      g.stroke();
+    }
+    const sp = V.kind === 'moto' ? 0 : 5;
     for (let i = 0; i < sp; i++) {
       const a = (i / sp) * TAU - Math.PI / 2;
       const c = Math.cos(a), s = Math.sin(a), nx = -s, ny = c;

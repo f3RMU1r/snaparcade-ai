@@ -93,7 +93,8 @@ export function loadGhost(stageId) {
   const r = readAll().g[String(stageId)];
   if (!r || typeof r.s !== 'string') return null;
   const d = decodeGhost(r.s);
-  return d ? { ...d, dist: Number(r.d) || 0, finished: !!r.f, time: Number(r.tm) || 0 } : null;
+  // v2.3.0: araç kimliği (kısa dizgi, eski kayıtta yok -> null: o anki aracın silueti kullanılır)
+  return d ? { ...d, dist: Number(r.d) || 0, finished: !!r.f, time: Number(r.tm) || 0, v: typeof r.v === 'string' && /^[a-z0-9]{2,10}$/.test(r.v) ? r.v : null } : null;
 }
 /** Yeni sürüş öncekinden iyiyse kaydet: bitiş > bitirmeme; ikisi de bitişse kısa süre; değilse uzun mesafe. */
 export function isBetter(prev, run) {
@@ -107,6 +108,7 @@ export function saveGhost(stageId, rec, run) {
   const s = rec.encode(GHOST_STAGE_MAX);
   if (!s || s.length > GHOST_STAGE_MAX) return false;
   all.g[k] = { s, d: Math.floor(run.dist), f: run.finished ? 1 : 0, tm: +Number(run.time).toFixed(2), at: Date.now() };
+  if (typeof run.v === 'string' && /^[a-z0-9]{2,10}$/.test(run.v)) all.g[k].v = run.v;   // 10 araç: kompakt kimlik
   const evictOldest = () => {
     const keys = Object.keys(all.g).filter((x) => x !== k);
     if (!keys.length) return false;

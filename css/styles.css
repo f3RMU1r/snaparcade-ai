@@ -463,3 +463,7 @@ body.game-fs #viewGame > .game-hud { contain: layout paint; }
 @media (max-width: 370px) { .apex-modes { grid-template-columns: 1fr; } }
 /* v2.2.0: uzun etap / mod başlığı tam ekran HUD'u ikinci satıra itmesin */
 body.game-fs #hudModeTitle { display: inline-block; max-width: 48vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+/* v2.3.0 Garaj: 10 araç yatay kaydırılan şerit (dar ekranda taşmaz, kart dokunma hedefi geniş) */
+.veh-strip { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 2px 1px 6px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.veh-strip > .g-card { flex: 0 0 158px; min-width: 0; scroll-snap-align: start; }
+@media (min-width: 900px) { .veh-strip > .g-card { flex-basis: 170px; } }

@@ -5,6 +5,8 @@
  *      monster → derin V8 homurtusu (düşük temel + düzensiz "burble" genlik modülasyonu)
  *      rally   → turbo ıslığı (yükle yükselen sinüs) + gaz kesilince egzoz patlaması
  *      space   → fütüristik itici vınlaması (ayrık iki üçgen + titreşim LFO'su)
+ *      v2.3.0: moto (2 zamanlı), pickup (6 sil.), sled (motor + kar sürtünmesi), truck6 (dizel), formula (yumuşak
+ *      yüksek devir, ıslıksız), tank (derin motor + palet tıkırtısı)
  *  - Efektler (tek atımlık, kendiliğinden durur): sert iniş gümbürtüsü, fren/kayma, turbo tıslaması, yakıt dolumu,
  *    takla kombosu, kaza, bitiş korna/kutlaması.
  *  - v2.0.0: Motor kendi kanalından (AudioManager.engineBus: Motor % / sessize alma) çalar; iki kademeli low-pass +
@@ -25,7 +27,20 @@ const KINDS = {
   buggy:   { idle: 34, span: 150, wave: 'sawtooth', sub: 'sine', cut: [520, 1700], q: 0.7, gain: 0.05 },
   monster: { idle: 22, span: 78, wave: 'sawtooth', sub: 'sine', cut: [300, 950], q: 0.8, gain: 0.06, burble: true },
   rally:   { idle: 40, span: 190, wave: 'sawtooth', sub: 'sine', cut: [600, 1900], q: 0.6, gain: 0.045, turbo: true },
-  space:   { idle: 95, span: 380, wave: 'triangle', sub: 'sine', cut: [800, 2000], q: 1.0, gain: 0.032, hover: true }
+  space:   { idle: 95, span: 380, wave: 'triangle', sub: 'sine', cut: [800, 2000], q: 1.0, gain: 0.032, hover: true },
+  // v2.3.0 yeni araçlar (hepsi aynı iki kademeli low-pass + kompresör + Motor kanalı + 25 Hz AudioParam sınırı)
+  // Moto Kros: kıvrak 2 zamanlı — üçgen ana dalga (testere değil, tiz değil) + devirle hızlanan sığ "ring-ding" genlik titreşimi
+  moto:    { idle: 46, span: 200, wave: 'triangle', sub: 'sine', cut: [560, 1500], q: 0.6, gain: 0.042, twoStroke: true },
+  // Pickup: tok 6 silindir — testere, düşük temel, çok sığ düzgün ateşleme dalgası
+  pickup:  { idle: 26, span: 96, wave: 'sawtooth', sub: 'sine', cut: [340, 1100], q: 0.7, gain: 0.052, burble: true, burbleDepth: 0.08 },
+  // Kar Kızağı: hafif motor + hızla artan kar/kayak sürtünmesi (bant geçiren gürültü)
+  sled:    { idle: 40, span: 165, wave: 'triangle', sub: 'sine', cut: [500, 1400], q: 0.6, gain: 0.038, swish: true },
+  // 6x6 Kamyon: kalın dizel homurtu — çok düşük temel + yavaş düzensiz vuruş
+  truck6:  { idle: 17, span: 60, wave: 'sawtooth', sub: 'sine', cut: [240, 780], q: 0.8, gain: 0.06, burble: true, burbleDepth: 0.2 },
+  // Formül: yumuşatılmış yüksek devir — üçgen + oktav sinüs (ıslık / bant geçiren tiz yok), üst süzgeç 1.8 kHz
+  formula: { idle: 58, span: 250, wave: 'triangle', sub: 'sine', cut: [680, 1800], q: 0.55, gain: 0.034, octave: true },
+  // Zırhlı Tank: derin motor + hafif palet tıkırtısı (hızla hızlanan, alçak geçiren gürültü atımları)
+  tank:    { idle: 15, span: 52, wave: 'sawtooth', sub: 'sine', cut: [220, 680], q: 0.8, gain: 0.06, burble: true, burbleDepth: 0.14, treads: true }
 };
 export const ENGINE_KINDS = Object.keys(KINDS);
 export const ENGINE_TONE = KINDS;     // test/rapor
@@ -37,6 +52,19 @@ const gearOf = (r) => Math.floor(r / GEAR_W);
 export const PARAM_HZ = 25;
 const NO_OPTS = Object.freeze({});
 
+/** Döngülü beyaz gürültü (bağlam başına bir kez, 1 sn) — kar sürtünmesi / palet katmanı */
+const NOISE = new WeakMap();
+function noiseFor(ctx) {
+  let b = NOISE.get(ctx);
+  if (!b) {
+    b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = b.getChannelData(0);
+    let s = 7;
+    for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = (s / 2147483647) * 2 - 1; }
+    NOISE.set(ctx, b);
+  }
+  return b;
+}
 export function createEngineSound(kind = 'buggy') {
   const K = KINDS[kind] || KINDS.buggy;
   let n = null;               // { ctx, out, oscs[], ... } — yalnız çalarken
@@ -62,9 +90,24 @@ export function createEngineSound(kind = 'buggy') {
     a.connect(ga); b.connect(gb); ga.connect(filt); gb.connect(filt); filt.connect(filt2); filt2.connect(comp); comp.connect(master); master.connect(out);
     const oscs = [a, b];
     let lfo = null, lfoGain = null, whistle = null, wg = null, det = null, wbp = null, gd = null;
-    if (K.burble) { // V8: yumuşak düzensiz ateşleme (üçgen LFO, sığ derinlik)
-      lfo = osc(ctx, 'triangle', 6); lfoGain = ctx.createGain(); lfoGain.gain.value = 0.16;
+    let noiseSrc = null, ng = null, nbp = null, nlfo = null, nlg = null, oct = null, go = null;
+    if (K.burble || K.twoStroke) { // V8 / 6 sil. / dizel / 2 zamanlı: yumuşak ateşleme dalgası (üçgen LFO, sığ derinlik)
+      lfo = osc(ctx, 'triangle', K.twoStroke ? 14 : 6); lfoGain = ctx.createGain(); lfoGain.gain.value = K.twoStroke ? 0.12 : (K.burbleDepth ?? 0.16);
       lfo.connect(lfoGain); lfoGain.connect(ga.gain); oscs.push(lfo);
+    }
+    if (K.octave) { // Formül: oktav üstü yumuşak sinüs (ıslık yerine dolgun yüksek devir)
+      oct = osc(ctx, 'sine', K.idle * 2); go = ctx.createGain(); go.gain.value = 0.16;
+      oct.connect(go); go.connect(filt); oscs.push(oct);
+    }
+    if (K.swish || K.treads) { // kar sürtünmesi / palet tıkırtısı: döngülü gürültü -> bant geçiren -> hızla açılan kazanç
+      noiseSrc = ctx.createBufferSource(); noiseSrc.buffer = noiseFor(ctx); noiseSrc.loop = true;
+      nbp = ctx.createBiquadFilter(); nbp.type = K.swish ? 'bandpass' : 'lowpass'; nbp.frequency.value = K.swish ? 1600 : 700; nbp.Q.value = K.swish ? 0.7 : 0.6;
+      ng = ctx.createGain(); ng.gain.value = 0;
+      noiseSrc.connect(nbp); nbp.connect(ng); ng.connect(comp); oscs.push(noiseSrc);
+      if (K.treads) { // palet: kare LFO ile kapılanan gürültü (tık-tık), derinlik çok sığ
+        nlfo = osc(ctx, 'square', 4); nlg = ctx.createGain(); nlg.gain.value = 0;
+        nlfo.connect(nlg); nlg.connect(ng.gain); oscs.push(nlfo);
+      }
     }
     if (K.turbo) { // turbo ıslığı: düşük perde + bant geçiren, çok kısık
       whistle = osc(ctx, 'sine', 900); wg = ctx.createGain(); wg.gain.value = 0;
@@ -80,7 +123,7 @@ export function createEngineSound(kind = 'buggy') {
     for (const o of oscs) o.start(t);
     liveOsc += oscs.length; dbg.starts++;
     lastT = t; steadyT = 0; lastParamMs = -1e9;
-    n = { ctx, out, master, filt, a, b, oscs, lfo, whistle, wg, wbp, det, nodes: [master, comp, filt, filt2, ga, gb, lfoGain, wg, wbp, gd] };
+    n = { ctx, out, master, filt, a, b, oscs, lfo, whistle, wg, wbp, det, oct, ng, nbp, nlfo, nlg, nodes: [master, comp, filt, filt2, ga, gb, lfoGain, wg, wbp, gd, go, nbp, ng, nlg] };
     return true;
   }
   function stop() {
@@ -122,6 +165,13 @@ export function createEngineSound(kind = 'buggy') {
     b.frequency.setTargetAtTime(f / 2, t, 0.06);
     if (n.det) n.det.frequency.setTargetAtTime(f * 1.5, t, 0.08);
     if (n.lfo && K.burble) n.lfo.frequency.setTargetAtTime(4 + r * 7 + (Math.random() - 0.5) * 1.5, t, 0.08);
+    if (n.lfo && K.twoStroke) n.lfo.frequency.setTargetAtTime(12 + r * 26, t, 0.08);
+    if (n.oct) n.oct.frequency.setTargetAtTime(f * 2, t, 0.06);
+    if (n.ng) { // gürültü katmanı: yalnız hareket varken (hız 0 -> sessiz), çok kısık
+      const sp = Math.min(1, (opts.speed || 0) / 600);
+      if (K.swish) n.ng.gain.setTargetAtTime(0.0001 + 0.045 * sp, t, 0.12);
+      else { n.ng.gain.setTargetAtTime(0.0001 + 0.018 * sp, t, 0.12); n.nlg.gain.setTargetAtTime(0.014 * sp, t, 0.12); n.nlfo.frequency.setTargetAtTime(2 + sp * 14, t, 0.1); }
+    }
     // sabit devir yorgunluğu: devir ~sabitse 1.5 sn sonra uğultu yavaşça %25'e kadar geri çekilir
     if (Math.abs(r - lastR) < 0.012 && Math.abs(load - lastLoad) < 0.05) steadyT += dt; else steadyT = Math.max(0, steadyT - dt * 3);
     lastR = r;
@@ -155,7 +205,7 @@ export function createEngineSound(kind = 'buggy') {
 
 /** Tek atımlık sürüş efektleri — sfx veri yolundan (yumuşak low-pass), planlı stop ile (takılı kalmaz).
  *  Ses başına bekleme süresi: aynı efekt ~90 ms içinde üst üste çalmaz. */
-const FX_CD = { skid: 0.15, land: 0.12, mud: 0.12, ice: 0.12, creak: 0.12, collapse: 0.1, default: 0.09 };
+const FX_CD = { skid: 0.15, land: 0.12, mud: 0.12, ice: 0.12, creak: 0.12, collapse: 0.1, cage: 0.12, nitro: 0.12, default: 0.09 };
 const fxLast = Object.create(null);
 export function fx(name, opts = {}) {
   const bus = AudioManager.sfxBus();
@@ -206,6 +256,8 @@ export function fx(name, opts = {}) {
     case 'collapse': hiss(0.3, 'lowpass', 600, 0.16); tone('sine', 95, 38, 0.35, 0.12, 0, 500); break;                 // tahta düşüşü
     case 'superfuel': [64, 67, 71, 76].forEach((m, i) => { const f = 440 * Math.pow(2, (m - 69) / 12); tone('triangle', f, f * 1.02, 0.12, 0.085, i * 0.055, 2600); }); hiss(0.4, 'bandpass', 900, 0.05, 0.05, 1.2); break;
     case 'ramp': hiss(0.22, 'bandpass', 800, 0.06, 0, 1); tone('sine', 220, 440, 0.2, 0.05); break;                      // rampadan kalkış
+    case 'cage': tone('triangle', 520, 300, 0.22, 0.07, 0, 1400); tone('sine', 880, 700, 0.12, 0.03, 0.02, 1800); hiss(0.16, 'bandpass', 2200, 0.035, 0, 1.5); break; // kafes kırılması (yumuşak metal)
+    case 'nitro': hiss(0.3, 'bandpass', 700, 0.07, 0, 0.9); tone('sine', 160, 320, 0.25, 0.04, 0, 900); break;           // nitro ateşleme
     default: fxCount--; fxLast[name] = undefined; return false;
   }
   return true;
