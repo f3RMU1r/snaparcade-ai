@@ -130,16 +130,35 @@ export function smashShots(hpSum, obstructed, L) {
   return Math.max(3, Math.min(6, Math.ceil(hpSum * 0.55) + 1 + (obstructed ? 1 : 0) + (L >= 40 ? 1 : 0)));
 }
 
-/* ---------------- Apex Climb (etap başına) ---------------- */
-export const APEX_DIFF = {
-  // amp: yokuş/genlik, rhythm: ardışık çukur-tümsek, mu: tutuş, burn: yakıt tüketimi çarpanı, gold: ilk bitirme altını
-  // Adillik: en dik yokuş ~52° altında kalır (phase12 eğim taraması); zorluk ritim + kayganlık + yakıttan gelir.
-  1: { amp: 0.58, rhythm: 0.2, mu: 1, burn: 1, gold: 260 },
-  2: { amp: 0.76, rhythm: 0.5, mu: 0.93, burn: 1.1, gold: 420 },
-  3: { amp: 0.9, rhythm: 0.7, mu: 0.72, burn: 1.25, gold: 620 },
-  4: { amp: 1.04, rhythm: 0.85, mu: 0.9, burn: 1.4, gold: 880 },
-  5: { amp: 1.06, rhythm: 1, mu: 0.84, burn: 1.55, gold: 1200 }
-};
+/* ---------------- Apex Climb (etap başına) ----------------
+   v2.2.0: 40 etap = 8 biyom x 5 etap. Her biyomda k=1..5 ilerledikçe yokuş genliği (amp), ardışık çukur/tümsek ritmi
+   (rhythm), yakıt tüketimi (burn) ve bitirme altını (gold) artar; 5. etap "Biyom Finali" (altın x1.5).
+   Adillik: arazi yükseklik alanında eğim kelepçesi var (maxDeg: ilk iki biyom 50°, sonrası 52°; phase12/15 tarar).
+   mu: zemin tutuşu (Karlı Dağ düşük + buz yamaları; buzda bile en az tutuş korunur). */
+export const APEX_BIOME_DIFF = [
+  // amp0..amp1, rhythm0..rhythm1, mu, burn0..burn1, grav, maxDeg
+  { amp: [0.58, 0.74], rhythm: [0.2, 0.42], mu: [1, 1], burn: [1, 1.1], grav: 1, maxDeg: 50 },        // Yeşil Vadi
+  { amp: [0.72, 0.86], rhythm: [0.45, 0.6], mu: [0.94, 0.92], burn: [1.1, 1.2], grav: 1, maxDeg: 50 },// Çöl Kanyonu
+  { amp: [0.82, 0.94], rhythm: [0.6, 0.75], mu: [0.74, 0.7], burn: [1.22, 1.3], grav: 1, maxDeg: 52 },// Karlı Dağ
+  { amp: [0.8, 0.94], rhythm: [0.65, 0.8], mu: [0.9, 0.88], burn: [1.28, 1.36], grav: 1, maxDeg: 52 },// Bataklık & Orman
+  { amp: [0.86, 0.98], rhythm: [0.72, 0.86], mu: [0.95, 0.93], burn: [1.32, 1.42], grav: 1, maxDeg: 52 },// Şantiye
+  { amp: [0.98, 1.08], rhythm: [0.82, 0.92], mu: [0.9, 0.88], burn: [1.42, 1.55], grav: 1, maxDeg: 52 },// Volkanik Geçit
+  { amp: [0.9, 1.0], rhythm: [0.8, 0.9], mu: [0.9, 0.88], burn: [1.45, 1.55], grav: 1, maxDeg: 52 },  // Antik Mağara
+  { amp: [1.0, 1.1], rhythm: [0.9, 1.05], mu: [0.86, 0.84], burn: [1.48, 1.56], grav: 0.72, maxDeg: 48 } // Ay & Gece Otoyolu (düşük yerçekimi: uzun havada kalma -> yakıt biraz daha affedici)
+];
+const r2 = (v) => Math.round(v * 100) / 100;
+const lerp = (a, k) => a[0] + (a[1] - a[0]) * k;
+export const APEX_STAGE_N = 40;
+/** id 1..40 -> zorluk / uzunluk / altın (deterministik). */
+export function apexStageDiff(id) {
+  const b = Math.floor((id - 1) / 5), k = (id - 1) % 5, f = k / 4, B = APEX_BIOME_DIFF[b];
+  const final = k === 4;
+  const len = Math.round((650 + ((id - 1) * 2000) / 39) / 50) * 50 + (final ? 50 : 0);   // 650 -> 2.650 (+50 finalde)
+  const gold = Math.round(((260 + (id - 1) * 55) * (final ? 1.5 : 1)) / 10) * 10;          // 260 -> 2.400 (finalde x1.5)
+  return { amp: r2(lerp(B.amp, f)), rhythm: r2(lerp(B.rhythm, f)), mu: r2(lerp(B.mu, f)), burn: r2(lerp(B.burn, f)),
+    grav: B.grav, maxDeg: B.maxDeg, len, gold, final };
+}
+export const APEX_DIFF = Object.fromEntries(Array.from({ length: APEX_STAGE_N }, (_, i) => [i + 1, apexStageDiff(i + 1)]));
 
 /* ---------------- v1.8.0 değerleri (karşılaştırma / rapor) ---------------- */
 export const LEGACY = {

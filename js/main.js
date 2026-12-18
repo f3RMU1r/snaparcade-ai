@@ -14,7 +14,7 @@ import { initAds } from './core/ads.js';
 import { initFullscreen } from './ui/fullscreen.js';
 import { acceptContinue, claimDailyCapsule, declineContinue, doubleGold, initAdUI, openPrivacyPrefs, quickRestart, superStartTap } from './ui/adui.js';
 import { buyCapsule, buyTheme, buyUpgrade, claimRoad, closeCapsule, closeRoad, closeShop, equipRevealed, equipTheme, equipTitle, goCollection, openRoad, openShop, shopTab, upgradeCard } from './ui/shop.js';
-import { closeGarage, garageCoupon, garageDrive, garagePaint, garageSelect, garageTestDrive, garageUnlock, garageUpgrade, garageView, openGarage, playApexStage, selectApexStage } from './ui/garage.js';
+import { closeGarage, garageCoupon, garageDrive, garagePaint, garageSelect, garageTestDrive, garageUnlock, garageUpgrade, garageView, openGarage, playApexDaily, playApexEndless, playApexStage, selectApexBiome, selectApexStage } from './ui/garage.js';
 import { buyPaintLook, buySkin, closePity, equipPaintLook, equipSkin, topUp, wheelSpin } from './ui/rewardui.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
@@ -60,6 +60,7 @@ const ACTIONS = {
   garageTestDrive, topUp, wheelSpin, closePity, superStartTap,
   // v1.7.0 etap seçimi + hızlı yeniden başlama
   selectApexStage, playApexStage, quickRestart,
+  selectApexBiome, playApexDaily, playApexEndless, // v2.2.0
   openLastLevelMap,
   pauseGame,
   playNextGame,

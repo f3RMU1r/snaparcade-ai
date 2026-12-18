@@ -21,28 +21,68 @@ export const APEX_UPGRADES = [
 export const UPG_IDS = APEX_UPGRADES.map((u) => u.id);
 export const TIRE_SIZE_STEP = 0.07;
 
-/* v1.7.0 Etaplar: uzunluk (m), arazi genliği, zemin tutuşu ve yerçekimi çarpanı, tema renkleri, dekor ve hava.
-   v1.9.0 zorluk (config/difficulty.js APEX_DIFF): yokuş genliği, ardışık çukur/tümsek ritmi (rhythm), kayganlık, yakıt
-   tüketimi (burn) ve bitirme altını etaptan etaba belirgin artar. */
-export const APEX_STAGES = [
-  { id: 1, key: 'valley', name: 'Yeşil Vadi', icon: '🌳', len: 650, amp: APEX_DIFF[1].amp, rhythm: APEX_DIFF[1].rhythm, burn: APEX_DIFF[1].burn, mu: APEX_DIFF[1].mu, grav: 1, gold: APEX_DIFF[1].gold,
+/* v2.2.0 Etaplar: 8 biyom x 5 etap = 40 etap. Biyom teması (renk/dekor/hava/yüzey) + mekanik; etap zorluğu, uzunluğu
+   ve altını config/difficulty.js apexStageDiff'ten. Her biyomda 1->5 saat/hava tonu koyulaşır; 5. etap Biyom Finali.
+   mech: 'bridges' (dekoratif ahşap köprü), 'sand' (yumuşak kum direnci), 'ice' (buz yamaları), 'mud' (çamur havuzları),
+         'collapse' (esneyen/çöken köprü + zıplama rampası), 'basalt' (sarp yokuş, sıkı yakıt), 'cave' (tavanlı tünel),
+         'lowgrav' (düşük yerçekimi, krater, hız rampası). */
+export const APEX_BIOMES = [
+  { key: 'valley', name: 'Yeşil Vadi', icon: '🌳', mech: 'bridges', surf: 'grass', mechTxt: 'Ahşap köprüler, başlangıç dostu',
     sky: ['#0ea5e9', '#7dd3fc', '#fde68a'], far: ['#64748b', '#475569'], caps: '#f1f5f9', mid: 'trees', midCol: ['#14532d', '#166534', '#15803d'],
-    dirt: ['#7c4a21', '#5b3412', '#8b5a2b', '#a16207'], top: ['#16a34a', '#4ade80'], deco: 'tree', weather: null },
-  { id: 2, key: 'canyon', name: 'Çöl Kanyonu', icon: '🌵', len: 850, amp: APEX_DIFF[2].amp, rhythm: APEX_DIFF[2].rhythm, burn: APEX_DIFF[2].burn, mu: APEX_DIFF[2].mu, grav: 1, gold: APEX_DIFF[2].gold,
+    dirt: ['#7c4a21', '#5b3412', '#8b5a2b', '#a16207'], top: ['#16a34a', '#4ade80'], deco: 'tree', weather: null, night: false },
+  { key: 'canyon', name: 'Çöl Kanyonu', icon: '🌵', mech: 'sand', surf: 'sand', mechTxt: 'Kum tepeleri, yumuşak kum direnci',
     sky: ['#f59e0b', '#fcd34d', '#fef3c7'], far: ['#c2410c', '#9a3412'], caps: null, mid: 'mesa', midCol: ['#b45309', '#d97706', '#92400e'],
-    dirt: ['#c08446', '#a86b34', '#d6a266', '#8f5a2a'], top: ['#e9b872', '#fcd9a5'], deco: 'cactus', weather: null },
-  { id: 3, key: 'snow', name: 'Karlı Dağ', icon: '🏔️', len: 1050, amp: APEX_DIFF[3].amp, rhythm: APEX_DIFF[3].rhythm, burn: APEX_DIFF[3].burn, mu: APEX_DIFF[3].mu, grav: 1, gold: APEX_DIFF[3].gold,
+    dirt: ['#c08446', '#a86b34', '#d6a266', '#8f5a2a'], top: ['#e9b872', '#fcd9a5'], deco: 'cactus', weather: null, night: false },
+  { key: 'snow', name: 'Karlı Dağ', icon: '🏔️', mech: 'ice', surf: 'snow', mechTxt: 'Kaygan buz yamaları, düşük tutuş',
     sky: ['#64748b', '#cbd5e1', '#f1f5f9'], far: ['#94a3b8', '#64748b'], caps: '#ffffff', mid: 'pines', midCol: ['#1e3a2f', '#14532d', '#e2e8f0'],
-    dirt: ['#64748b', '#475569', '#94a3b8', '#7dd3fc'], top: ['#e2e8f0', '#ffffff'], deco: 'pine', weather: 'snow' },
-  { id: 4, key: 'volcano', name: 'Volkanik Geçit', icon: '🌋', len: 1250, amp: APEX_DIFF[4].amp, rhythm: APEX_DIFF[4].rhythm, burn: APEX_DIFF[4].burn, mu: APEX_DIFF[4].mu, grav: 1, gold: APEX_DIFF[4].gold,
+    dirt: ['#64748b', '#475569', '#94a3b8', '#7dd3fc'], top: ['#e2e8f0', '#ffffff'], deco: 'pine', weather: 'snow', night: false },
+  { key: 'swamp', name: 'Bataklık & Orman', icon: '🐸', mech: 'mud', surf: 'mud', mechTxt: 'Çamur havuzları (büyük lastik + güçlü motor avantajlı)',
+    sky: ['#3f4f2a', '#8a9a5b', '#dfe6c4'], far: ['#4d5b33', '#3a4626'], caps: null, mid: 'swamp', midCol: ['#1a2e05', '#365314', '#4d7c0f'],
+    dirt: ['#4a3b22', '#3b2f1a', '#6b5532', '#365314'], top: ['#4d7c0f', '#84cc16'], deco: 'reed', weather: null, night: false },
+  { key: 'site', name: 'Şantiye / Kırık Yol', icon: '🚧', mech: 'collapse', surf: 'gravel', mechTxt: 'Esneyen / çöken köprüler, zıplama rampaları',
+    sky: ['#475569', '#94a3b8', '#fde68a'], far: ['#64748b', '#475569'], caps: null, mid: 'cranes', midCol: ['#334155', '#475569', '#f59e0b'],
+    dirt: ['#78716c', '#57534e', '#a8a29e', '#44403c'], top: ['#52525b', '#a1a1aa'], deco: 'cone', weather: null, night: false },
+  { key: 'volcano', name: 'Volkanik Geçit', icon: '🌋', mech: 'basalt', surf: 'ash', mechTxt: 'Sarp bazalt yokuşlar, sıkı yakıt',
     sky: ['#1c0a0a', '#7f1d1d', '#f97316'], far: ['#292524', '#1c1917'], caps: '#f97316', mid: 'spires', midCol: ['#0c0a09', '#292524', '#ea580c'],
-    dirt: ['#292524', '#1c1917', '#44403c', '#7f1d1d'], top: ['#b91c1c', '#fb923c'], deco: 'rock', weather: 'embers' },
-  { id: 5, key: 'moon', name: 'Gece Otoyolu / Ay', icon: '🌙', len: 1500, amp: APEX_DIFF[5].amp, rhythm: APEX_DIFF[5].rhythm, burn: APEX_DIFF[5].burn, mu: APEX_DIFF[5].mu, grav: 0.72, gold: APEX_DIFF[5].gold,
+    dirt: ['#292524', '#1c1917', '#44403c', '#7f1d1d'], top: ['#b91c1c', '#fb923c'], deco: 'rock', weather: 'embers', night: true },
+  { key: 'cave', name: 'Antik Mağara / Harabe', icon: '🏛️', mech: 'cave', surf: 'rubble', mechTxt: 'Alçak kaya tavanlı tüneller',
+    sky: ['#1c1917', '#57534e', '#d6d3d1'], far: ['#292524', '#1c1917'], caps: null, mid: 'ruins', midCol: ['#292524', '#44403c', '#a16207'],
+    dirt: ['#57534e', '#3f3a36', '#78716c', '#1c1917'], top: ['#a8a29e', '#d6d3d1'], deco: 'column', weather: null, night: true },
+  { key: 'moon', name: 'Ay & Gece Otoyolu', icon: '🌙', mech: 'lowgrav', surf: 'dust', mechTxt: 'Düşük yerçekimi, dev kraterler, hız rampaları',
     sky: ['#020617', '#1e1b4b', '#312e81'], far: ['#334155', '#1e293b'], caps: null, mid: 'city', midCol: ['#0f172a', '#1e1b4b', '#f0abfc'],
-    dirt: ['#4b5563', '#374151', '#6b7280', '#1f2937'], top: ['#6366f1', '#a5b4fc'], deco: 'lamp', weather: 'stars' }
+    dirt: ['#4b5563', '#374151', '#6b7280', '#1f2937'], top: ['#6366f1', '#a5b4fc'], deco: 'lamp', weather: 'stars', night: true }
 ];
+export const BIOME_COUNT = APEX_BIOMES.length;
+export const STAGES_PER_BIOME = 5;
+/** Renk karışımı (#rrggbb): kurulumda bir kez. */
+export function mixHex(a, b, k) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(String(h).slice(i, i + 2), 16));
+  const A = p(a), B = p(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
+}
+// Saat / hava tonu: gündüz biyomları 5. etapta gün batımına, gece biyomları daha koyu geceye kayar
+const DUSK = ['#1e1b4b', '#9a3412', '#fb923c'], DEEP = ['#000000', '#0b1023', '#1e1b4b'];
+function toneSky(B, k) {
+  const tgt = B.night ? DEEP : DUSK, w = (k - 1) * (B.night ? 0.07 : 0.11);
+  return B.sky.map((c, i) => (w > 0 ? mixHex(c, tgt[i], w) : c));
+}
+export const biomeOf = (id) => Math.max(0, Math.min(BIOME_COUNT - 1, Math.floor((Number(id) - 1) / STAGES_PER_BIOME)));
+export const stageK = (id) => ((Number(id) - 1) % STAGES_PER_BIOME) + 1;
+export const APEX_STAGES = Array.from({ length: BIOME_COUNT * STAGES_PER_BIOME }, (_, i) => {
+  const id = i + 1, b = biomeOf(id), k = stageK(id), B = APEX_BIOMES[b], D = APEX_DIFF[id];
+  return {
+    id, biome: b, k, final: D.final, key: B.key, name: D.final ? `${B.name} Finali` : `${B.name} ${k}`, biomeName: B.name, icon: B.icon,
+    short: `${B.name.split(/[ /&]/)[0]} ${D.final ? 'Finali' : k}`,
+    mech: B.mech, surf: B.surf, len: D.len, amp: D.amp, rhythm: D.rhythm, burn: D.burn, mu: D.mu, grav: D.grav, gold: D.gold, maxDeg: D.maxDeg,
+    sky: toneSky(B, k), far: B.far, caps: B.caps, mid: B.mid, midCol: B.midCol, dirt: B.dirt, top: B.top, deco: B.deco, weather: B.weather, tod: k
+  };
+});
 export const STAGE_COUNT = APEX_STAGES.length;
-export const getStage = (id) => APEX_STAGES.find((s) => s.id === Number(id)) || APEX_STAGES[0];
+export const getStage = (id) => APEX_STAGES[Math.max(1, Math.min(STAGE_COUNT, Math.floor(Number(id)) || 1)) - 1];
+/** Eski (v1.7–v2.1) 5 etap -> yeni biyom giriş etapları: 1 Yeşil Vadi, 2 Çöl, 3 Kar, 4 Volkan, 5 Ay. */
+export const LEGACY_STAGE_MAP = Object.freeze({ 1: 1, 2: 6, 3: 11, 4: 26, 5: 36 });
+/** Biyom geçiş eşiği (alternatif yol): önceki biyomun finali bitmediyse toplam yıldız >= 9 x biyom sırası (~%60). */
+export const BIOME_STAR_REQ = APEX_BIOMES.map((_, b) => b * 9);
 /** ★2 hedef süresi (sn): ortalama ~14 m/sn */
 export const stagePar = (st) => Math.round(st.len / 14);
 export const STAR_FUEL = 0.4; // ★2: bitişte depo >= %40 (veya hedef süre)
@@ -87,6 +127,15 @@ export const VEHICLES = [
   }
 ];
 export const VEHICLE_IDS = VEHICLES.map((v) => v.id);
+/** v2.2.0 Aracın dik duruşta zeminden en üst noktası (px): Lv.5 Lastik Ebatı + tam uzamış süspansiyon + tavan/kask. */
+export function vehicleTopHeight(v, lv = 5) {
+  const r = v.r * (1 + 0.07 * lv), rest = v.rest + (r - v.r);
+  return r + rest + v.down + v.ch * 0.32 + Math.max(v.ch / 2 + v.roof, -v.head.y + 9 + 6);
+}
+/** Mağara tünel açıklığı: en yüksek araç (Lv.5 lastik) x 1.25 (ileride gelecek daha yüksek araçlara pay) + 60 px sıçrama payı. */
+export const CAVE_FUTURE_K = 1.25;
+export const CAVE_BOUNCE = 60;
+export const CAVE_CLEARANCE = Math.ceil(Math.max(...VEHICLES.map((v) => vehicleTopHeight(v))) * CAVE_FUTURE_K + CAVE_BOUNCE);
 
 /* v1.6.0 Araç boyaları (tüm araçlara uygulanır). reward: yalnızca ödül (Günlük Kapsül / tur sonu bonusu) ile açılır. */
 export const APEX_PAINTS = [
@@ -111,7 +160,11 @@ export function defaultApexState() {
     bestDist: 0, bestByVehicle: {}, totalDist: 0, runs: 0, flips: 0,
     paint: 'stock', paints: ['stock'], // v1.6.0 araç boyaları
     // v1.7.0 etaplar: seçili, açık en yüksek, yıldız bitmaskesi (1: bitir, 2: yakıt/süre, 4: takla), en iyi mesafe, bitirme sayısı
-    stage: 1, stageMax: 1, stageStars: {}, stageBest: {}, stageClears: {}
+    stage: 1, stageMax: 1, stageStars: {}, stageBest: {}, stageClears: {},
+    // v2.2.0: 40 etap düzeni (stageVer 2), açılmış biyomlar (eski kayıttan gelen / yıldızla açılan), Günün Etabı, Sonsuz Mod
+    stageVer: 2, biomesOpen: [0],
+    daily: { date: '', trialUsed: false, cleared: false, stage: 0, vehicle: '' },
+    endless: { best: 0, runs: 0, totalKm: 0 }
   };
 }
 /** Eski/bozuk kaydı güvenli varsayılana tamamlar (state.js sanitizeState çağırır). */
@@ -136,15 +189,41 @@ export function sanitizeApex(raw) {
   const paints = Array.isArray(a.paints) ? a.paints.filter((id) => PAINT_IDS.includes(id)) : [];
   d.paints = [...new Set(['stock', ...paints])];
   d.paint = d.paints.includes(a.paint) ? a.paint : 'stock';
-  // v1.7.0 etaplar
-  d.stageMax = Math.max(1, Math.min(STAGE_COUNT, Math.floor(num(a.stageMax, 1, STAGE_COUNT)) || 1));
-  d.stage = Math.max(1, Math.min(d.stageMax, Math.floor(num(a.stage, 1, STAGE_COUNT)) || 1));
-  for (const st of APEX_STAGES) {
-    const k = String(st.id);
-    if (a.stageStars && a.stageStars[k] != null) d.stageStars[k] = Math.floor(num(a.stageStars[k], 0, 7));
-    if (a.stageBest && a.stageBest[k] != null) d.stageBest[k] = Math.floor(num(a.stageBest[k], 0, st.len));
-    if (a.stageClears && a.stageClears[k] != null) d.stageClears[k] = Math.floor(num(a.stageClears[k], 0, 1e6));
+  const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+  if (a.stageVer === 2) {
+    // v2.2.0 düzeni: 40 etap
+    for (const st of APEX_STAGES) {
+      const k = String(st.id);
+      if (obj(a.stageStars)[k] != null) d.stageStars[k] = Math.floor(num(a.stageStars[k], 0, 7));
+      if (obj(a.stageBest)[k] != null) d.stageBest[k] = Math.floor(num(a.stageBest[k], 0, st.len));
+      if (obj(a.stageClears)[k] != null) d.stageClears[k] = Math.floor(num(a.stageClears[k], 0, 1e6));
+    }
+    d.stageMax = Math.max(1, Math.min(STAGE_COUNT, Math.floor(num(a.stageMax, 1, STAGE_COUNT)) || 1));
+    const bo = Array.isArray(a.biomesOpen) ? a.biomesOpen.map((v) => Math.floor(Number(v))).filter((v) => v >= 0 && v < BIOME_COUNT) : [];
+    d.biomesOpen = [...new Set([0, ...bo])].sort((x, y) => x - y);
+    d.stage = Math.max(1, Math.min(STAGE_COUNT, Math.floor(num(a.stage, 1, STAGE_COUNT)) || 1));
+  } else {
+    // Eski 5 etaplı kayıt (v1.7.0–v2.1.0): 1 Vadi, 2 Çöl, 3 Kar, 4 Volkan, 5 Ay -> yeni biyom giriş etapları (1, 6, 11, 26, 36).
+    // Yıldız / en iyi / bitirme birebir taşınır (toplam çift sayılmaz); eski açık etaplar o biyomları açık tutar.
+    const oldMax = Math.max(1, Math.min(5, Math.floor(num(a.stageMax, 1, 5)) || 1));
+    for (let o = 1; o <= 5; o++) {
+      const n = LEGACY_STAGE_MAP[o], st = getStage(n), k = String(o), nk = String(n);
+      if (obj(a.stageStars)[k] != null) d.stageStars[nk] = Math.floor(num(a.stageStars[k], 0, 7));
+      if (obj(a.stageBest)[k] != null) d.stageBest[nk] = Math.floor(num(a.stageBest[k], 0, st.len));
+      if (obj(a.stageClears)[k] != null) d.stageClears[nk] = Math.floor(num(a.stageClears[k], 0, 1e6));
+    }
+    d.biomesOpen = [...new Set(Array.from({ length: oldMax }, (_, i) => biomeOf(LEGACY_STAGE_MAP[i + 1])))].sort((x, y) => x - y);
+    d.stageMax = d.stageClears['1'] > 0 ? 2 : 1;      // Yeşil Vadi içinde doğrusal ilerleme
+    const os = Math.max(1, Math.min(oldMax, Math.floor(num(a.stage, 1, 5)) || 1));
+    d.stage = LEGACY_STAGE_MAP[os];
   }
+  if (!stageOpenIn(d, d.stage)) d.stage = 1;
+  const dl = obj(a.daily), dOk = /^\d{4}-\d{2}-\d{2}$/.test(String(dl.date || ''));
+  d.daily = { date: dOk ? String(dl.date) : '', trialUsed: dOk && dl.trialUsed === true, cleared: dOk && dl.cleared === true,
+    stage: dOk && Number(dl.stage) >= 1 && Number(dl.stage) <= STAGE_COUNT ? Math.floor(Number(dl.stage)) : 0,
+    vehicle: dOk && VEHICLE_IDS.includes(dl.vehicle) ? dl.vehicle : '' };
+  const en = obj(a.endless);
+  d.endless = { best: Math.floor(num(en.best, 0, 1e6)), runs: Math.floor(num(en.runs, 0, 1e9)), totalKm: Math.floor(num(en.totalKm, 0, 1e9)) };
   return d;
 }
 
@@ -261,8 +340,36 @@ export function vehicleBars(vid) {
   };
 }
 
-/* ---------------- v1.7.0 Etap mantığı ---------------- */
-export const stageUnlocked = (id) => Number(id) >= 1 && Number(id) <= apexState().stageMax;
+/* ---------------- v1.7.0 / v2.2.0 Etap mantığı ---------------- */
+const clearedIn = (a, id) => (Number(a.stageClears?.[String(id)]) || 0) > 0;
+const totalStarsIn = (a) => Object.values(a.stageStars || {}).reduce((s, m) => s + starCount(Number(m) || 0), 0);
+/** Biyom açık mı: ilk biyom / önceki biyom finali bitti / kayıttan (eski düzen) açık / önceki biyom açık + toplam yıldız eşiği. */
+function biomeOpenIn(a, b) {
+  if (b <= 0) return true;
+  if (b >= BIOME_COUNT) return false;
+  if ((a.biomesOpen || []).includes(b)) return true;
+  if (clearedIn(a, b * STAGES_PER_BIOME)) return true;        // önceki biyomun 5. etabı (Biyom Finali)
+  if (a.stageMax >= b * STAGES_PER_BIOME + 1) return true;     // doğrusal ilerleme
+  return biomeOpenIn(a, b - 1) && totalStarsIn(a) >= BIOME_STAR_REQ[b];
+}
+function stageOpenIn(a, id) {
+  id = Number(id);
+  if (!(id >= 1 && id <= STAGE_COUNT)) return false;
+  if (id <= a.stageMax) return true;
+  const b = biomeOf(id);
+  if (!biomeOpenIn(a, b)) return false;
+  return stageK(id) === 1 || clearedIn(a, id - 1);
+}
+export const biomeUnlocked = (b) => biomeOpenIn(apexState(), b);
+export const stageUnlocked = (id) => stageOpenIn(apexState(), id);
+export const totalStars = () => totalStarsIn(apexState());
+/** Biyom ilerlemesi: { open, cleared (0..5), stars (0..15), need (yıldız eşiği) } */
+export function biomeProgress(b) {
+  const a = apexState();
+  let cleared = 0, stars = 0;
+  for (let k = 1; k <= STAGES_PER_BIOME; k++) { const id = b * STAGES_PER_BIOME + k; if (clearedIn(a, id)) cleared++; stars += starCount(Number(a.stageStars[String(id)]) || 0); }
+  return { open: biomeOpenIn(a, b), cleared, stars, need: BIOME_STAR_REQ[b] };
+}
 export function selectStage(id) {
   if (!stageUnlocked(id)) return false;
   apexState().stage = Number(id);
@@ -281,18 +388,85 @@ export function recordStageClear(id, { fuelFrac = 0, time = 999, flips = 0 } = {
   a.stageClears[k] = (a.stageClears[k] || 0) + 1;
   a.stageBest[k] = st.len;
   let unlocked = null;
-  if (st.id === a.stageMax && st.id < STAGE_COUNT) { a.stageMax = st.id + 1; unlocked = getStage(st.id + 1); }
-  if (unlocked) a.stage = unlocked.id;
+  if (st.id === a.stageMax && st.id < STAGE_COUNT) a.stageMax = st.id + 1;
+  if (st.id < STAGE_COUNT && first && stageOpenIn(a, st.id + 1)) unlocked = getStage(st.id + 1); // ilk bitirişte sıradaki etap
+  if (unlocked) { a.stage = unlocked.id; const bo = Array.isArray(a.biomesOpen) ? a.biomesOpen : [0]; if (unlocked.k === 1 && !bo.includes(unlocked.biome)) a.biomesOpen = [...bo, unlocked.biome].sort((x, y) => x - y); }
   const gold = (first ? st.gold : Math.round(st.gold * 0.25 / 10) * 10) + newStars * 50;
   return { mask, stars: starCount(mask), newStars, first, gold, unlocked };
 }
 /** Yakıt bidonu temel aralığı (m): araç deposu ve etaba göre ~145–195 m. */
 export function fuelGapM(fuelCap, stageId) {
   // v1.9.0: ileri etaplarda bidonlar daha seyrek (yakıt gerilimi), bant aynı: 145–195 m
-  return Math.max(145, Math.min(195, 145 + (fuelCap - 40) * 1.3 + (Number(stageId) - 1) * 11));
+  // v2.2.0: 40 etaba yayıldı (etap başına ~1.28 m)
+  return Math.max(145, Math.min(195, 145 + (fuelCap - 40) * 1.3 + ((Number(stageId) - 1) * 50) / 39));
 }
 
 /** v1.7.0: son Apex turunun sonucu ('finish' | 'crash' | 'flip' | 'fuel') — tur sonu ekranı ("↻ Tekrar Başla") için. */
 let lastOutcome = null;
 export const lastApexOutcome = () => lastOutcome;
 export function setLastApexOutcome(r) { lastOutcome = r; }
+
+/* ---------------- v2.2.0 Günün Etabı ----------------
+   Yerel tarih (YYYY-MM-DD) -> FNV-1a özeti. Gün içindeki ilk bakışta açık etaplar arasından etap + (kilitli araç varsa)
+   1 ücretsiz deneme aracı seçilir ve o gün için kayda sabitlenir (gün içinde ilerleme değişse de seçim değişmez).
+   Deneme aracı yalnız opts.vehicle olarak sürülür: kayıtlı a.vehicle / a.owned ASLA değişmez. Tamamlayınca bitirme
+   altını bir kez daha verilir (2x), gün başına tek sefer (daily.cleared). */
+export function localDateKey(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+export function dateHash(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+/** Saf seçim (test): verilen tarih + açık etap listesi + sahip olunan araçlar. */
+export function dailyChoice(date, openIds, owned) {
+  const h = dateHash('apex-daily|' + date);
+  const ids = openIds.length ? openIds : [1];
+  const locked = VEHICLE_IDS.filter((v) => !owned.includes(v));
+  const pool = locked.length ? locked : VEHICLE_IDS.filter((v) => owned.includes(v));
+  const vehicle = pool[(h >>> 7) % pool.length] || 'buggy';
+  return { stage: ids[h % ids.length], vehicle, trial: locked.length > 0 };
+}
+/** Bugünün etabı (ilk çağrıda kayda sabitlenir). */
+export function dailyInfo(date = localDateKey()) {
+  const a = apexState();
+  if (!a.daily || typeof a.daily !== 'object') a.daily = { date: '', trialUsed: false, cleared: false, stage: 0, vehicle: '' };
+  const dl = a.daily;
+  if (dl.date !== date || !dl.stage || !VEHICLE_IDS.includes(dl.vehicle)) {
+    const open = APEX_STAGES.filter((st) => stageOpenIn(a, st.id)).map((st) => st.id);
+    const c = dailyChoice(date, open, a.owned);
+    a.daily = { date, trialUsed: false, cleared: false, stage: c.stage, vehicle: c.vehicle };
+  }
+  const d = a.daily;
+  const trial = !a.owned.includes(d.vehicle); // sahip olunca (gün içinde satın alındıysa) deneme değil, kendi aracı
+  return { date: d.date, stage: getStage(d.stage), vehicle: getVehicle(d.vehicle), trial, trialUsed: d.trialUsed, cleared: d.cleared, canTrial: trial && !d.trialUsed };
+}
+/** Ücretsiz deneme hakkını harca (gün başına 1). Dönüş: sürülecek araç id'si veya null. */
+export function useDailyTrial(date = localDateKey()) {
+  const inf = dailyInfo(date);
+  if (!inf.canTrial) return null;
+  apexState().daily.trialUsed = true;
+  return inf.vehicle.id;
+}
+/** Günün Etabı bitti: ilk kez ise ek altın (= bitirme altını, toplam 2x). */
+export function claimDaily(stageId, gold, date = localDateKey()) {
+  const inf = dailyInfo(date);
+  if (inf.cleared || inf.stage.id !== Number(stageId)) return 0;
+  apexState().daily.cleared = true;
+  return Math.max(0, Math.round(Number(gold) || 0));
+}
+
+/* ---------------- v2.2.0 Sonsuz Mod ---------------- */
+export const ENDLESS_BIOME_M = 500;        // her ~500 m'de biyom değişir
+export const ENDLESS_KM_BONUS = 150;       // her 1000 m eşiğinde km x 150 altın (koşu başına eşik başına 1 kez)
+export const endlessBiomeAt = (m) => Math.floor(Math.max(0, m) / ENDLESS_BIOME_M) % BIOME_COUNT;
+export function recordEndless(distM) {
+  const a = apexState();
+  if (!a.endless || typeof a.endless !== 'object') a.endless = { best: 0, runs: 0, totalKm: 0 };
+  const e = a.endless, m = Math.max(0, Math.floor(Number(distM) || 0));
+  const rec = m > e.best;
+  e.best = Math.max(e.best, m); e.runs++; e.totalKm += Math.floor(m / 1000);
+  return { best: e.best, record: rec };
+}

@@ -561,7 +561,7 @@ export async function launchGame(mode, opts = {}) {
   AudioManager.setIntensity(0);
 
   document.getElementById('platformerExtras').classList.toggle('hidden', mode !== 'platformer');
-  document.getElementById('hudModeTitle').textContent = GAMES[mode].hudTitle(levelRun);
+  document.getElementById('hudModeTitle').textContent = GAMES[mode].hudTitle(levelRun, opts);
 
   resizeGameCanvas();
   fitGameViewport();

@@ -436,3 +436,30 @@ body.game-fs .fps-badge { top: calc(var(--hud-h, 40px) + 4px); }
 .gfx-fps input { width: 18px; height: 18px; accent-color: #00f5d4; }
 /* Oyun sırasında (tam ekran) DOM HUD: sabit katman, yeniden boyama tetikleyen geçiş yok */
 body.game-fs #viewGame > .game-hud { contain: layout paint; }
+/* ======================= v2.2.0 Apex: biyom sekmeleri + etap kartı + Günün Etabı / Sonsuz Mod =======================
+   Sekmeler yatay kayar (dar ekranda taşmaz), dokunma hedefi >= 44 px yükseklik; animasyon / filtre / gölge yok. */
+.biome-tabs { display: flex; gap: 5px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 2px 1px 4px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.biome-tabs::-webkit-scrollbar { display: none; }
+.biome-tab { flex: 0 0 auto; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 58px; min-height: 46px; padding: 3px 6px; border-radius: 12px;
+  background: rgba(15, 23, 42, .85); border: 1.5px solid rgba(255,255,255,.1); color: #e2e8f0; font-size: 9.5px; font-weight: 900; line-height: 1.1; touch-action: manipulation; }
+.biome-tab b { font-size: 16px; font-weight: 400; }
+.biome-tab em { font-style: normal; font-size: 8.5px; color: #a3e635; }
+.biome-tab.on { border-color: #a3e635; background: rgba(54, 83, 20, .55); }
+.biome-tab.locked { opacity: .55; }
+.biome-tab.locked em { color: #fde047; }
+.stage-chip { min-height: 46px; justify-content: center; touch-action: manipulation; }
+.stage-chip.final { border-color: rgba(250, 204, 21, .55); }
+.stage-chip.final.on { border-color: #facc15; background: rgba(113, 63, 18, .55); }
+.apex-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.mode-card { min-width: 0; padding: 6px 7px; border-radius: 12px; background: rgba(15, 23, 42, .85); border: 1.5px solid rgba(255,255,255,.1); }
+.mode-card.daily { border-color: rgba(250, 204, 21, .45); }
+.mode-card.endless { border-color: rgba(34, 211, 238, .45); }
+.mode-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 10.5px; font-weight: 900; color: #f8fafc; white-space: nowrap; }
+.mode-top em { font-style: normal; font-size: 9px; color: #fde047; overflow: hidden; text-overflow: ellipsis; }
+.mode-sub { margin-top: 2px; font-size: 9.5px; font-weight: 700; color: #cbd5e1; line-height: 1.3; overflow-wrap: anywhere; }
+.mode-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.mode-btn { flex: 1 1 auto; min-height: 32px; padding: 4px 6px; border-radius: 9px; background: rgba(51, 65, 85, .9); border: 1px solid rgba(255,255,255,.15); color: #f8fafc; font-size: 10px; font-weight: 900; white-space: nowrap; touch-action: manipulation; }
+.mode-btn.gold { background: linear-gradient(90deg, #fde047, #f59e0b); color: #1c1917; border-color: rgba(255,255,255,.5); }
+@media (max-width: 370px) { .apex-modes { grid-template-columns: 1fr; } }
+/* v2.2.0: uzun etap / mod başlığı tam ekran HUD'u ikinci satıra itmesin */
+body.game-fs #hudModeTitle { display: inline-block; max-width: 48vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }

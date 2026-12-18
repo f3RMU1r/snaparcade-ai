@@ -8,7 +8,8 @@ import { launchGame } from '../core/engine.js';
 import { saveState, state } from '../core/state.js';
 import {
   APEX_PAINTS, APEX_UPGRADES, APEX_UPG_MAX, VEHICLES, apexState, buyApexUpgrade, buyPaint, equipPaint, getVehicle, paintOwned, selectVehicle,
-  APEX_STAGES, getPaint, getStage, selectStage, setTestDrive, stageStars, stageUnlocked, starCount, tunedVehicle, unlockVehicle,
+  APEX_BIOMES, APEX_STAGES, STAGES_PER_BIOME, biomeOf, biomeProgress, dailyInfo, getPaint, getStage, selectStage, setTestDrive, stageStars, stageUnlocked,
+  starCount, tunedVehicle, unlockVehicle, useDailyTrial,
   upgCost, upgLevel, vehicleBars
 } from '../config/apex.js';
 import { coupons } from '../core/rewards.js';
@@ -102,8 +103,12 @@ export function renderGarage() {
     const tu = p && !paintOwned(p.id) && p.cost != null ? topupBtnHTML('paint', [p.id], p.cost) : '';
     pa.innerHTML = tu ? `<div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-300"><span>${p.icon} ${p.name}: 🪙 ${fmt(p.cost)}</span>${tu}</div>` : '';
   }
+  const gb = $('garageBiomes');
+  if (gb) gb.innerHTML = biomeTabsHTML();
   const gs = $('garageStages');
-  if (gs) gs.innerHTML = APEX_STAGES.map((st) => stageCardHTML(st, 'g')).join('');
+  if (gs) gs.innerHTML = biomeStages().map((st) => stageCardHTML(st, 'g')).join('');
+  const gm = $('garageModes');
+  if (gm) gm.innerHTML = modesHTML();
   const cs = getStage(a.stage);
   $('garageDriveBtn').textContent = `▶ Sür • ${cs.icon} Etap ${cs.id} • ${getVehicle(a.vehicle).name}`;
 }
@@ -167,29 +172,89 @@ export async function garageTestDrive(vid) {
   showToast(`🎬 Test sürüşü: ${getVehicle(vid).name} — 1 tur senin!`);
   launchGame('apex', { vehicle: vid, testDrive: true });
 }
-/* ---------------- v1.7.0 Etap seçimi (Garaj + Apex kartı) ---------------- */
+/* ---------------- v1.7.0 / v2.2.0 Etap seçimi (Garaj + Apex kartı) ----------------
+   8 biyom sekmesi (yatay kaydırılır, rahat dokunma hedefi) + seçili biyomun 5'li etap kartı + Günün Etabı + Sonsuz Mod. */
+let viewBiome = null; // görüntülenen biyom sekmesi (seçili etabın biyomu varsayılan)
+const curBiome = () => (viewBiome == null ? biomeOf(apexState().stage) : viewBiome);
+const biomeStages = () => APEX_STAGES.slice(curBiome() * STAGES_PER_BIOME, curBiome() * STAGES_PER_BIOME + STAGES_PER_BIOME);
 const starTxt = (id) => { const n = starCount(stageStars(id)); return '★'.repeat(n) + '☆'.repeat(3 - n); };
 function stageCardHTML(st, where) {
   const open = stageUnlocked(st.id), on = apexState().stage === st.id;
-  if (!open) return `<div class="stage-chip locked" data-stage="${st.id}" title="Önceki etabı bitir"><b>🔒</b><span>${st.id}</span></div>`;
+  const fin = st.final ? ' final' : '';
+  if (!open) return `<div class="stage-chip locked${fin}" data-stage="${st.id}" title="Önceki etabı bitir"><b>🔒</b><span>${st.id}</span>${st.final ? '<em>FİNAL</em>' : ''}</div>`;
   const best = Number(apexState().stageBest[String(st.id)]) || 0;
-  return `<button data-action="selectApexStage" data-args='[${st.id}]' data-stage="${st.id}" class="stage-chip ${on ? 'on' : ''}" title="${st.name} • ${st.len} m${best ? ` • en iyi ${best} m` : ''}">
-    <b>${st.icon}</b><span>${where === 'g' ? st.len + 'm' : st.id}</span><em>${starTxt(st.id)}</em></button>`;
+  return `<button data-action="selectApexStage" data-args='[${st.id}]' data-stage="${st.id}" class="stage-chip${fin} ${on ? 'on' : ''}" title="${st.name} • ${st.len} m${best ? ` • en iyi ${best} m` : ''}">
+    <b>${st.final ? '🏆' : st.icon}</b><span>${where === 'g' ? st.len + 'm' : st.id}</span><em>${starTxt(st.id)}</em></button>`;
 }
-/** Apex kartındaki 5 etap düğmesi (ui.updateTopHud çağırır). */
+function biomeTabsHTML() {
+  const cb = curBiome();
+  return APEX_BIOMES.map((B, b) => {
+    const pr = biomeProgress(b);
+    const sub = pr.open ? `${pr.cleared}/5` : pr.need ? `🔒 ${pr.need}★` : '🔒';
+    return `<button type="button" data-action="selectApexBiome" data-args='[${b}]' data-biome="${b}" class="biome-tab ${b === cb ? 'on' : ''} ${pr.open ? '' : 'locked'}" aria-pressed="${b === cb}" title="${B.name}: ${B.mechTxt}">
+      <b>${B.icon}</b><span>${B.name.split(/[ /&]/)[0]}</span><em>${sub}</em></button>`;
+  }).join('');
+}
+function modesHTML() {
+  const d = dailyInfo(), a = apexState();
+  const dv = d.vehicle, ds = d.stage;
+  const trialBtn = d.canTrial ? `<button data-action="playApexDaily" data-args='[true]' class="mode-btn gold">🎁 Ücretsiz Dene</button>` : '';
+  const ownBtn = `<button data-action="playApexDaily" data-args='[false]' class="mode-btn">▶ Kendi Aracınla</button>`;
+  return `<div class="apex-modes">
+    <div class="mode-card daily" data-mode="daily">
+      <div class="mode-top"><span>📅 Günün Etabı</span><em>${d.cleared ? '✅ 2x alındı' : '2x altın'}</em></div>
+      <div class="mode-sub">${ds.icon} ${ds.name} • ${ds.len} m${d.trial ? `<br>🎁 ${dv.emoji} ${dv.name}${d.trialUsed ? ' (deneme kullanıldı)' : ''}` : ''}</div>
+      <div class="mode-row">${trialBtn}${ownBtn}</div>
+    </div>
+    <div class="mode-card endless" data-mode="endless">
+      <div class="mode-top"><span>♾️ Sonsuz Mod</span><em>${a.endless?.best ? `🏆 ${fmt(a.endless.best)} m` : 'yeni'}</em></div>
+      <div class="mode-sub">Her 500 m yeni biyom • her km bonus altın</div>
+      <div class="mode-row"><button data-action="playApexEndless" class="mode-btn">▶ Başla</button></div>
+    </div>
+  </div>`;
+}
+/** Apex kartı: biyom sekmeleri + 5'li etap kartı + Günün Etabı / Sonsuz Mod (ui.updateTopHud çağırır). */
 export function renderApexStageChips() {
   const el = $('apexStages');
   if (!el) return;
   const cs = getStage(apexState().stage);
-  el.innerHTML = `<div class="flex items-center justify-between text-[10px] font-black text-slate-400 mb-1"><span>🗺️ ETAP</span><span class="text-lime-300">${cs.icon} ${cs.name} • ${cs.len} m</span></div>
-    <div class="grid grid-cols-5 gap-1.5">${APEX_STAGES.map((st) => stageCardHTML(st, 'c')).join('')}</div>`;
+  el.innerHTML = `<div class="biome-tabs" role="tablist" aria-label="Biyomlar">${biomeTabsHTML()}</div>
+    <div class="flex items-center justify-between text-[10px] font-black text-slate-400 mb-1 mt-1"><span>🗺️ ${APEX_BIOMES[curBiome()].name.toUpperCase()}</span><span class="text-lime-300 truncate ml-2">${cs.icon} ${cs.name} • ${cs.len} m</span></div>
+    <div class="grid grid-cols-5 gap-1.5">${biomeStages().map((st) => stageCardHTML(st, 'c')).join('')}</div>${modesHTML()}`;
+  el.querySelector('.biome-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+export function selectApexBiome(b) {
+  viewBiome = Math.max(0, Math.min(APEX_BIOMES.length - 1, Number(b) || 0));
+  AudioManager.sfx('click');
+  const pr = biomeProgress(viewBiome);
+  if (!pr.open) showToast(`🔒 ${APEX_BIOMES[viewBiome].name}: önceki biyomun finalini bitir${pr.need ? ` veya toplam ${pr.need} ★ topla` : ''}`);
+  renderApexStageChips();
+  if (!$('garageModal')?.classList.contains('hidden')) renderGarage();
 }
 export function selectApexStage(id) {
   if (!selectStage(id)) { AudioManager.sfx('hit'); showToast('🔒 Önce önceki etabı bitir'); return; }
   const st = getStage(id);
+  viewBiome = st.biome;
   AudioManager.sfx('click');
   showToast(`${st.icon} Etap ${st.id}: ${st.name} (${st.len} m) seçildi`);
   changed();
+}
+/** 📅 Günün Etabı: trial=true -> kilitli araçla günde 1 ücretsiz tur (kayıtlı araç değişmez). */
+export function playApexDaily(trial) {
+  const d = dailyInfo();
+  let vehicle;
+  if (trial) {
+    vehicle = useDailyTrial();
+    if (!vehicle) { AudioManager.sfx('hit'); showToast('🎁 Bugünkü ücretsiz deneme kullanıldı — kendi aracınla sürebilirsin'); return; }
+  }
+  saveState();
+  closeGarage();
+  launchGame('apex', vehicle ? { stage: d.stage.id, daily: true, vehicle, dailyTrial: true } : { stage: d.stage.id, daily: true });
+}
+/** ♾️ Sonsuz Mod */
+export function playApexEndless() {
+  closeGarage();
+  launchGame('apex', { endless: true });
 }
 /** Tur sonu "▶ Sonraki Etap" */
 export function playApexStage(id) {

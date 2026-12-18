@@ -451,6 +451,16 @@ export function buildRoad(STAGE, hash) {
       g.beginPath(); g.moveTo(0, 9); g.lineTo(14, 6); g.lineTo(26, 11); g.lineTo(44, 7); g.lineTo(60, 12); g.lineTo(78, 8); g.lineTo(96, 9);
       g.moveTo(26, 11); g.lineTo(30, 17); g.moveTo(60, 12); g.lineTo(58, 18); g.stroke();
       g.strokeStyle = 'rgba(253,224,71,0.8)'; g.lineWidth = 0.5; g.stroke();
+    } else if (key === 'swamp') { // yosunlu çamur
+      g.fillStyle = '#4d7c0f'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 40; i++) { g.fillStyle = i % 3 ? '#365314' : '#84cc16'; g.fillRect(hash(i * 1.9) * w, hash(i * 2.7) * h, 2, 1.5 + hash(i) * 2); }
+    } else if (key === 'site') { // kırık asfalt + çatlak
+      g.fillStyle = '#52525b'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(24,24,27,0.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(10, 2); g.lineTo(18, 9); g.lineTo(14, 16); g.moveTo(60, 3); g.lineTo(52, 11); g.stroke();
+      g.fillStyle = '#facc15'; g.fillRect(30, 8, 18, 2);
+    } else if (key === 'cave') { // döşeme taşı
+      g.fillStyle = '#a8a29e'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(41,37,36,0.5)'; g.lineWidth = 1; g.beginPath(); for (let x = 0; x <= w; x += 24) { g.moveTo(x, 0); g.lineTo(x, h); } g.moveTo(0, 9); g.lineTo(w, 9); g.stroke();
     } else { // moon: asfalt + şerit
       g.fillStyle = '#2b2f3a'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 40; i++) { g.fillStyle = i % 2 ? 'rgba(148,163,184,0.35)' : 'rgba(15,23,42,0.4)'; g.fillRect(hash(i * 1.3) * w, hash(i * 2.1) * h, 1.2, 1.2); }

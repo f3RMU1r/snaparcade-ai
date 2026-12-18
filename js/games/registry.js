@@ -92,11 +92,16 @@ export const GAMES = {
       playBtnId: 'apexPlayBtn', playArgs: '["apex"]',
       altAction: 'openGarage', altArgs: '[]', altLabel: '🔧 Garaj',
       scores: [{ id: 'hsApex', icon: '🏁', label: 'En uzak (m)' }],
-      stageUI: true // v1.7.0: 5 etap seçimi kartın üzerinde
+      stageUI: true // v1.7.0 etap seçimi; v2.2.0: 8 biyom sekmesi + 5'li etap kartı + Günün Etabı + Sonsuz Mod
     },
     create: createApexGame,
     mapTitle: '🏔️ Apex Climb',
-    hudTitle: () => { const st = getStage(apexState().stage); return getTestDrive() ? `🎬 Test Sürüşü • ${st.icon} Etap ${st.id} • ${getVehicle(getTestDrive()).name}` : `${st.icon} Etap ${st.id}: ${st.name}`; },
+    hudTitle: (_lr, o = {}) => {
+      if (o.endless) return '♾️ Sonsuz Mod';
+      const st = getStage(o.stage ?? apexState().stage);
+      if (o.daily) return `📅 ${st.icon} Etap ${st.id}${o.dailyTrial && o.vehicle ? ` • 🎁 ${getVehicle(o.vehicle).emoji}` : ''}`;
+      return getTestDrive() ? `🎬 Test Sürüşü • ${st.icon} Etap ${st.id} • ${getVehicle(getTestDrive()).name}` : `${st.icon} Etap ${st.id}: ${st.short}`;
+    },
     launchOpts: {},
     isLevelRun: () => false,
     hints: ['Sağ yarı: GAZ • Sol yarı: FREN — Havada: Gaz arkaya, Fren öne yatırır', '→ / D: Gaz • ← / A: Fren — Havada yatırarak takla at']

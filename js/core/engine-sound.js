@@ -155,7 +155,7 @@ export function createEngineSound(kind = 'buggy') {
 
 /** Tek atımlık sürüş efektleri — sfx veri yolundan (yumuşak low-pass), planlı stop ile (takılı kalmaz).
  *  Ses başına bekleme süresi: aynı efekt ~90 ms içinde üst üste çalmaz. */
-const FX_CD = { skid: 0.15, land: 0.12, default: 0.09 };
+const FX_CD = { skid: 0.15, land: 0.12, mud: 0.12, ice: 0.12, creak: 0.12, collapse: 0.1, default: 0.09 };
 const fxLast = Object.create(null);
 export function fx(name, opts = {}) {
   const bus = AudioManager.sfxBus();
@@ -199,6 +199,13 @@ export function fx(name, opts = {}) {
       tone('triangle', 440, 440, 0.32, 0.07, 0, 1400); tone('triangle', 554, 554, 0.32, 0.06, 0, 1400);
       [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, 0.22, 0.1, 0.38 + i * 0.09));
       break;
+    // v2.2.0 yüzey / köprü / süper yakıt (sfx veri yolu: yumuşak low-pass; ses başına bekleme FX_CD)
+    case 'mud': hiss(0.22, 'lowpass', 380, 0.12 * k); tone('sine', 90, 55, 0.18, 0.06 * k, 0, 400); break;              // çamur şapırtısı
+    case 'ice': hiss(0.18, 'bandpass', 2600, 0.035 * k, 0, 2.5); tone('sine', 1800, 1500, 0.12, 0.012 * k); break;       // buz kayması (kısık)
+    case 'creak': tone('triangle', 140, 95, 0.32, 0.07, 0, 700); tone('triangle', 180, 120, 0.22, 0.04, 0.12, 700); break; // köprü esnemesi
+    case 'collapse': hiss(0.3, 'lowpass', 600, 0.16); tone('sine', 95, 38, 0.35, 0.12, 0, 500); break;                 // tahta düşüşü
+    case 'superfuel': [64, 67, 71, 76].forEach((m, i) => { const f = 440 * Math.pow(2, (m - 69) / 12); tone('triangle', f, f * 1.02, 0.12, 0.085, i * 0.055, 2600); }); hiss(0.4, 'bandpass', 900, 0.05, 0.05, 1.2); break;
+    case 'ramp': hiss(0.22, 'bandpass', 800, 0.06, 0, 1); tone('sine', 220, 440, 0.2, 0.05); break;                      // rampadan kalkış
     default: fxCount--; fxLast[name] = undefined; return false;
   }
   return true;
