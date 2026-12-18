@@ -3,6 +3,7 @@
  */
 import { heroXpNeed } from '../config/difficulty.js';
 import { sanitizeAudioPrefs } from '../config/audio-prefs.js';
+import { sanitizeGfxPrefs } from '../config/gfx-quality.js';
 import { LEVEL_MODES, MAX_LEVEL, clampLevel } from '../config/worlds.js';
 import { ImageStore, idbReady, imgSyncChain, isQuotaError, makePlaceholderImg, persistedImgs, setIdbReady, syncImagesToIdb, warnStorage } from './storage.js';
 import { STARTER_SPRITES, drawStarterSprite } from '../studio/studio.js';
@@ -130,6 +131,8 @@ const finiteNum = (v, d = 0, min = -Infinity, max = Infinity) => {
 export function sanitizeState() {
   // v2.0.0 ses tercihleri (isteğe bağlı alan; şema 9 korunur): bozuk değerler güvenli aralığa çekilir
   state.audio = state.audio && typeof state.audio === 'object' ? sanitizeAudioPrefs(state.audio) : null;
+  // v2.1.0 grafik tercihleri (isteğe bağlı alan; şema 9 korunur): eski kayıtta yoksa Otomatik + FPS kapalı
+  state.gfx = sanitizeGfxPrefs(state.gfx);
   state.gold = Math.floor(finiteNum(state.gold, 150, 0, 1e9));
   state.rankXp = Math.floor(finiteNum(state.rankXp, 0, 0, 1e9));
   state.fusionsDone = Math.floor(finiteNum(state.fusionsDone, 0, 0, 1e6));

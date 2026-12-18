@@ -11,10 +11,22 @@
  */
 const TAU = Math.PI * 2;
 
-/** Sprite çözünürlüğü: DPR (≤ 2) x kamera yakınlaşma payı — bulanıklık olmadan, bellek sınırlı. */
-export function spriteScale() {
-  const d = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-  return Math.min(3, Math.max(1.5, d * 1.4));
+/** Sprite çözünürlüğü: DPR (≤ 2) x kamera yakınlaşma payı — bulanıklık olmadan, bellek sınırlı.
+ *  v2.1.0: dpr verilirse TUVALİN etkin DPR'ı esas alınır (cihaz 2.75x ama tuval 1.5x ise sprite 2.8x değil ~1.8x:
+ *  her karede aşırı küçültme / mipmap örneklemesi yok). Verilmezse eski davranış (cihaz DPR'ı). */
+export function spriteScale(dpr) {
+  const d = Math.min(2, Math.max(1, dpr || window.devicePixelRatio || 1));
+  return Math.min(3, Math.max(1.5, d * (dpr ? 1.2 : 1.4)));
+}
+/** Bir karonun ortalama rengi (kurulumda bir kez): desen yerine tek renk dolgu için. */
+export function avgColor(cv) {
+  try {
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 16) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    const h = (v) => Math.round(v / Math.max(1, n)).toString(16).padStart(2, '0');
+    return `#${h(r)}${h(g)}${h(b)}`;
+  } catch (e) { return '#555555'; }
 }
 function mk(w, h, k, paint) {
   const c = document.createElement('canvas');

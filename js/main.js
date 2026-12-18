@@ -5,6 +5,7 @@ import './core/polyfills.js'; // en önce: eski Safari roundRect yedeği
 import { closeAudioMixer } from './core/audio.js';
 import { AudioManager, selectJukeboxTrack, setEngineVolume, setMusicVolume, setSfxVolume, toggleAudioMixer, toggleMusicPlay, toggleReverbFx, toggleSfxPlay } from './core/audio-manager.js';
 import { initAudioUI, previewAudioLevel, setAudioLevel, setGameMusicMode, toggleAudioMute } from './ui/audio-ui.js';
+import { initGfxUI, setGfxQuality, setShowFps } from './ui/gfx-ui.js';
 import { exitActiveGame, launchGame, pauseGame, restartGame, resumeGame } from './core/engine.js';
 import { loadState, state } from './core/state.js';
 import { initBackButton } from './core/android.js';
@@ -27,6 +28,7 @@ window.onload = async function () {
   await loadState();
   AudioManager.syncFromState(); // v2.0.0: ses tercihleri kayıt şemasıyla (state.audio) eşitlenir
   initAudioUI();                // Ayarlar + duraklatma menüsü ses kontrolleri
+  initGfxUI();                  // v2.1.0: Grafik Kalitesi + FPS Göster (state.gfx)
   applyTheme(); // kuşanılan tema (CSS değişkenleri + oyun içi palet)
   state.cards.forEach((c) => getCardImage(c));
   switchTab('console');
@@ -96,6 +98,8 @@ const ACTIONS = {
   setEngineVolume,
   // v2.0.0 ses kontrolleri
   toggleAudioMute, setAudioLevel, previewAudioLevel, setGameMusicMode,
+  // v2.1.0 grafik
+  setGfxQuality, setShowFps,
   setStudioFilter,
   setStudioRole,
   smartRemoveBackground,

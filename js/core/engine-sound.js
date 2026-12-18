@@ -33,12 +33,15 @@ export const ENGINE_TONE = KINDS;     // test/rapor
 const GEAR_W = 0.34;
 export const gearCurve = (r) => 0.7 * r + 0.3 * ((r / GEAR_W) % 1);
 const gearOf = (r) => Math.floor(r / GEAR_W);
+/** v2.1.0: AudioParam güncelleme hızı tavanı (Hz). */
+export const PARAM_HZ = 25;
+const NO_OPTS = Object.freeze({});
 
 export function createEngineSound(kind = 'buggy') {
   const K = KINDS[kind] || KINDS.buggy;
   let n = null;               // { ctx, out, oscs[], ... } — yalnız çalarken
-  let lastLoad = 0, lastPop = 0, lastSkid = 0, lastT = 0, lastR = 0, steadyT = 0, gear = 0, shiftT = -9;
-  const dbg = { freq: 0, gain: 0, cutoff: 0, whistle: 0, starts: 0, stops: 0, pops: 0, gear: 0, steady: 0, shifts: 0 };
+  let lastLoad = 0, lastPop = 0, lastSkid = 0, lastT = 0, lastR = 0, steadyT = 0, gear = 0, shiftT = -9, lastParamMs = -1e9;
+  const dbg = { freq: 0, gain: 0, cutoff: 0, whistle: 0, starts: 0, stops: 0, pops: 0, gear: 0, steady: 0, shifts: 0, calls: 0, paramUpdates: 0 };
 
   function osc(ctx, type, f) {
     const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; return o;
@@ -76,7 +79,7 @@ export function createEngineSound(kind = 'buggy') {
     }
     for (const o of oscs) o.start(t);
     liveOsc += oscs.length; dbg.starts++;
-    lastT = t; steadyT = 0;
+    lastT = t; steadyT = 0; lastParamMs = -1e9;
     n = { ctx, out, master, filt, a, b, oscs, lfo, whistle, wg, wbp, det, nodes: [master, comp, filt, filt2, ga, gb, lfoGain, wg, wbp, gd] };
     return true;
   }
@@ -94,13 +97,23 @@ export function createEngineSound(kind = 'buggy') {
     n = null;
   }
 
-  /** Her karede: rpm 0..1, load 0..1 (gaz), skid (px/sn kayma), turbo. Motor kapandıysa / arka planda ise durur. */
-  function update(rpm, load, opts = {}) {
+  /** Her karede çağrılabilir: rpm 0..1, load 0..1 (gaz), skid (px/sn kayma), turbo. Motor kapandıysa / arka planda ise
+   *  durur. v2.1.0: AudioParam (frekans / kazanç / süzgeç) güncellemeleri en fazla PARAM_HZ (25 Hz) — setTargetAtTime
+   *  zaten yumuşattığı için duyulur fark yok; ses iş parçacığına giden olay kuyruğu 60-120 Hz yerine 25 Hz. */
+  function update(rpm, load, opts = NO_OPTS) {
+    dbg.calls++;
     if (!n) { if (opts.active === false || !start()) return; }
     else if (!AudioManager.engineBus()) { stop(); return; }   // Motor kısıldı / kapatıldı / arka plana geçildi
     const { ctx, master, filt, a, b } = n;
-    const t = ctx.currentTime, dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
+    const t = ctx.currentTime;
     const r = Math.max(0, Math.min(1.15, rpm));
+    // Olaylar her çağrıda (kaçmaz): gaz aniden kesilince egzoz patlaması (yüksek devir) + fren/kayma atımları (≤ 5/sn)
+    if (n.whistle && lastLoad > 0.6 && load < 0.1 && r > 0.55 && t - lastPop > 0.35) { lastPop = t; pop(); }
+    if (opts.skid > 140 && t - lastSkid > 0.2) { lastSkid = t; fx('skid', { k: Math.min(1, opts.skid / 400) }); }
+    const now = performance.now();
+    if (now - lastParamMs < 1000 / PARAM_HZ - 1) { lastLoad = load; return; } // AudioParam yazımı yok (≤ 25 Hz)
+    lastParamMs = now; dbg.paramUpdates++;
+    const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
     // vites hissi: perde vites içinde yükselir, vites değişiminde düşer + kısa kazanç rahatlaması
     const gNow = gearOf(Math.min(1, r));
     if (gNow !== gear) { if (gNow > gear) { shiftT = t; dbg.shifts++; } gear = gNow; }
@@ -125,11 +138,7 @@ export function createEngineSound(kind = 'buggy') {
       n.whistle.frequency.setTargetAtTime(900 + r * 1300, t, 0.12);
       n.wbp.frequency.setTargetAtTime(900 + r * 1300, t, 0.12);
       n.wg.gain.setTargetAtTime(wh, t, 0.15);
-      // Gaz aniden kesilince egzoz patlaması (yüksek devirde)
-      if (lastLoad > 0.6 && load < 0.1 && r > 0.55 && t - lastPop > 0.35) { lastPop = t; pop(); }
     }
-    // Fren/kayma sesi: kısa filtreli gürültü atımları (en fazla 5/sn)
-    if (opts.skid > 140 && t - lastSkid > 0.2) { lastSkid = t; fx('skid', { k: Math.min(1, opts.skid / 400) }); }
     lastLoad = load;
     dbg.freq = f; dbg.gain = gain; dbg.cutoff = cut; dbg.whistle = wh; dbg.gear = gear; dbg.steady = +steadyT.toFixed(2);
   }
