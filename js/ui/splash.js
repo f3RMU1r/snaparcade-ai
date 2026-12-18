@@ -1,5 +1,6 @@
 /* SnapArcade AI — ui/splash.js (v2.4.0)
- * ~2 sn açılış fragmanı (index.html'deki #splash; animasyon tamamen CSS: transform / opacity). Bu modül yalnızca
+ * ~2 sn açılış (index.html'deki #splash; v2.4.1: yalnız SnapArcade ismi + ışık geçişi + ince ilerleme çizgisi;
+ * animasyon tamamen CSS: transform / opacity). Bu modül yalnızca
  * zamanlamayı yönetir: 1.7 sn'de menü tıklanabilir (pointer-events kapalı), 2.0 sn'de katman gizlenir ve DOM'dan
  * çıkarılır, tüm zamanlayıcılar temizlenir. Dokun / tıkla / tuş -> anında atla. Yalnız soğuk açılışta: sayfa
  * yüklenişinde bir kez (oyundan menüye dönüş ya da arka plandan öne gelme sayfayı yeniden yüklemez; aynı oturumda
