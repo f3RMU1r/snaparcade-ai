@@ -469,3 +469,5 @@ body.game-fs #hudModeTitle { display: inline-block; max-width: 48vw; overflow: h
 @media (min-width: 900px) { .veh-strip > .g-card { flex-basis: 170px; } }
 /* v2.5.0 yerel ikon görselleri (emoji yerine; js/ui/icons.js). Metin boyuyla ölçeklenir, satır hizasında durur. */
 img.ico { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.24em; object-fit: contain; flex: none; pointer-events: none; user-select: none; -webkit-user-drag: none; image-rendering: auto; }
+/* v2.5.1: HUD sayaçları sabit genişlikli rakamlar (değer değişince satır kaymaz) + düzen hesabı kutuda kalır */
+#hudStat1, #hudStat2, #hudFps, #fpsBadge { font-variant-numeric: tabular-nums; contain: layout style; }

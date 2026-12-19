@@ -258,6 +258,40 @@ export function getIcon(id) {
   if (!im) { im = new Image(); im.decoding = 'async'; im.src = iconSrc(id); imgs.set(id, im); }
   return im.complete && im.naturalWidth > 0 ? im : null;
 }
+/* v2.5.1 İkon Damga Önbelleği: Android WebView her karede 96x96 WEBP'yi çözüp küçültmesin diye ikon, hedef cihaz
+   pikseli boyunda küçük bir tuvale BİR KEZ çizilir; sonraki kareler bu hazır damgayı 1:1 kopyalar. Anahtar: id ->
+   (tamsayı cihaz px -> tuval) iç içe Map (kare içi dize / nesne üretimi yok). */
+const stamps = new Map();
+let stampScale = 1, stampCount = 0;
+const STAMP_MAX = 360;
+/** Tuvalin cihaz ölçeği (dpr x letterbox); motor tuval boyutlandığında çağırır. */
+export function setIconStampScale(s) { if (s > 0 && Math.abs(s - stampScale) > 0.001) { stampScale = s; stamps.clear(); stampCount = 0; } }
+function stampOf(id, size) {
+  const r = size * stampScale, px = r > 16 ? Math.round(r / 2) * 2 : Math.max(4, Math.round(r)); // büyük boylar 2 px adımlı (daha az damga)
+  let m = stamps.get(id);
+  if (m) { const c = m.get(px); if (c) return c; }
+  const im = getIcon(id);
+  if (!im || typeof document === 'undefined') return im;
+  if (stampCount >= STAMP_MAX) { stamps.clear(); stampCount = 0; m = null; }
+  if (!m) { m = new Map(); stamps.set(id, m); }
+  const c = document.createElement('canvas');
+  c.width = px; c.height = px;
+  const cg = c.getContext('2d');
+  cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high'; // tek seferlik kaliteli küçültme
+  cg.drawImage(im, 0, 0, px, px);
+  m.set(px, c); stampCount++;
+  return c;
+}
+/** Sürüş öncesi ön-ısınma: verilen ikonları verilen CSS boylarında damgalar (yüklüyse). */
+export function prewarmIconStamps(ids, sizes) {
+  let n = 0;
+  for (const id of ids) for (const s of sizes) if (stampOf(id, s) && stamps.get(id)?.size) n++;
+  return n;
+}
+/** Hepsi yüklü ve çözülebilir mi (eşzamanlı; yükleme başlatır)? */
+export function iconsReady(ids) { let ok = true; for (const id of ids) if (!getIcon(id)) ok = false; return ok; }
+/** Teşhis / test. */
+export function iconStampStats() { return { stamps: stampCount, scale: stampScale }; }
 /** İkonları önceden yükler (oyun açılışı / mağaza); hepsi yüklenince çözülen Promise. */
 export function preloadIcons(ids) {
   return Promise.all(ids.map((id) => new Promise((res) => {
@@ -290,6 +324,12 @@ function segments(s) {
   if (last < s.length) sg.push({ t: s.slice(last), w: 0, f: '' });
   if (segCache.size > 600) segCache.clear();
   segCache.set(s, sg);
+  return sg;
+}
+/** v2.5.1 HUD: parça listesi + yapı anahtarı (ikon dizilişi; metin değişince DOM yapısı korunur). Önbellekli. */
+export function iconSegments(s) {
+  const sg = segments(s);
+  if (sg.k === undefined) sg.k = sg.map((p) => p.i || '\u00b7').join('|');
   return sg;
 }
 const fontPx = new Map();
@@ -330,14 +370,14 @@ export function drawText(g, s, x, y, stroke = false, maxW) {
   const iy = bl === 'middle' ? y - sz / 2 : bl === 'top' || bl === 'hanging' ? y - (sz - fs) / 2 : bl === 'bottom' || bl === 'ideographic' ? y - sz : y - fs * 0.92 - (sz - fs) / 2;
   g.textAlign = 'left';
   for (const p of sg) {
-    if (p.i) { const im = getIcon(p.i); if (im) g.drawImage(im, cx, iy, sz, sz); cx += sz + 1; }
+    if (p.i) { const im = stampOf(p.i, sz); if (im) g.drawImage(im, cx, iy, sz, sz); cx += sz + 1; }
     else { if (stroke) g.strokeText(p.t, cx, y); g.fillText(p.t, cx, y); cx += p.w; }
   }
   g.textAlign = al;
 }
 /** Tek ikon damgası (merkez x, y; boy px). */
 export function drawIcon(g, id, x, y, size) {
-  const im = getIcon(id);
+  const im = stampOf(id, size);
   if (im) g.drawImage(im, x - size / 2, y - size / 2, size, size);
   return !!im;
 }

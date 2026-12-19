@@ -38,7 +38,7 @@
  *   akrobasi rozetleri (HAVA SÜRESİ / ÖN-ARKA TAKLA / TEMİZ İNİŞ) + küçük altın bonusu.
  */
 import { AudioManager } from '../core/audio-manager.js';
-import { Gfx, activePointers, bindCanvasTouch, canvasCss, gfxLevel, keys, setHudText, uiInsets } from '../core/engine.js';
+import { Gfx, activePointers, bindCanvasTouch, canvasCss, gfxLevel, isMobileDevice, keys, setHudText, uiInsets } from '../core/engine.js';
 import { Juice } from '../core/juice.js';
 import { Run } from '../core/run.js';
 import { state } from '../core/state.js';
@@ -54,7 +54,7 @@ import {
 import { APEX_DIFF } from '../config/difficulty.js';
 import { SURF_ICE, SURF_MUD, SURF_SAND, createEndlessTerrain, createStageTerrain } from './apex-terrain.js';
 import { GHOST_HZ, createGhostRecorder, loadGhost, saveGhost } from '../core/apex-ghost.js';
-import { drawText, measureIconText } from '../ui/icons.js';
+import { drawText, iconIdsIn, measureIconText, prewarmIconStamps } from '../ui/icons.js';
 
 export const APEX_STEP = 1 / 60;
 /** v2.1.0 katman profili (yalnız test/teşhis; kapalıyken maliyet tek boolean kontrolü).
@@ -258,6 +258,10 @@ export function createApexGame(W, H, opts = {}) {
 
   /* ---------------- Yakıt bidonları (dinamik) ve altınlar ---------------- */
   const cans = [], coinsArr = [];
+  // v2.5.1 altın / bidon nesne havuzu: geride kalanlar budanınca serbest listeye döner, yeni doğanlar oradan alınır (GC yok)
+  const coinFree = [], canFree = [];
+  const takeCoin = (x, y, v) => { const o = coinFree.pop() || { x: 0, y: 0, v: 1, got: false }; o.x = x; o.y = y; o.v = v; o.got = false; return o; };
+  const takeCan = (x, y, m, sup) => { const o = canFree.pop() || { x: 0, y: 0, got: false, m: 0, sup: false }; o.x = x; o.y = y; o.got = false; o.m = m; o.sup = !!sup; return o; };
   const GAP = fuelGapM(V.fuel, STAGE.id);   // temel aralık (m)
   let lastCanM = 0, nextCanM = GAP, nextCoinX = START_X + 380, lastSuperM = 0;
   const gapFactor = (f) => (f < LOW_FUEL ? 0.78 : f > 0.7 ? 1.18 : 1);
@@ -277,7 +281,7 @@ export function createApexGame(W, H, opts = {}) {
       // v2.2.0 Süper Yakıt: nadir altın bidon (~%14, en az 350 m arayla) — depo %100 + kısa itiş
       const sup = nextCanM - lastSuperM > 350 && hash(nextCanM * 0.37 + 5.1) > 0.86;
       if (sup) lastSuperM = nextCanM;
-      cans.push({ x, y: groundY(x) - 26, got: false, m: nextCanM, sup });
+      cans.push(takeCan(x, groundY(x) - 26, nextCanM, sup));
       stats.cansSpawned++;
       lastCanM = nextCanM;
       nextCanM = lastCanM + GAP * gapFactor(fuel / V.fuel);
@@ -286,7 +290,7 @@ export function createApexGame(W, H, opts = {}) {
       const n = 4 + Math.floor(hash(nextCoinX * 0.13) * 3), big = hash(nextCoinX * 0.71) > 0.86;
       for (let i = 0; i < n; i++) {
         const x = nextCoinX + i * 30;
-        coinsArr.push({ x, y: groundY(x) - 40, v: big && i === Math.floor(n / 2) ? 5 : 1, got: false });
+        coinsArr.push(takeCoin(x, groundY(x) - 40, big && i === Math.floor(n / 2) ? 5 : 1));
       }
       nextCoinX += 700 + hash(nextCoinX) * 600;
     }
@@ -306,14 +310,21 @@ export function createApexGame(W, H, opts = {}) {
     return best === Infinity ? -1 : Math.max(1, best); // -1: bitişe kadar bidon yok
   }
 
+  // v2.5.1 etiket önbellekleri (çizimde şablon dize üretilmez)
+  const SIGN_LEFT = [200, 100], SIGN_TXT = ['200 m', '100 m'];
+  const FLAG_TXT = [];
+  const flagLabel = (m) => { const i = m / 50; return FLAG_TXT[i] || (FLAG_TXT[i] = String(m)); };
+  let bestTxtM = -1, bestTxt = '';
   /* ---------------- Parçacıklar (sabit havuz, dünya koordinatı) ---------------- */
   // kind: 0 toprak, 1 duman, 2 alev, 3 kıvılcım, 4 konfeti, 5 ortam (polen/toz/kar/köz/yıldız), 6 sıçrama tozu (genişleyen)
   const PMAX = 180;
   const parts = Array.from({ length: PMAX }, () => ({ on: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 3, kind: 0, col: '#fff', rot: 0 }));
   let pIdx = 0, ambLive = 0;
+  // v2.5.1: mobilde havuzun yalnız ilk 120 yuvası kullanılır (güncelleme + çizim döngüsü daralır; havuz boyu sabit kalır)
+  const PCAP = isMobileDevice() ? 120 : PMAX;
   const AMB_MAX = 40; // ortam parçacığı etkin üst sınırı (Yüksek); kalite oranıyla ölçeklenir
   function emit(kind, x, y, vx, vy, life, size, col) {
-    const p = parts[pIdx]; pIdx = (pIdx + 1) % PMAX;
+    const p = parts[pIdx]; pIdx = (pIdx + 1) % PCAP;
     p.on = true; p.kind = kind; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = p.max = life; p.size = size; p.col = col; p.rot = Math.random() * 6.28;
   }
   const CONF = ['#f43f5e', '#facc15', '#22d3ee', '#a3e635', '#f472b6', '#ffffff'];
@@ -712,8 +723,16 @@ export function createApexGame(W, H, opts = {}) {
         if (co.v > 1) { const sp = toScreen(co.x, co.y); Juice.text(sp.x, sp.y - 12, `+${co.v} {i:coin}`, { color: '#ffd166', size: 14 }); }
       }
     }
-    if (coinsArr.length > 80) { for (let i = coinsArr.length - 1; i >= 0; i--) if (coinsArr[i].x < body.x - W * 2) coinsArr.splice(i, 1); }
-    if (cans.length > 12) { for (let i = cans.length - 1; i >= 0; i--) if (cans[i].x < body.x - W * 2) cans.splice(i, 1); }
+    if (coinsArr.length > 80) { // yerinde sıkıştırma (splice yok), budananlar havuza
+      let j = 0;
+      for (let i = 0; i < coinsArr.length; i++) { const o = coinsArr[i]; if (o.x < body.x - W * 2) coinFree.push(o); else coinsArr[j++] = o; }
+      coinsArr.length = j;
+    }
+    if (cans.length > 12) {
+      let j = 0;
+      for (let i = 0; i < cans.length; i++) { const o = cans[i]; if (o.x < body.x - W * 2) canFree.push(o); else cans[j++] = o; }
+      cans.length = j;
+    }
     maxX = Math.max(maxX, Math.min(body.x, FINISH_X));
     const m = Math.floor(distM(maxX));
     if (m >= lastMilestone + 100 && m < STAGE.len) {
@@ -742,7 +761,7 @@ export function createApexGame(W, H, opts = {}) {
       emit(1, exx, exy, -c * 60 + (Math.random() - 0.5) * 20, -30 - Math.random() * 30, 0.7, 3.5, gasIn ? 'rgba(120,113,108,0.55)' : 'rgba(148,163,184,0.35)');
     }
     ambLive = 0;
-    for (let i = 0; i < PMAX; i++) {
+    for (let i = 0; i < PCAP; i++) {
       const p = parts[i];
       if (!p.on) continue;
       p.life -= dt;
@@ -933,15 +952,32 @@ export function createApexGame(W, H, opts = {}) {
   /* ---------------- Etap temalı katmanlar (bir kez offscreen; etap değişince yeni oyun = yeni önbellek) ---------------- */
   /** v2.1.0: katman tuvalin etkin DPR'ında (k) üretilir -> karede 1:1, cihaz pikseline hizalı kopya (yeniden örnekleme
    *  / bikübik süzgeç yok). _w/_h: CSS boyutu. */
-  function mkLayer(w, h, paint, k = 1) {
+  function mkLayer(w, h, paint, k = 1, opaque = false) {
     const cv = document.createElement('canvas');
     const cw = Math.ceil(w), ch = Math.ceil(h);
     cv.width = Math.max(1, Math.round(cw * k)); cv.height = Math.max(1, Math.round(ch * k));
-    const g = cv.getContext('2d');
+    const g = cv.getContext('2d', opaque ? { alpha: false } : undefined); // v2.5.1: opak gökyüzü -> karıştırmasız kopya
     if (k !== 1) g.scale(cv.width / cw, cv.height / ch);
     paint(g, cw, ch);
-    cv._w = cw; cv._h = ch; cv._k = cv.width / cw;
+    cv._w = cw; cv._h = ch; cv._k = cv.width / cw; cv._top = 0; cv._full = ch;
     return cv;
+  }
+  /** v2.5.1: katmanın saydam üst bandı (CSS px) — 1/4 ölçekli ayrı bir tuvalde boyanıp taranır (asıl katman GPU'da kalır,
+   *  geri okunmaz). Parallax kopyası bu bandı atlar: her karede saydam piksel karıştırma yok. Katman başına bir kez. */
+  function layerTop(w, h, paint) {
+    try {
+      const s = 0.25, c = document.createElement('canvas');
+      c.width = Math.max(1, Math.ceil(w * s)); c.height = Math.max(1, Math.ceil(h * s));
+      const q = c.getContext('2d', { willReadFrequently: true });
+      q.scale(s, s); paint(q, w, h);
+      const d = q.getImageData(0, 0, c.width, c.height).data, cw = c.width, ch = c.height;
+      const rowAny = (y) => { for (let x = 0, i = y * cw * 4 + 3; x < cw; x++, i += 4) if (d[i]) return true; return false; };
+      const rowFull = (y) => { for (let x = 0, i = y * cw * 4 + 3; x < cw; x++, i += 4) if (d[i] < 255) return false; return true; };
+      let t = 0; while (t < ch && !rowAny(t)) t++;
+      let f = ch - 1; while (f >= 0 && rowFull(f)) f--;
+      // top: saydam üst bant (8 px pay); full: bu satırdan aşağısı tamamen opak (8 px pay) -> arkasındaki katman çizilmez
+      return { top: Math.max(0, t / s - 8), full: f >= ch - 1 ? h : Math.min(h, (f + 1) / s + 8) };
+    } catch (e) { return { top: 0, full: h }; }
   }
   const farW = Math.max(640, W * 2), farH = Math.round(H * 0.42);
   const paintFar = (g, w, h) => {
@@ -1059,8 +1095,9 @@ export function createApexGame(W, H, opts = {}) {
   const paintStars = (g, w, h) => {
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${0.25 + hash(i * 2.2) * 0.6})`; const s = hash(i * 5.5) < 0.12 ? 2 : 1; g.fillRect(hash(i * 1.3) * w, hash(i * 3.1) * h, s, s); }
   };
-  let farLayer = null, midLayer = null, starLayer = null, skyLayer = null, layerK = 0;
+  let farLayer = null, midLayer = null, skyLayer = null, layerK = 0, farTop = null, midTop = null;
   // v2.2.0: gökyüzü degradesi de tuval DPR'ında bir kez önbelleğe (karede degrade dolgu yerine 1:1 hizalı kopya)
+  const paintSkyStars = (g, w, h) => { paintSky(g, w, h); paintStars(g, w, Math.round(H * 0.6)); };
   const paintSky = (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, STAGE.sky[0]); q.addColorStop(0.55, STAGE.sky[1]); q.addColorStop(1, STAGE.sky[2]); g.fillStyle = q; g.fillRect(0, 0, w, h); };
   /** Parallax katmanları + araç sprite'ları tuval DPR'ı değişince (otomatik kalite kademesi) yeniden üretilir. */
   function ensureLayers() {
@@ -1068,9 +1105,13 @@ export function createApexGame(W, H, opts = {}) {
     if (Math.abs(layerK - k) < 0.01 && farLayer) return;
     layerK = k;
     farLayer = mkLayer(farW, farH, paintFar, k);
-    skyLayer = mkLayer(W, H, paintSky, k);
+    if (!farTop) farTop = layerTop(farW, farH, paintFar);
+    farLayer._top = farTop.top; farLayer._full = farTop.full;
+    // v2.5.1: yıldızlar gökyüzü katmanına bir kez gömülür (ekranın %60'ı kadar saydam ikinci kopya her karede karıştırılmaz)
+    skyLayer = mkLayer(W, H, STAGE.weather === 'stars' ? paintSkyStars : paintSky, k, true);
     midLayer = mkLayer(midW, midH, paintMid, k);
-    starLayer = STAGE.weather === 'stars' ? mkLayer(W, Math.round(H * 0.6), paintStars, k) : null;
+    if (!midTop) midTop = layerTop(midW, midH, paintMid);
+    midLayer._top = midTop.top; midLayer._full = midTop.full;
     const sk = spriteScale(k);
     if (!car || Math.abs(car._sk - sk) > 0.01) { car = buildCar(V, sk); car._sk = sk; wheelSpr = buildWheel(V, sk); }
     gaugeRpm = null; pedalKey = '';
@@ -1089,7 +1130,7 @@ export function createApexGame(W, H, opts = {}) {
     roadCol = { dirt: avgColor(road.dirt), rock: avgColor(road.rock), top: avgColor(road.top) };
     SKY_KEY = `apexsky|${STAGE.key}|${STAGE.tod || 1}|`;
     BEAM_KEY = `apexbeam|${V.id}|${STAGE.key === 'moon' || STAGE.key === 'volcano' || STAGE.key === 'cave' ? 1 : 0.6}`;
-    layerK = 0; // parallax katmanları yeni biyomla
+    layerK = 0; farTop = midTop = null; // parallax katmanları yeni biyomla
   }
   const checker = mkLayer(24, 12, (g) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#0f172a' : '#f8fafc'; g.fillRect(i * 6, j * 6, 6, 6); } });
   let checkerPattern = null;
@@ -1104,7 +1145,7 @@ export function createApexGame(W, H, opts = {}) {
   function blit(g, img, x, y, maxY, minY = -1e9) {
     const vis = Math.min(img._h, maxY - y);
     if (vis <= 0) return;
-    const top = Math.max(0, Math.floor((minY - y) * img._k));       // v2.2.0: tünel tavanının üstü (kaya) kopyalanmaz
+    const top = Math.max(0, Math.floor(Math.max(minY - y, img._top) * img._k)); // v2.2.0 tünel tavanı + v2.5.1 saydam üst bant kopyalanmaz
     const sh = Math.min(img.height, Math.ceil(vis * img._k)) - top;
     if (sh <= 0) return;
     // hedef boyut = kaynak piksel / tuval DPR -> cihaz pikselinde tam 1:1 (yuvarlanmış katman ölçüsü yeniden örneklemeye yol açmaz)
@@ -1386,6 +1427,14 @@ export function createApexGame(W, H, opts = {}) {
     const b = Math.acos(Math.max(-1, Math.min(1, cosA))) * bendSign;
     DRV.ex = sx + Math.cos(a + b) * l1; DRV.ey = sy + Math.sin(a + b) * l1;
   }
+  // v2.5.1 sıfır kare içi çöp: kask degradesi anahtarı ve üreticisi araç başına bir kez (her karede şablon dize / kapanış yok)
+  const HELM_KEY = `apexhelm|${V.id}|${V.paint}`;
+  const HELM_R = HEAD_R + 1; // drawDriver içindeki kask yarıçapı (R) ile aynı
+  const mkHelmGrad = (cx) => {
+    const q = cx.createLinearGradient(0, -HELM_R, 0, HELM_R);
+    q.addColorStop(0, '#ffffff'); q.addColorStop(0.18, V.col.helmet); q.addColorStop(0.75, V.col.helmet); q.addColorStop(1, 'rgba(15,23,42,0.9)');
+    return q;
+  };
   function drawDriver(g, hx, hy, tilt, flash) {
     const { col } = V, G0 = car.geo;
     const hipX = G0.hip.x, hipY = G0.hip.y;
@@ -1425,11 +1474,7 @@ export function createApexGame(W, H, opts = {}) {
     g.beginPath(); g.moveTo(-R * 0.5, R * 0.75); g.quadraticCurveTo(-R - 4 - sp * 5, R * 0.85 + wav, -R - 9 - sp * 9, R * 0.55 + wav * 1.6); g.stroke();
     g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1; g.stroke();
     // kabuk + arka spoiler
-    g.fillStyle = flash ? '#ffffff' : Gfx.grad(g, `apexhelm|${V.id}|${V.paint}`, (cx) => {
-      const q = cx.createLinearGradient(0, -R, 0, R);
-      q.addColorStop(0, '#ffffff'); q.addColorStop(0.18, col.helmet); q.addColorStop(0.75, col.helmet); q.addColorStop(1, 'rgba(15,23,42,0.9)');
-      return q;
-    });
+    g.fillStyle = flash ? '#ffffff' : Gfx.grad(g, HELM_KEY, mkHelmGrad); // v2.5.1: anahtar + üretici kurulumda bir kez
     g.beginPath();
     g.moveTo(R * 0.95, R * 0.35);
     g.bezierCurveTo(R * 1.05, -R * 0.75, -R * 0.2, -R * 1.25, -R * 0.9, -R * 0.55);
@@ -1465,17 +1510,20 @@ export function createApexGame(W, H, opts = {}) {
     }
   }
   let BEAM_KEY = `apexbeam|${V.id}|${STAGE.key === 'moon' || STAGE.key === 'volcano' || STAGE.key === 'cave' ? 1 : 0.6}`;
+  let beamLx = 0, beamNight = 1;
+  const mkBeamGrad = (cx) => {
+    const q = cx.createLinearGradient(beamLx, 0, beamLx + 110, 0);
+    q.addColorStop(0, `rgba(254,249,195,${0.42 * beamNight})`); q.addColorStop(1, 'rgba(254,249,195,0)');
+    return q;
+  };
   /** Gövde-yerel dinamik katman: far huzmesi, stop lambası (frende parlar), egzoz alevi, altın boya pırıltısı. */
   function drawCarFx(g) {
     const { geo } = car;
     const L = geo.lamp, T = geo.tail;
     const night = STAGE.key === 'moon' || STAGE.key === 'volcano' || STAGE.key === 'cave' ? 1 : 0.6;
     if (gfxLevel().fx) { // Düşük kalitede büyük yarı saydam far huzmesi çizilmez (overdraw)
-      g.fillStyle = Gfx.grad(g, BEAM_KEY, (cx) => {
-        const q = cx.createLinearGradient(L.x, 0, L.x + 110, 0);
-        q.addColorStop(0, `rgba(254,249,195,${0.42 * night})`); q.addColorStop(1, 'rgba(254,249,195,0)');
-        return q;
-      });
+      beamLx = L.x; beamNight = night;
+      g.fillStyle = Gfx.grad(g, BEAM_KEY, mkBeamGrad); // v2.5.1: üretici bir kez (önbellek isabetinde çağrılmaz)
       g.beginPath(); g.moveTo(L.x + 1, L.y - 2); g.lineTo(L.x + 110, L.y - 16); g.lineTo(L.x + 110, L.y + 26); g.lineTo(L.x + 1, L.y + 2.5); g.closePath(); g.fill();
     }
     if (brakeIn && !crashing) {
@@ -1501,57 +1549,98 @@ export function createApexGame(W, H, opts = {}) {
   }
   /** Dekor (yalnız görünür hücreler): ağaç / kaktüs / karlı çam / bazalt kaya / neon lamba + vadide ahşap köprü. */
   const DECO_CELL = 260;
+  // v2.5.1 dekor toplu çizim: görünür öğeler önce sabit dizilere toplanır (karede tahsis yok), sonra RENK BAŞINA tek yol +
+  // tek dolgu / çizgi (eskiden öğe başına 2-6 ayrı beginPath/fill). Köprü / tümsek yerinde çizilir.
+  const DK_MAX = 24, DKX = new Float32Array(DK_MAX), DKY = new Float32Array(DK_MAX), DKS = new Float32Array(DK_MAX), DKH = new Float32Array(DK_MAX), DKC = new Int16Array(DK_MAX);
   function drawDecor(g, x0, x1) {
     const c0 = Math.floor((x0 - 80) / DECO_CELL), c1 = Math.floor((x1 + 80) / DECO_CELL);
+    let n = 0;
     for (let ci = c0; ci <= c1; ci++) {
       const hv = hash(ci * 1.37 + STAGE.id * 11.1);
       const x = ci * DECO_CELL + hash(ci * 2.71) * 140;
       if (x < FLAT + 60 || Math.abs(x - FINISH_X) < 320 || hv < 0.42) continue;
-      const y = groundY(x), s = 0.8 + hash(ci * 3.9) * 0.6;
       if (hv > 0.9) { bridge(g, x, STAGE.key === 'valley' || STAGE.key === 'canyon'); continue; }
       if (hv < 0.5) { bump(g, x); continue; }
-      if (STAGE.deco === 'tree') {
-        g.fillStyle = '#5b3412'; g.fillRect(x - 3 * s, y - 26 * s, 6 * s, 26 * s);
-        g.fillStyle = hv > 0.7 ? '#15803d' : '#16a34a'; g.beginPath(); g.arc(x, y - 34 * s, 16 * s, 0, Math.PI * 2); g.fill();
-        g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.arc(x - 5 * s, y - 39 * s, 6 * s, 0, Math.PI * 2); g.fill();
-      } else if (STAGE.deco === 'cactus') {
-        if (hv > 0.82) { g.fillStyle = '#a8643a'; g.beginPath(); g.moveTo(x - 22 * s, y + 2); g.lineTo(x - 14 * s, y - 20 * s); g.lineTo(x + 8 * s, y - 24 * s); g.lineTo(x + 24 * s, y + 2); g.closePath(); g.fill(); continue; } // kayalık
-        g.fillStyle = '#15803d';
+      if (n >= DK_MAX) break;
+      DKX[n] = x; DKY[n] = groundY(x); DKS[n] = 0.8 + hash(ci * 3.9) * 0.6; DKH[n] = hv; DKC[n] = ci; n++;
+    }
+    if (!n) return;
+    const D = STAGE.deco;
+    if (D === 'tree') {
+      g.fillStyle = '#5b3412'; for (let i = 0; i < n; i++) { const x = DKX[i], y = DKY[i], s = DKS[i]; g.fillRect(x - 3 * s, y - 26 * s, 6 * s, 26 * s); }
+      for (let pass = 0; pass < 2; pass++) { // iki yeşil tonu: renk başına tek yol
+        g.fillStyle = pass ? '#15803d' : '#16a34a'; g.beginPath();
+        for (let i = 0; i < n; i++) { if ((DKH[i] > 0.7) !== !!pass) continue; const x = DKX[i], y = DKY[i], s = DKS[i]; g.moveTo(x + 16 * s, y - 34 * s); g.arc(x, y - 34 * s, 16 * s, 0, Math.PI * 2); }
+        g.fill();
+      }
+      g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath();
+      for (let i = 0; i < n; i++) { const x = DKX[i], y = DKY[i], s = DKS[i]; g.moveTo(x + s, y - 39 * s); g.arc(x - 5 * s, y - 39 * s, 6 * s, 0, Math.PI * 2); }
+      g.fill();
+    } else if (D === 'cactus') {
+      g.fillStyle = '#a8643a'; g.beginPath();
+      for (let i = 0; i < n; i++) { if (DKH[i] <= 0.82) continue; const x = DKX[i], y = DKY[i], s = DKS[i]; g.moveTo(x - 22 * s, y + 2); g.lineTo(x - 14 * s, y - 20 * s); g.lineTo(x + 8 * s, y - 24 * s); g.lineTo(x + 24 * s, y + 2); g.closePath(); } // kum taşı
+      g.fill();
+      g.fillStyle = '#15803d';
+      for (let i = 0; i < n; i++) {
+        if (DKH[i] > 0.82) continue;
+        const x = DKX[i], y = DKY[i], s = DKS[i];
         g.fillRect(x - 4 * s, y - 40 * s, 8 * s, 40 * s);
         g.fillRect(x - 14 * s, y - 28 * s, 5 * s, 14 * s); g.fillRect(x - 14 * s, y - 17 * s, 12 * s, 5 * s);
         g.fillRect(x + 9 * s, y - 34 * s, 5 * s, 16 * s); g.fillRect(x + 2 * s, y - 22 * s, 12 * s, 5 * s);
-      } else if (STAGE.deco === 'pine') {
-        for (let k = 0; k < 3; k++) {
-          const ty = y - 14 * s - k * 13 * s, tw = (20 - k * 5) * s;
-          g.fillStyle = '#14532d'; g.beginPath(); g.moveTo(x, ty - 16 * s); g.lineTo(x + tw, ty); g.lineTo(x - tw, ty); g.closePath(); g.fill();
-          g.fillStyle = '#f8fafc'; g.beginPath(); g.moveTo(x, ty - 16 * s); g.lineTo(x + tw * 0.45, ty - 8 * s); g.lineTo(x - tw * 0.45, ty - 8 * s); g.closePath(); g.fill();
-        }
-        g.fillStyle = '#3f2a1d'; g.fillRect(x - 2.5 * s, y - 14 * s, 5 * s, 14 * s);
-      } else if (STAGE.deco === 'rock') {
-        g.fillStyle = '#1c1917'; g.beginPath(); g.moveTo(x - 18 * s, y + 2); g.lineTo(x - 10 * s, y - 26 * s); g.lineTo(x + 6 * s, y - 30 * s); g.lineTo(x + 18 * s, y + 2); g.closePath(); g.fill();
-        g.globalAlpha = 0.55 + 0.35 * Math.sin(t * 3 + ci); // lav parıltısı
-        g.strokeStyle = '#f97316'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6 * s, y - 20 * s); g.lineTo(x, y - 10 * s); g.lineTo(x - 3 * s, y); g.stroke();
-        g.globalAlpha = 1;
-      } else if (STAGE.deco === 'reed') {
-        g.strokeStyle = hv > 0.7 ? '#4d7c0f' : '#3f6212'; g.lineWidth = 2; g.beginPath();
-        for (let q = 0; q < 5; q++) { const qx = x + (q - 2) * 5 * s; g.moveTo(qx, y + 2); g.lineTo(qx + (q - 2) * 2, y - (18 + q * 4) * s); }
-        g.stroke(); g.fillStyle = '#78350f'; g.fillRect(x - 1.5, y - 30 * s, 3, 8 * s);
-      } else if (STAGE.deco === 'cone') {
-        if (hv > 0.75) { // beton bariyer
-          g.fillStyle = '#d6d3d1'; g.beginPath(); g.moveTo(x - 18 * s, y + 2); g.lineTo(x - 10 * s, y - 20 * s); g.lineTo(x + 10 * s, y - 20 * s); g.lineTo(x + 18 * s, y + 2); g.closePath(); g.fill();
-          g.fillStyle = '#ef4444'; g.fillRect(x - 12 * s, y - 14 * s, 24 * s, 4 * s);
-        } else { // trafik konisi
-          g.fillStyle = '#f97316'; g.beginPath(); g.moveTo(x - 9 * s, y + 1); g.lineTo(x, y - 24 * s); g.lineTo(x + 9 * s, y + 1); g.closePath(); g.fill();
-          g.fillStyle = '#f8fafc'; g.fillRect(x - 5 * s, y - 13 * s, 10 * s, 3.5 * s);
-        }
-      } else if (STAGE.deco === 'column') {
-        g.fillStyle = '#a8a29e'; g.fillRect(x - 7 * s, y - 46 * s * (0.6 + hv * 0.5), 14 * s, 46 * s * (0.6 + hv * 0.5));
-        g.fillStyle = '#d6d3d1'; g.fillRect(x - 10 * s, y - 50 * s * (0.6 + hv * 0.5), 20 * s, 5 * s);
-        g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(x + 2 * s, y - 46 * s * (0.6 + hv * 0.5), 5 * s, 46 * s * (0.6 + hv * 0.5));
-      } else if (STAGE.deco === 'lamp') {
-        g.fillStyle = '#334155'; g.fillRect(x - 2, y - 58, 4, 58); g.fillRect(x - 2, y - 58, 16, 3);
-        g.fillStyle = hv > 0.7 ? '#f0abfc' : '#67e8f9'; g.fillRect(x + 10, y - 56, 8, 4);
-        g.globalAlpha = 0.18; g.beginPath(); g.moveTo(x + 10, y - 52); g.lineTo(x + 30, y); g.lineTo(x - 2, y); g.closePath(); g.fill(); g.globalAlpha = 1;
+      }
+    } else if (D === 'pine') {
+      // katmanlar alttan üste (k = 0..2): her katmanda koyu gövde + kar şapkası; kat başına iki toplu dolgu
+      for (let k = 0; k < 3; k++) {
+        g.fillStyle = '#14532d'; g.beginPath();
+        for (let i = 0; i < n; i++) { const x = DKX[i], s = DKS[i], ty = DKY[i] - 14 * s - k * 13 * s, tw = (20 - k * 5) * s; g.moveTo(x, ty - 16 * s); g.lineTo(x + tw, ty); g.lineTo(x - tw, ty); g.closePath(); }
+        g.fill();
+        g.fillStyle = '#f8fafc'; g.beginPath();
+        for (let i = 0; i < n; i++) { const x = DKX[i], s = DKS[i], ty = DKY[i] - 14 * s - k * 13 * s, tw = (20 - k * 5) * s; g.moveTo(x, ty - 16 * s); g.lineTo(x + tw * 0.45, ty - 8 * s); g.lineTo(x - tw * 0.45, ty - 8 * s); g.closePath(); }
+        g.fill();
+      }
+      g.fillStyle = '#3f2a1d'; for (let i = 0; i < n; i++) { const s = DKS[i]; g.fillRect(DKX[i] - 2.5 * s, DKY[i] - 14 * s, 5 * s, 14 * s); }
+    } else if (D === 'rock') {
+      g.fillStyle = '#1c1917'; g.beginPath();
+      for (let i = 0; i < n; i++) { const x = DKX[i], y = DKY[i], s = DKS[i]; g.moveTo(x - 18 * s, y + 2); g.lineTo(x - 10 * s, y - 26 * s); g.lineTo(x + 6 * s, y - 30 * s); g.lineTo(x + 18 * s, y + 2); g.closePath(); }
+      g.fill();
+      g.strokeStyle = '#f97316'; g.lineWidth = 2;
+      for (let i = 0; i < n; i++) { // lav parıltısı: öğe başına ayrı saydamlık (faz farkı) korunur
+        const x = DKX[i], y = DKY[i], s = DKS[i];
+        g.globalAlpha = 0.55 + 0.35 * Math.sin(t * 3 + DKC[i]);
+        g.beginPath(); g.moveTo(x - 6 * s, y - 20 * s); g.lineTo(x, y - 10 * s); g.lineTo(x - 3 * s, y); g.stroke();
+      }
+      g.globalAlpha = 1;
+    } else if (D === 'reed') {
+      g.lineWidth = 2;
+      for (let pass = 0; pass < 2; pass++) {
+        g.strokeStyle = pass ? '#4d7c0f' : '#3f6212'; g.beginPath();
+        for (let i = 0; i < n; i++) { if ((DKH[i] > 0.7) !== !!pass) continue; const x = DKX[i], y = DKY[i], s = DKS[i]; for (let q = 0; q < 5; q++) { const qx = x + (q - 2) * 5 * s; g.moveTo(qx, y + 2); g.lineTo(qx + (q - 2) * 2, y - (18 + q * 4) * s); } }
+        g.stroke();
+      }
+      g.fillStyle = '#78350f'; for (let i = 0; i < n; i++) g.fillRect(DKX[i] - 1.5, DKY[i] - 30 * DKS[i], 3, 8 * DKS[i]);
+    } else if (D === 'cone') {
+      g.fillStyle = '#d6d3d1'; g.beginPath();
+      for (let i = 0; i < n; i++) { if (DKH[i] <= 0.75) continue; const x = DKX[i], y = DKY[i], s = DKS[i]; g.moveTo(x - 18 * s, y + 2); g.lineTo(x - 10 * s, y - 20 * s); g.lineTo(x + 10 * s, y - 20 * s); g.lineTo(x + 18 * s, y + 2); g.closePath(); } // beton bariyer
+      g.fill();
+      g.fillStyle = '#ef4444'; for (let i = 0; i < n; i++) { if (DKH[i] <= 0.75) continue; const s = DKS[i]; g.fillRect(DKX[i] - 12 * s, DKY[i] - 14 * s, 24 * s, 4 * s); }
+      g.fillStyle = '#f97316'; g.beginPath();
+      for (let i = 0; i < n; i++) { if (DKH[i] > 0.75) continue; const x = DKX[i], y = DKY[i], s = DKS[i]; g.moveTo(x - 9 * s, y + 1); g.lineTo(x, y - 24 * s); g.lineTo(x + 9 * s, y + 1); g.closePath(); } // trafik konisi
+      g.fill();
+      g.fillStyle = '#f8fafc'; for (let i = 0; i < n; i++) { if (DKH[i] > 0.75) continue; const s = DKS[i]; g.fillRect(DKX[i] - 5 * s, DKY[i] - 13 * s, 10 * s, 3.5 * s); }
+    } else if (D === 'column') {
+      g.fillStyle = '#a8a29e'; for (let i = 0; i < n; i++) { const s = DKS[i], k = 46 * s * (0.6 + DKH[i] * 0.5); g.fillRect(DKX[i] - 7 * s, DKY[i] - k, 14 * s, k); }
+      g.fillStyle = '#d6d3d1'; for (let i = 0; i < n; i++) { const s = DKS[i]; g.fillRect(DKX[i] - 10 * s, DKY[i] - 50 * s * (0.6 + DKH[i] * 0.5), 20 * s, 5 * s); }
+      g.fillStyle = 'rgba(0,0,0,0.2)'; for (let i = 0; i < n; i++) { const s = DKS[i], k = 46 * s * (0.6 + DKH[i] * 0.5); g.fillRect(DKX[i] + 2 * s, DKY[i] - k, 5 * s, k); }
+    } else if (D === 'lamp') {
+      g.fillStyle = '#334155'; for (let i = 0; i < n; i++) { const x = DKX[i], y = DKY[i]; g.fillRect(x - 2, y - 58, 4, 58); g.fillRect(x - 2, y - 58, 16, 3); }
+      for (let pass = 0; pass < 2; pass++) {
+        g.fillStyle = pass ? '#f0abfc' : '#67e8f9';
+        let any = false;
+        for (let i = 0; i < n; i++) { if ((DKH[i] > 0.7) !== !!pass) continue; any = true; g.fillRect(DKX[i] + 10, DKY[i] - 56, 8, 4); }
+        if (!any) continue;
+        g.globalAlpha = 0.18; g.beginPath(); // ışık konileri: renk başına tek yol
+        for (let i = 0; i < n; i++) { if ((DKH[i] > 0.7) !== !!pass) continue; const x = DKX[i], y = DKY[i]; g.moveTo(x + 10, y - 52); g.lineTo(x + 30, y); g.lineTo(x - 2, y); g.closePath(); }
+        g.fill(); g.globalAlpha = 1;
       }
     }
   }
@@ -1641,21 +1730,29 @@ export function createApexGame(W, H, opts = {}) {
     // 50 m bayrakları (bitişe yakın kalabalık olmasın)
     const m0 = Math.ceil(distM(x0) / 50) * 50;
     g.font = '900 12px Outfit, sans-serif';
-    for (let m = Math.max(50, m0); START_X + m * PX_PER_M < x1 && m < STAGE.len - 220; m += 50) {
-      const fx = START_X + m * PX_PER_M, fy = groundY(fx);
-      g.strokeStyle = '#e2e8f0'; g.lineWidth = 2; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx, fy - 46); g.stroke();
-      g.fillStyle = m % 100 ? '#f8fafc' : '#ef4444'; g.fillRect(fx, fy - 46, 22, 13);
-      g.fillStyle = '#0f172a'; drawText(g, `${m}`, fx + 11, fy - 36);
+    // v2.5.1 toplu: direkler tek yol + tek çizgi, bayraklar renk başına, etiketler en son (bayrak başına 3 ayrı çağrı yerine)
+    const mA = Math.max(50, m0), mLim = Math.min((x1 - START_X) / PX_PER_M, STAGE.len - 220);
+    if (mA < mLim) {
+      g.strokeStyle = '#e2e8f0'; g.lineWidth = 2; g.beginPath();
+      for (let m = mA; m < mLim; m += 50) { const fx = START_X + m * PX_PER_M, fy = groundY(fx); g.moveTo(fx, fy); g.lineTo(fx, fy - 46); }
+      g.stroke();
+      for (let red = 0; red < 2; red++) {
+        g.fillStyle = red ? '#ef4444' : '#f8fafc';
+        for (let m = mA; m < mLim; m += 50) { if ((m % 100 === 0) !== !!red) continue; const fx = START_X + m * PX_PER_M; g.fillRect(fx, groundY(fx) - 46, 22, 13); }
+      }
+      g.fillStyle = '#0f172a';
+      for (let m = mA; m < mLim; m += 50) { const fx = START_X + m * PX_PER_M; drawText(g, flagLabel(m), fx + 11, groundY(fx) - 36); }
     }
     // Son 200 m / 100 m yol tabelaları
-    for (const left of [200, 100]) {
+    for (let si = 0; si < 2; si++) {
+      const left = SIGN_LEFT[si];
       const sx = START_X + (STAGE.len - left) * PX_PER_M;
       if (sx < x0 - 60 || sx > x1 + 60) continue;
       const sy = groundY(sx);
       g.fillStyle = '#475569'; g.fillRect(sx - 2, sy - 62, 4, 62);
       g.fillStyle = left === 100 ? '#f59e0b' : '#facc15'; Gfx.rrect(g, sx - 26, sy - 86, 52, 26, 5); g.fill();
       g.strokeStyle = '#0f172a'; g.lineWidth = 2; g.stroke();
-      g.fillStyle = '#0f172a'; g.font = '900 13px Outfit, sans-serif'; drawText(g, `${left} m`, sx, sy - 68);
+      g.fillStyle = '#0f172a'; g.font = '900 13px Outfit, sans-serif'; drawText(g, SIGN_TXT[si], sx, sy - 68);
     }
     // En iyi mesafe bayrağı (bu etap)
     if (stageBest > 30 && stageBest < STAGE.len) {
@@ -1664,7 +1761,8 @@ export function createApexGame(W, H, opts = {}) {
         const ry = groundY(rx);
         g.strokeStyle = '#facc15'; g.lineWidth = 3; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx, ry - 80); g.stroke();
         g.fillStyle = '#facc15'; g.beginPath(); g.moveTo(rx, ry - 80); g.lineTo(rx + 26, ry - 72); g.lineTo(rx, ry - 64); g.closePath(); g.fill();
-        g.font = '900 11px Outfit, sans-serif'; drawText(g, `{i:trophy} EN İYİ ${stageBest} m`, rx, ry - 88);
+        if (bestTxtM !== stageBest) { bestTxtM = stageBest; bestTxt = `{i:trophy} EN İYİ ${stageBest} m`; } // yalnız değişince
+        g.font = '900 11px Outfit, sans-serif'; drawText(g, bestTxt, rx, ry - 88);
       }
     }
     // Damalı bitiş kemeri (gantry)
@@ -1790,11 +1888,13 @@ export function createApexGame(W, H, opts = {}) {
     if (STAGE.weather === 'snow') {
       g.fillStyle = 'rgba(255,255,255,0.85)';
       const nS = gfxLevel().fx ? 55 : 20;
+      g.beginPath(); // v2.5.1: tüm kar taneleri tek yol + tek dolgu (55 ayrı fillRect yerine)
       for (let i = 0; i < nS; i++) {
         const sp = 30 + (i % 7) * 9, x = ((i * 97.3 + Math.sin(t * 0.8 + i) * 24 - t * 12 - rcx * 0.2) % (w + 20) + w + 20) % (w + 20) - 10;
         const y = ((i * 53.1 + t * sp) % (h + 20)) - 10, s = 1.5 + (i % 3);
-        g.fillRect(x, y, s, s);
+        g.rect(x, y, s, s);
       }
+      g.fill();
     } else if (STAGE.weather === 'embers') {
       const nE = gfxLevel().fx ? 36 : 14;
       for (let i = 0; i < nE; i++) {
@@ -1839,20 +1939,23 @@ export function createApexGame(W, H, opts = {}) {
       }
     }
     // 1) Gökyüzü (etap başına önbellekli degrade) + güneş/ay + yıldızlar
-    if (skyLayer && w <= skyLayer._w + 1 && h <= skyLayer._h + 1) blit(g, skyLayer, 0, 0, skyB, skyT);
+    // v2.5.1 örtülen piksel çizilmez: uzak dağ katmanının tamamen opak alt bandının arkasındaki gökyüzü / yıldız ve yakın
+    // katmanın opak bandının arkasındaki uzak dağ satırları kopyalanmaz (parallax kopyası saydam üst bandı da atlar)
+    const horizon = OY - (0 - rcy) * rcz * 0.15;
+    const farY = Math.min(h * 0.55, horizon - farH * 0.85), midY = Math.min(h * 0.68, horizon - midH * 0.55 + 30);
+    const skyMax = Math.min(skyB, farY + farLayer._full), farMax = Math.min(skyB, midY + midLayer._full);
+    if (skyLayer && w <= skyLayer._w + 1 && h <= skyLayer._h + 1) blit(g, skyLayer, 0, 0, skyMax, skyT);
     else { // ekran oyun ortasında büyüdüyse (döndürme) önbellekli degrade
       g.fillStyle = Gfx.grad(g, SKY_KEY + h, (cx) => { const q = cx.createLinearGradient(0, 0, 0, h); q.addColorStop(0, STAGE.sky[0]); q.addColorStop(0.55, STAGE.sky[1]); q.addColorStop(1, STAGE.sky[2]); return q; });
-      g.fillRect(0, skyT, w, skyB - skyT);
+      g.fillRect(0, skyT, w, skyMax - skyT);
     }
-    if (starLayer) blit(g, starLayer, 0, 0, skyB, skyT);
     if (skyT < h * 0.2) {
       g.fillStyle = STAGE.key === 'volcano' ? 'rgba(254,215,170,0.8)' : 'rgba(255,255,255,0.85)';
       g.beginPath(); g.arc(w * 0.8, h * 0.14 + uiInsets.top * 0.5, STAGE.key === 'moon' ? 24 : 18, 0, Math.PI * 2); g.fill();
     }
     // 2-3) Parallax katmanları (cihaz pikseline hizalı 1:1 kopya, zemin altı kırpılır)
-    const horizon = OY - (0 - rcy) * rcz * 0.15;
-    drawTiled(g, farLayer, rcx * 0.12, Math.min(h * 0.55, horizon - farH * 0.85), skyB, skyT);
-    drawTiled(g, midLayer, rcx * 0.38, Math.min(h * 0.68, horizon - midH * 0.55 + 30), skyB, skyT);
+    drawTiled(g, farLayer, rcx * 0.12, farY, farMax, skyT);
+    drawTiled(g, midLayer, rcx * 0.38, midY, skyB, skyT);
     prof('sky');
 
     // 4) Dünya
@@ -1926,7 +2029,7 @@ export function createApexGame(W, H, opts = {}) {
     }
     prof('marks');
     // parçacıklar (ortam + sıçrama + duman/alev/kıvılcım/konfeti)
-    for (let i = 0; i < PMAX; i++) {
+    for (let i = 0; i < PCAP; i++) {
       const p = parts[i];
       if (!p.on) continue;
       if (p.x < x0 - 40 || p.x > x1 + 40) continue;
@@ -2121,7 +2224,34 @@ export function createApexGame(W, H, opts = {}) {
       pedalKey = `${Math.round(w)}x${Math.round(h)}@${sc}`; pedalW = w; pedalH = h; pedalSc = sc;
       pedalSpr = [buildPedal('brake', w, h, sc), buildPedal('gas', w, h, sc)];
     }
+    // v2.5.1 durgun durum (bırakılmış / tam basılı) tek önbellekli kopya: plaka + menteşe + ölçekli sprite + ışık halkası her
+    // karede ayrı ayrı karıştırılmaz. Yalnız basma / bırakma geçişinde (~0.1 sn) canlı çizim.
     const pk = pedK[idx];
+    const st = on ? (pk > 0.985 ? 1 : -1) : (pk < 0.015 ? 0 : -1);
+    if (st >= 0) {
+      const fxOn = gfxLevel().fx ? 1 : 0;
+      if (pedalCompK !== sc || pedalCompW !== w || pedalCompH !== h || pedalCompFx !== fxOn) {
+        pedalCompK = sc; pedalCompW = w; pedalCompH = h; pedalCompFx = fxOn;
+        for (let i = 0; i < 4; i++) pedalComp[i] = buildPedalComp(i >> 1, i & 1, w, h, sc);
+      }
+      const c = pedalComp[idx * 2 + st];
+      g.drawImage(c, pxa(x - PED_PAD), pxa(y - PED_PAD), c.width / sc, c.height / sc);
+      return;
+    }
+    pedalLive(g, x, y, w, h, idx, col, on, pk);
+  }
+  const PED_PAD = 9, PED_COL = ['#ef4444', '#22c55e'];
+  const pedalComp = [null, null, null, null];
+  let pedalCompK = 0, pedalCompW = 0, pedalCompH = 0, pedalCompFx = -1;
+  function buildPedalComp(idx, st, w, h, sc) {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil((w + PED_PAD * 2) * sc); c.height = Math.ceil((h + PED_PAD * 2 + 6) * sc);
+    const q = c.getContext('2d');
+    q.scale(sc, sc);
+    pedalLive(q, PED_PAD, PED_PAD, w, h, idx, PED_COL[idx], st === 1, st);
+    return c;
+  }
+  function pedalLive(g, x, y, w, h, idx, col, on, pk) {
     // taban plakası + menteşe
     g.fillStyle = 'rgba(2,6,23,0.6)'; Gfx.rrect(g, x - 3, y + 6, w + 6, h, 16); g.fill();
     g.fillStyle = '#334155'; Gfx.rrect(g, x + w * 0.2, y + h - 3, w * 0.6, 8, 3); g.fill();
@@ -2174,8 +2304,20 @@ export function createApexGame(W, H, opts = {}) {
   /* ---------------- Oyun nesnesi ---------------- */
   let lastHudM = -1, lastHudC = -1;
   const ENG_IN = { turbo: false, skid: 0, speed: 0 }; // motor sesi girdisi (karede yeni nesne yok)
+  // v2.5.1 ön-ısınma: Apex tuvalinde çizilen ikonlar, kullanılan yazı boylarında (x1.18) hedef cihaz pikseline damgalanır
+  const APEX_ICONS = ['coin', 'star', 'shield', 'fuel-pump', 'trophy', 'chequered-flag', 'gi-turbo', 'gi-engine', 'gi-cage', 'gi-infinity', 'calendar',
+    'counterclockwise-arrows-button', 'sports-medal', 'military-helmet', 'upside-down-face'];
+  const APEX_ICON_SZ = [9, 10, 11, 12, 13, 16].map((px) => px * 1.18);
+  // Juice yazıları (+altın, kilometre, kafes, takla) 14-18 px x 1.35 -> 1 büyüme animasyonu: 14..24 px
+  const JUICE_ICONS = ['coin', 'sports-medal', 'chequered-flag', 'shield', 'counterclockwise-arrows-button', 'fuel-pump', 'trophy', 'calendar'];
+  const JUICE_ICON_SZ = [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24].map((px) => px * 1.18);
   const game = {
     ownParticles: true,
+    /** v2.5.1: motor ilk kareden önce çağırır (ardından bir kare çizer: sprite / katman / gösterge önbellekleri). */
+    prewarm() {
+      ensureLayers();
+      return prewarmIconStamps(APEX_ICONS.concat(iconIdsIn(STAGE_LBL)), APEX_ICON_SZ) + prewarmIconStamps(JUICE_ICONS, JUICE_ICON_SZ);
+    },
     perfAdaptive: true, // v2.1.0: Otomatik kalitede piksel bütçesi + kademeli DPR (engine)
     continueTitle: '', continueIcon: '',
     update(dt) {
@@ -2309,7 +2451,7 @@ export function createApexGame(W, H, opts = {}) {
     /** v2.1.0 performans durumu (test/teşhis). */
     __perf() {
       const lv = gfxLevel();
-      return { hudRefresh: HV.refresh, hudStrings: HV.strings, hudHz: HUD_HZ, ambLive, ambMax: Math.round(AMB_MAX * Math.max(0.05, lv.amb)), pmax: PMAX,
+      return { hudRefresh: HV.refresh, hudStrings: HV.strings, hudHz: HUD_HZ, ambLive, ambMax: Math.round(AMB_MAX * Math.max(0.05, lv.amb)), pmax: PMAX, pcap: PCAP,
         quality: lv.mode, fx: lv.fx, amb: lv.amb, smooth: lv.smooth, layerK, farPx: [farLayer.width, farLayer.height], carK: car._sk,
         texturedTerrain: !!lv.rich, richTerrain: !!lv.rich, patternTerrain: false /* v2.4.0: zengin arazi desensiz (tek geçiş) */, pedalKey, gaugeK: gaugeRpm ? gaugeRpm._k : 0 };
     },

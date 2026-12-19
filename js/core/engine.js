@@ -6,7 +6,7 @@ import { MAX_LEVEL, clampLevel, getBlueprint, isBossLevel } from '../config/worl
 import { isAudioMixerOpen } from './audio.js';
 import { AudioManager } from './audio-manager.js';
 import { Juice, tint } from './juice.js';
-import { AUTO_DPR_STEPS, AUTO_MOBILE_START, GFX_PROFILES, HIGH_DPR_STEPS, HIGH_HOLD_S, HIGH_MOBILE, HIGH_SLOW_MS, PIXEL_BUDGET, SLOW_FRAME_MS, SLOW_HOLD_S, budgetDpr, gfxPrefs } from '../config/gfx-quality.js';
+import { AUTO_DPR_STEPS, GFX_PROFILES, HIGH_DPR_STEPS, HIGH_HOLD_S, HIGH_MOBILE, HIGH_SLOW_MS, MOBILE_AUTO_STEPS, MOBILE_BALANCED, MOBILE_BUDGET, MOBILE_HIGH_STEPS, PIXEL_BUDGET_HIGH_GAMES, SLOW_FRAME_MS, SLOW_HOLD_S, budgetDpr, budgetDprFine, gfxPrefs } from '../config/gfx-quality.js';
 import { Run } from './run.js';
 import { newRound } from './ads.js';
 import { hideLoadoutBadge, showLoadoutBadge, startLoadout } from './loadout.js';
@@ -14,7 +14,7 @@ import { ensureStarterSprites, getActiveMap, state } from './state.js';
 import { getCardImage, whenImageReady } from './storage.js';
 import { GAMES, isLevelRun } from '../games/registry.js';
 import { hideChapterCard, renderPauseGamePicker, showChapterCard, switchTab } from '../ui/ui.js';
-import { hasIcons, iconizeHTML, preloadIcons } from '../ui/icons.js';
+import { hasIcons, iconImg, iconSegments, iconsReady, preloadIcons, setIconStampScale } from '../ui/icons.js';
 
 /* =========================================================================
    3. O(1) PRE-ALLOCATED 140-PARTICLE POOL (ZERO GC SPIKES)
@@ -265,6 +265,10 @@ let autoIdx = -1;          // Otomatik + perfAdaptive: AUTO_DPR_STEPS kademesi (
 let dprDrops = 0;          // bu oturumdaki otomatik düşüş sayısı (teşhis / test)
 let highIdx = -1;          // v2.4.0 Yüksek: HIGH_DPR_STEPS kademesi (-1 = belirlenecek; masaüstü 0, mobil 1)
 let highDrops = 0;         // Yüksek güvenlik ağı düşüş sayısı
+// v2.5.1 donmasız ölçek: autoIdx / highIdx = HEDEF kademe (performans koruması burayı değiştirir); *Live = tuvalde
+// UYGULANAN kademe. Live yalnız oyun açılışında (sonraki etap / yeniden başlatma) hedefe eşitlenir: sürüş ortasında
+// tuval yeniden boyutlanmaz, sprite / katman önbelleği yeniden üretilmez.
+let autoLive = -1, highLive = -1, capPending = 0, midRunResizes = 0, pendingDrops = 0, runFrames = 0;
 let perfWarm = 0;          // oyun başı ısınma süresi (sn) — bu sürede otomatik düşürme ölçümü yapılmaz
 export const PERF_WARMUP_S = 1;
 export function isMobileDevice() {
@@ -274,8 +278,16 @@ export function isMobileDevice() {
   } catch (e) { /* eski WebView */ }
   return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
 }
-function adaptiveOn() { return gfxPrefs.quality === 'auto' && !!currentGame?.perfAdaptive; }
-function autoStart() { return isMobileDevice() ? AUTO_MOBILE_START : 0; } // mobil: 1.5, masaüstü: 2
+// v2.5.1: açılış sırasında (oyun nesnesi kurulmadan) tuval doğru DPR'la bir kez boyutlansın diye mod ipucu
+let launchMode = '';
+const PERF_ADAPTIVE_MODES = new Set(['apex']);
+const isAdaptiveGame = () => (currentGame ? !!currentGame.perfAdaptive : PERF_ADAPTIVE_MODES.has(launchMode));
+function adaptiveOn() { return gfxPrefs.quality === 'auto' && isAdaptiveGame(); }
+function autoStart() { return 0; } // kademe tablosunun başı (mobil 1.15, masaüstü 2)
+/** v2.5.1: Apex mobilde ayrı (düşük) kademe tabloları. */
+const apexMobile = () => isMobileDevice() && isAdaptiveGame();
+const autoSteps = () => (isMobileDevice() ? MOBILE_AUTO_STEPS : AUTO_DPR_STEPS);
+const highSteps = () => (apexMobile() ? MOBILE_HIGH_STEPS : HIGH_DPR_STEPS);
 /** Etkin grafik profili (oyunlar her kare okuyabilir; tahsis yok). fx 0/1, amb 0..1, smooth: imageSmoothingQuality. */
 const LIVE_LVL = { mode: 'auto', fx: 1, amb: 1, smooth: 'high', step: 0, rich: 0 };
 export function gfxLevel() {
@@ -289,9 +301,14 @@ export function gfxLevel() {
   }
   LIVE_LVL.mode = 'auto';
   if (adaptiveOn()) {
-    const i = Math.max(0, autoIdx);
-    const v = AUTO_DPR_STEPS[i];
+    const i = Math.max(0, autoLive);
     LIVE_LVL.step = i;
+    if (isMobileDevice()) {
+      // v2.5.1 mobil: çözünürlük düşük ama efektler açık (far huzmesi); ortam parçacığı daraltılmış (%60 / %45)
+      LIVE_LVL.fx = 1; LIVE_LVL.amb = i === 0 ? 0.6 : 0.45; LIVE_LVL.smooth = 'low'; LIVE_LVL.rich = 0;
+      return LIVE_LVL;
+    }
+    const v = AUTO_DPR_STEPS[i];
     LIVE_LVL.fx = v <= 1 ? 0 : 1;
     LIVE_LVL.amb = v >= 2 ? 1 : v >= 1.5 ? 0.8 : v > 1 ? 0.6 : 0.25;
     LIVE_LVL.smooth = isMobileDevice() ? 'low' : 'high';
@@ -305,31 +322,64 @@ export function currentDpr(cssW = canvasCss.w, cssH = canvasCss.h) {
   const dev = window.devicePixelRatio || 1;
   const q = gfxPrefs.quality;
   if (q === 'high') {
-    if (highIdx < 0) highIdx = isMobileDevice() ? 1 : 0;
-    const d = Math.min(dev, HIGH_DPR_STEPS[highIdx]);
-    return isMobileDevice() ? budgetDpr(d, cssW, cssH, HIGH_MOBILE.budget) : d;
+    if (highIdx < 0) highIdx = apexMobile() ? 0 : isMobileDevice() ? 1 : 0;
+    if (highLive < 0) highLive = highIdx;
+    const st = highSteps(), d = Math.min(dev, st[Math.min(highLive, st.length - 1)]);
+    if (apexMobile()) return budgetDprFine(d, cssW, cssH, HIGH_MOBILE.budget);
+    return isMobileDevice() ? budgetDpr(d, cssW, cssH, PIXEL_BUDGET_HIGH_GAMES) : d; // diğer oyunlar: v2.4.0 Yüksek (1.75x)
   }
+  if (q === 'balanced' && apexMobile()) return budgetDprFine(Math.min(dev, MOBILE_BALANCED.dpr), cssW, cssH, MOBILE_BALANCED.budget);
   if (q !== 'auto') { const P = GFX_PROFILES[q]; return budgetDpr(Math.min(dev, P.dpr), cssW, cssH, P.budget); }
   if (adaptiveOn()) {
     if (autoIdx < 0) autoIdx = autoStart();
-    const d = Math.min(dev, AUTO_DPR_STEPS[autoIdx]);
-    return isMobileDevice() ? budgetDpr(d, cssW, cssH, PIXEL_BUDGET) : d;
+    if (autoLive < 0) autoLive = autoIdx;
+    const st = autoSteps(), d = Math.min(dev, st[Math.min(autoLive, st.length - 1)]);
+    return isMobileDevice() ? budgetDprFine(d, cssW, cssH, MOBILE_BUDGET) : d;
   }
   return Math.min(dev, dprCap);
 }
 export function dprInfo() {
   return { cap: dprCap, max: MAX_DPR, safe: SAFE_DPR, frameAvgMs: +(frameAvg * 1000).toFixed(2), slowT: +slowT.toFixed(2),
-    quality: gfxPrefs.quality, adaptive: adaptiveOn(), autoStep: autoIdx, autoDpr: autoIdx >= 0 ? AUTO_DPR_STEPS[autoIdx] : null, drops: dprDrops,
-    highStep: highIdx, highDpr: highIdx >= 0 ? HIGH_DPR_STEPS[highIdx] : null, highDrops,
+    quality: gfxPrefs.quality, adaptive: adaptiveOn(), autoStep: autoIdx, autoLive, autoDpr: autoIdx >= 0 ? autoSteps()[autoIdx] : null, drops: dprDrops,
+    highStep: highIdx, highLive, highDpr: highIdx >= 0 ? highSteps()[Math.min(highIdx, highSteps().length - 1)] : null, highDrops,
+    pendingDrops, midRunResizes,
     px: (gameCanvasEl ? gameCanvasEl.width * gameCanvasEl.height : 0), dpr: canvasCss.dpr };
 }
 export function __setDprCap(v) { dprCap = v; } // test kancası
-export function __setAutoStep(i) { autoIdx = i; slowT = 0; resizeGameCanvas(); } // test kancası
-export function __setHighStep(i) { highIdx = i; slowT = 0; resizeGameCanvas(); } // test kancası
+export function __setAutoStep(i) { autoIdx = autoLive = i; slowT = 0; resizeGameCanvas(); } // test kancası (hemen uygular)
+export function __setHighStep(i) { highIdx = highLive = i; slowT = 0; resizeGameCanvas(); } // test kancası (hemen uygular)
 /** Grafik kalitesi değişti (Ayarlar): ölçüm sıfırlanır, tuval yeni DPR ile yeniden boyutlanır (oyun sürer). */
 export function applyGfxQuality() {
-  autoIdx = -1; highIdx = -1; slowT = 0; frameAvg = 1 / 60;
-  if (currentGame) resizeGameCanvas();
+  autoIdx = -1; highIdx = -1; autoLive = -1; highLive = -1; slowT = 0; frameAvg = 1 / 60;
+  if (currentGame) resizeGameCanvas(); // kullanıcı Ayarlar'dan değiştirdi (duraklatma menüsü): bilinçli tek seferlik
+}
+/** Tek kare çizimi (ana döngü + v2.5.1 Apex ön-ısınma: ilk kareden önce bir kez -> sprite / katman / gösterge / ikon damgası). */
+function renderFrame(cv) {
+  const dpr = canvasCss.dpr;
+  // v2.1.0: opak tuval (alpha:false) — Android WebView sayfa birleştirmesinde (compositing) saydamlık karışımı yok.
+  // Tüm oyunlar her karede arka planı tam boyar; letterbox payı aşağıda koyu zeminle doldurulur.
+  const g = gameCtx || (gameCtx = cv.getContext('2d', { alpha: false }));
+  const ww = currentGame.worldW || canvasCss.w, wh = currentGame.worldH || canvasCss.h;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (gameView.ox > 0.5 || gameView.oy > 0.5) { g.fillStyle = '#070914'; g.fillRect(0, 0, cv.width, cv.height); }
+  // dpr (Retina) x letterbox ölçeği; fizik ve koordinatlar mantıksal pikselde kalır
+  g.setTransform(dpr * gameView.s, 0, 0, dpr * gameView.s, dpr * gameView.ox, dpr * gameView.oy);
+  const lvl = gfxLevel();
+  if (!g.imageSmoothingEnabled) g.imageSmoothingEnabled = true;
+  if (g.imageSmoothingQuality !== lvl.smooth) g.imageSmoothingQuality = lvl.smooth; // mobil: 'low' (bilinear; mipmap/bikübik yok)
+  g.save();
+  // Kırpma yalnız letterbox varken gerekir (dünya tuvali tam dolduruyorsa tuval kenarı zaten sınırdır)
+  if (gameView.ox > 0.5 || gameView.oy > 0.5) { g.beginPath(); g.rect(0, 0, ww, wh); g.clip(); }
+  const sx = Juice.shakeX, sy = Juice.shakeY;
+  if (sx || sy) g.translate(sx, sy); // mikro sarsıntı (azaltılmış hareket tercihinde 0)
+  currentGame.draw(g, ww, wh);
+  if (!currentGame.ownParticles) ParticlePool.draw(g);
+  Juice.draw(g);
+  if (sx || sy) g.translate(-sx, -sy);
+  Run.drawHud(g, ww);
+  if (activePointers.size) drawTouchRings(g);
+  g.restore();
+  g.setTransform(1, 0, 0, 1, 0, 0);
 }
 function trackFrame(dt) {
   frameAvg += (dt - frameAvg) * 0.05; // ~20 karelik üstel ortalama
@@ -338,12 +388,13 @@ function trackFrame(dt) {
     // Isınma: açılış kartı ve ilk ~1 sn (sprite/katman üretimi, JIT) sayılmaz.
     if (autoIdx < 0) return;
     if (perfWarm > 0 || (currentGame && currentGame.introT > 0)) { perfWarm -= dt; slowT = 0; frameAvg = 1 / 60; return; }
-    if (autoIdx < AUTO_DPR_STEPS.length - 1 && Math.min(window.devicePixelRatio || 1, AUTO_DPR_STEPS[autoIdx]) > 1) {
+    const AS = autoSteps();
+    if (autoIdx < AS.length - 1 && autoIdx === autoLive && Math.min(window.devicePixelRatio || 1, AS[autoIdx]) > 1) {
       slowT = frameAvg * 1000 > SLOW_FRAME_MS ? slowT + dt : Math.max(0, slowT - dt * 0.5);
       if (slowT > SLOW_HOLD_S) {
-        autoIdx++; slowT = 0; dprDrops++; frameAvg = 1 / 60;
-        resizeGameCanvas();
-        console.info(`[SnapArcade] Otomatik kalite: DPR ${AUTO_DPR_STEPS[autoIdx]} (ortalama kare > ${SLOW_FRAME_MS} ms)`);
+        // v2.5.1: sürüşte boyutlama YOK -> hedef kademe kaydedilir, sonraki etap / yeniden başlatmada uygulanır
+        autoIdx++; slowT = 0; dprDrops++; pendingDrops++; frameAvg = 1 / 60;
+        console.info(`[SnapArcade] Otomatik kalite: sonraki etapta DPR ${AS[autoIdx]} (ortalama kare > ${SLOW_FRAME_MS} ms)`);
       }
     }
     return;
@@ -352,12 +403,12 @@ function trackFrame(dt) {
     // v2.4.0 Yüksek güvenlik ağı: art arda yavaş kare -> yalnız çözünürlük bir kademe iner (efekt / dekor aynı kalır)
     if (highIdx < 0) return;
     if (perfWarm > 0 || (currentGame && currentGame.introT > 0)) { perfWarm -= dt; slowT = 0; frameAvg = 1 / 60; return; }
-    if (highIdx < HIGH_DPR_STEPS.length - 1 && Math.min(window.devicePixelRatio || 1, HIGH_DPR_STEPS[highIdx]) > HIGH_DPR_STEPS[HIGH_DPR_STEPS.length - 1]) {
+    const HS = highSteps();
+    if (highIdx < HS.length - 1 && highIdx === highLive && Math.min(window.devicePixelRatio || 1, HS[highIdx]) > HS[HS.length - 1]) {
       slowT = frameAvg * 1000 > HIGH_SLOW_MS ? slowT + dt : Math.max(0, slowT - dt * 0.5);
       if (slowT > HIGH_HOLD_S) {
-        highIdx++; slowT = 0; highDrops++; frameAvg = 1 / 60;
-        resizeGameCanvas();
-        console.info(`[SnapArcade] Yüksek kalite güvenlik ağı: DPR ${HIGH_DPR_STEPS[highIdx]} (ortalama kare > ${HIGH_SLOW_MS} ms)`);
+        highIdx++; slowT = 0; highDrops++; pendingDrops++; frameAvg = 1 / 60;
+        console.info(`[SnapArcade] Yüksek kalite güvenlik ağı: sonraki etapta DPR ${HS[highIdx]} (ortalama kare > ${HIGH_SLOW_MS} ms)`);
       }
     }
     return;
@@ -365,7 +416,7 @@ function trackFrame(dt) {
   if (gfxPrefs.quality !== 'auto') return; // kullanıcı sabit kalite seçti
   if (dprCap > SAFE_DPR && (window.devicePixelRatio || 1) > SAFE_DPR) {
     slowT = frameAvg > 0.019 ? slowT + dt : Math.max(0, slowT - dt);
-    if (slowT > 2) { dprCap = SAFE_DPR; slowT = 0; resizeGameCanvas(); console.info('[SnapArcade] DPR 1.5: cihaz 2x tamponda 60 FPS tutamadı'); }
+    if (slowT > 2 && !capPending) { capPending = SAFE_DPR; slowT = 0; pendingDrops++; console.info('[SnapArcade] DPR 1.5 sonraki oyunda: cihaz 2x tamponda 60 FPS tutamadı'); }
   }
 }
 export let canvasCss = { w: 320, h: 320, dpr: 1 };
@@ -405,6 +456,7 @@ export function updateGameView() {
   if (!currentGame || !currentGame.worldW) { gameView = { s: 1, ox: 0, oy: 0 }; return; }
   const s = Math.min(canvasCss.w / currentGame.worldW, canvasCss.h / currentGame.worldH);
   gameView = { s, ox: (canvasCss.w - currentGame.worldW * s) / 2, oy: (canvasCss.h - currentGame.worldH * s) / 2 };
+  setIconStampScale(canvasCss.dpr * s); // v2.5.1 ikon damgaları hedef cihaz pikselinde
 }
 // Ekrandaki bir dokunuşu oyun dünyası koordinatına çevirir. Yalnızca CSS pikseli kullanır,
 // dpr'den bağımsızdır: piksel tamponu ne kadar büyük olursa olsun sapan noktası kaymaz.
@@ -464,32 +516,9 @@ export function mainLoop(now) {
 
   const cv = gameCanvasEl || (gameCanvasEl = document.getElementById('gameCanvas'));
   // Ekran yoğunluğu değiştiyse (tarayıcı yakınlaştırma, ekran değiştirme) tamponu yeniden boyutla
-  if (Math.abs(currentDpr() - canvasCss.dpr) > 0.01) resizeGameCanvas();
-  const dpr = canvasCss.dpr;
-  // v2.1.0: opak tuval (alpha:false) — Android WebView sayfa birleştirmesinde (compositing) saydamlık karışımı yok.
-  // Tüm oyunlar her karede arka planı tam boyar; letterbox payı aşağıda koyu zeminle doldurulur.
-  const g = gameCtx || (gameCtx = cv.getContext('2d', { alpha: false }));
-  const ww = currentGame.worldW || canvasCss.w, wh = currentGame.worldH || canvasCss.h;
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  if (gameView.ox > 0.5 || gameView.oy > 0.5) { g.fillStyle = '#070914'; g.fillRect(0, 0, cv.width, cv.height); }
-  // dpr (Retina) x letterbox ölçeği; fizik ve koordinatlar mantıksal pikselde kalır
-  g.setTransform(dpr * gameView.s, 0, 0, dpr * gameView.s, dpr * gameView.ox, dpr * gameView.oy);
-  const lvl = gfxLevel();
-  if (!g.imageSmoothingEnabled) g.imageSmoothingEnabled = true;
-  if (g.imageSmoothingQuality !== lvl.smooth) g.imageSmoothingQuality = lvl.smooth; // mobil: 'low' (bilinear; mipmap/bikübik yok)
-  g.save();
-  // Kırpma yalnız letterbox varken gerekir (dünya tuvali tam dolduruyorsa tuval kenarı zaten sınırdır)
-  if (gameView.ox > 0.5 || gameView.oy > 0.5) { g.beginPath(); g.rect(0, 0, ww, wh); g.clip(); }
-  const sx = Juice.shakeX, sy = Juice.shakeY;
-  if (sx || sy) g.translate(sx, sy); // mikro sarsıntı (azaltılmış hareket tercihinde 0)
-  currentGame.draw(g, ww, wh);
-  if (!currentGame.ownParticles) ParticlePool.draw(g);
-  Juice.draw(g);
-  if (sx || sy) g.translate(-sx, -sy);
-  Run.drawHud(g, ww);
-  if (activePointers.size) drawTouchRings(g);
-  g.restore();
-  g.setTransform(1, 0, 0, 1, 0, 0);
+  runFrames++;
+  if (Math.abs(currentDpr() - canvasCss.dpr) > 0.01) { if (runFrames > 2) midRunResizes++; resizeGameCanvas(); }
+  renderFrame(cv);
 
   fpsFrames++;
   fpsTimer += frameDt;
@@ -516,7 +545,7 @@ export function mainLoop(now) {
 // HUD yazıları: öğe bir kez bulunur, DOM yalnızca değer DEĞİŞTİĞİNDE güncellenir (her karede yazım yok)
 const hudEls = new Map();
 /** v2.5.0 oyunların tuvalde çizdiği ikonlar (açılışta önyüklenir; geri kalanı ilk çizimde yüklenir). */
-const GAME_ICONS = ['coin', 'star', 'shield', 'fire', 'high-voltage', 'magnet', 'red-heart', 'bomb', 'trophy', 'crown', 'collision', 'sparkles', 'fuel-pump', 'gi-turbo', 'gi-infinity', 'calendar', 'straight-ruler', 'chequered-flag', 'alien-monster', 'skull', 'bullseye', 'stopwatch', 'warning', 'military-helmet', 'upside-down-face', 'snowflake', 'rainbow', 'rocket'];
+const GAME_ICONS = ['coin', 'star', 'shield', 'fire', 'high-voltage', 'magnet', 'red-heart', 'bomb', 'trophy', 'crown', 'collision', 'sparkles', 'fuel-pump', 'gi-turbo', 'gi-infinity', 'calendar', 'straight-ruler', 'chequered-flag', 'alien-monster', 'skull', 'bullseye', 'stopwatch', 'warning', 'military-helmet', 'upside-down-face', 'snowflake', 'rainbow', 'rocket', 'gi-engine', 'gi-cage', 'counterclockwise-arrows-button', 'sports-medal', 'clapper-board'];
 export function setHudText(id, text) {
   let el = hudEls.get(id);
   if (!el || !el.isConnected) { el = document.getElementById(id); if (!el) return; hudEls.set(id, el); }
@@ -524,8 +553,28 @@ export function setHudText(id, text) {
   // v2.5.0: son değer ayrı tutulur (ikonlu metinde textContent belirteçleri içermez); ikonlu metin önbellekli HTML ile
   if (el.__hudV === v) return;
   el.__hudV = v;
-  if (hasIcons(v)) el.innerHTML = iconizeHTML(v.replace(/&/g, '&amp;').replace(/</g, '&lt;'));
-  else el.textContent = v;
+  if (!hasIcons(v)) {
+    // v2.5.1: tek metin düğümü yerinde güncellenir (yeni düğüm / reflow zinciri yok)
+    const fc = el.firstChild;
+    if (el.__hudK === '' && fc && fc.nodeType === 3 && fc === el.lastChild) fc.nodeValue = v;
+    else { el.textContent = v; el.__hudK = ''; }
+    return;
+  }
+  // v2.5.1: ikon dizilişi aynıysa <img>'ler yeniden yaratılmaz, yalnız metin düğümleri değişir
+  const sg = iconSegments(v);
+  const tn = el.__hudT;
+  if (el.__hudK === sg.k && tn) {
+    let j = 0;
+    for (const p of sg) if (!p.i) { const n = tn[j++]; if (n.nodeValue !== p.t) n.nodeValue = p.t; }
+    return;
+  }
+  el.textContent = '';
+  const nodes = [];
+  for (const p of sg) {
+    if (p.i) el.insertAdjacentHTML('beforeend', iconImg(p.i));
+    else { const n = document.createTextNode(p.t); el.appendChild(n); nodes.push(n); }
+  }
+  el.__hudK = sg.k; el.__hudT = nodes;
 }
 /* ---- Duraklatma ----
    Döngü tamamen durur (rAF iptal: pil/ısı dostu), son kare ekranda kalır. v2.0.0: müzik yumuşakça susar (gain rampası),
@@ -586,6 +635,11 @@ export async function launchGame(mode, opts = {}) {
   startSubs.forEach((fn) => { try { fn(mode, opts); } catch (e) { console.warn('start hook', e); } });
   const myToken = ++launchToken;
   perfWarm = PERF_WARMUP_S;
+  // v2.5.1 bekleyen performans kademeleri YALNIZ burada (oyun / etap açılışı) uygulanır
+  // Apex mobil Yüksek kendi kademe tablosunu kullanır: uyarlanabilir <-> diğer oyun geçişinde Yüksek kademesi baştan
+  if (PERF_ADAPTIVE_MODES.has(launchMode) !== PERF_ADAPTIVE_MODES.has(mode)) highIdx = -1;
+  autoLive = autoIdx; highLive = highIdx; if (capPending) { dprCap = capPending; capPending = 0; }
+  launchMode = mode;
   preloadIcons(GAME_ICONS); // v2.5.0 oyun içi ikon damgaları (yerel, beklemeden)
   ensureStarterSprites(); // v2.4.0: açılışta ertelenen başlangıç kart görselleri (çoğu zaman zaten hazır: maliyet 0)
   AudioManager.unlock();
@@ -617,6 +671,11 @@ export async function launchGame(mode, opts = {}) {
     // Beklerken oyuncu çıktıysa veya başka bir oyun başladıysa vazgeç
     if (myToken !== launchToken || state.currentTab !== 'game' || state.lastMode !== mode) return;
   }
+  // v2.5.1 Apex: ikonlar (yerel WEBP) çözülmüş olsun ki ön-ısınma damgaları sürüşten ÖNCE üretilsin (en fazla 600 ms bekleme)
+  if (PERF_ADAPTIVE_MODES.has(mode) && !iconsReady(GAME_ICONS)) {
+    await Promise.race([preloadIcons(GAME_ICONS), new Promise((r) => setTimeout(r, 600))]);
+    if (myToken !== launchToken || state.currentTab !== 'game' || state.lastMode !== mode) return;
+  }
   // Oyunlar mantıksal (CSS) pikselde kurulur; piksel tamponu boyutu (dpr) fiziği etkilemez
   const LW = canvasCss.w, LH = canvasCss.h;
   // Ekipman bonusları + tur yöneticisi (tempo, ateş dalgası, kombo, güçlendirme, rekor) oyun kurulmadan önce hazır
@@ -637,6 +696,13 @@ export async function launchGame(mode, opts = {}) {
   showCtrlHint(mode, levelRun ? 1.3 : 0);
   showLoadoutBadge(loadout, mode);
   currentGame = game;
+  // v2.5.1: oyunun DPR'i (Apex mobil tabloları currentGame'e bağlı) İLK kareden önce bir kez; sürüşte bir daha değişmez
+  if (Math.abs(currentDpr() - canvasCss.dpr) > 0.01) resizeGameCanvas();
+  runFrames = 0;
+  updateGameView(); // ikon damga ölçeği (dpr x görünüm) ön-ısınmadan ÖNCE kesinleşsin
+  if (game.perfAdaptive) { // Apex: sürüş başlamadan tüm önbellekler (ilk 2 sn takılma yok)
+    try { if (game.prewarm) game.prewarm(); renderFrame(gameCanvasEl || (gameCanvasEl = document.getElementById('gameCanvas'))); } catch (e) { console.warn('prewarm', e); }
+  }
   updateGameView();
   launchSubs.forEach((fn) => { try { fn(mode, game, opts); } catch (e) { console.warn('launch hook', e); } });
 

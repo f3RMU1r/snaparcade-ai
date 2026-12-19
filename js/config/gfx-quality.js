@@ -7,10 +7,13 @@
  *    yeniden yüklenmeden 1.5 → 1.25 → 1.0 kademeli düşer. En alt kademede efektler "Düşük" düzeyine iner.
  *  - Düşük: DPR 1.0, ortam parçacıkları %25, far huzmesi / ekstra ışık / dekor efektleri kapalı.
  *  - Dengeli: DPR ≤ 1.5 + ~1.1 MP piksel bütçesi, ortam parçacıkları %60.
- *  - Yüksek (v2.4.0): masaüstünde DPR ≤ 2; mobilde DPR ≤ 1.75 + ~1.05 MP piksel bütçesi (eskiden sabit 2x: 393x851
+ *  - Yüksek (v2.4.0): masaüstünde DPR ≤ 2; mobilde DPR ≤ 1.75 (v2.5.1 Apex: 1.35) + ~1.05 MP piksel bütçesi (eskiden sabit 2x: 393x851
  *    ekranda 1.34 MP + her karede CanvasPattern arazi = Android WebView'de 10-15 FPS). Tüm efektler açık: %100 ortam
  *    parçacığı, far huzmesi, dekor, zengin arazi (Apex: tek geçiş, desen dolgusu yok). Güvenlik ağı: kare süresi art
  *    arda > 27 ms ise YALNIZ çözünürlük kademeli iner (1.75 → 1.5 → 1.25); görsel zenginlik ve dekor kapanmaz.
+ *  - v2.5.1 MOBİL (ayarsız 60 FPS): Otomatik + Dengeli Apex 1.15x / en fazla ~450.000 px, Yüksek 1.35x / ~620.000 px
+ *    (masaüstü değişmedi). Kademe düşüşü SÜRÜŞ ORTASINDA uygulanmaz: yeni ölçek kaydedilir, sonraki etap / yeniden
+ *    başlatmada devreye girer (tuval yeniden boyutlanması + önbellek üretimi = anlık donma).
  */
 export const GFX_MODES = ['auto', 'low', 'balanced', 'high'];
 export const GFX_LABELS = Object.freeze({ auto: 'Otomatik', low: 'Düşük', balanced: 'Dengeli', high: 'Yüksek' });
@@ -30,8 +33,15 @@ export const GFX_PROFILES = Object.freeze({
   high: Object.freeze({ dpr: 2, budget: Infinity, fx: 1, amb: 1, smooth: 'high', rich: 1 })
 });
 /** v2.4.0 Yüksek mod: mobil DPR tavanı / piksel bütçesi ve yalnız-çözünürlük güvenlik ağı kademeleri. */
-export const HIGH_MOBILE = Object.freeze({ dpr: 1.75, budget: 1050000, smooth: 'low' });
-export const HIGH_DPR_STEPS = Object.freeze([2, 1.75, 1.5, 1.25]); // masaüstü 0'dan (2x), mobil 1'den (1.75x) başlar
+export const HIGH_MOBILE = Object.freeze({ dpr: 1.35, budget: 620000, smooth: 'low' });
+export const HIGH_DPR_STEPS = Object.freeze([2, 1.75, 1.5, 1.25]); // masaüstü
+/** v2.5.1 mobil kademeler (Apex): Otomatik 1.15 -> 1.0, Yüksek 1.35 -> 1.25 -> 1.15; Dengeli sabit 1.15. */
+export const MOBILE_AUTO_STEPS = Object.freeze([1.15, 1.0]);
+export const MOBILE_HIGH_STEPS = Object.freeze([1.35, 1.25, 1.15]);
+export const MOBILE_BUDGET = 450000;
+/** Yüksek modda Apex dışındaki oyunların mobil piksel bütçesi (v2.4.0 değeri: 1.75x / ~1.05 MP). */
+export const PIXEL_BUDGET_HIGH_GAMES = 1050000;
+export const MOBILE_BALANCED = Object.freeze({ dpr: 1.15, budget: MOBILE_BUDGET });
 export const HIGH_SLOW_MS = 27;
 export const HIGH_HOLD_S = 1.5;
 export function sanitizeGfxPrefs(p) {
@@ -45,4 +55,10 @@ export function budgetDpr(dpr, cssW, cssH, budget) {
   if (!Number.isFinite(budget)) return dpr;
   const lim = Math.sqrt(budget / Math.max(1, cssW * cssH));
   return Math.max(1, Math.min(dpr, Math.floor(lim * 4) / 4));
+}
+/** v2.5.1 mobil Apex: aynı bütçe kuralı, 0.05 adımlı (1.15x / 1.35x gibi ara kademeler; en az 1). */
+export function budgetDprFine(dpr, cssW, cssH, budget) {
+  if (!Number.isFinite(budget)) return dpr;
+  const lim = Math.sqrt(budget / Math.max(1, cssW * cssH));
+  return Math.max(1, Math.min(dpr, Math.floor(lim * 20 + 1e-6) / 20));
 }

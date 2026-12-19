@@ -9,10 +9,10 @@ import { applyGfxQuality } from '../core/engine.js';
 import { saveState, state } from '../core/state.js';
 
 const HINT = {
-  auto: 'Cihaza göre ayarlanır; Apex Climb yavaşlarsa çözünürlük kendiliğinden düşer.',
+  auto: 'Cihaza göre ayarlanır; Apex Climb yavaşlarsa çözünürlük bir sonraki etapta kendiliğinden düşer (sürüşte donma yok).',
   low: 'En akıcı: düşük çözünürlük, az parçacık, ekstra ışık/dekor yok.',
   balanced: 'Akıcılık ve netlik dengesi.',
-  high: 'En zengin görüntü: tüm efektler + detaylı arazi. Telefonda en fazla 1.75x çözünürlük; kasarsa yalnız çözünürlük düşer, efektler kalır.'
+  high: 'En zengin görüntü: tüm efektler + detaylı arazi. Telefonda en fazla 1.35x çözünürlük; kasarsa yalnız çözünürlük (sonraki etapta) düşer, efektler kalır.'
 };
 function html() {
   return `<div class="gfx-ctl">

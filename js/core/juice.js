@@ -9,6 +9,8 @@
  */
 import { AudioManager } from './audio-manager.js';
 import { drawText } from '../ui/icons.js';
+const JFONT = [];
+const juiceFont = (px) => JFONT[px] || (JFONT[px] = `900 ${px}px Outfit, sans-serif`);
 
 const MAX_PARTS = 64;
 const MAX_TEXTS = 24;
@@ -159,7 +161,7 @@ export const Juice = (() => {
         const tx = texts[i];
         if (!tx.active) continue;
         g.globalAlpha = Math.min(1, tx.life / tx.max * 2.2);
-        g.font = `900 ${Math.round(tx.size * tx.scale)}px Outfit, sans-serif`;
+        g.font = juiceFont(Math.round(tx.size * tx.scale)); // v2.5.1 önbellekli font dizesi (karede şablon yok)
         g.lineWidth = 3; g.strokeStyle = 'rgba(7, 10, 22, 0.92)';
         g.fillStyle = tx.col; drawText(g, tx.str, tx.x, tx.y, true); // v2.5.0 ikonlu metin (kontur yalnız yazıya)
       }
