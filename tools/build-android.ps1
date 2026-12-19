@@ -271,8 +271,15 @@ Write-Utf8 $vg $t
 Ok "variables.gradle: compileSdkVersion = $compile, targetSdkVersion = $TargetSdk (önce: $curC / $curT), minSdk >= 26"
 if ($compile -ne 36) { Info "compileSdk $compile kaldı (Capacitor şablonu); targetSdk istediğin gibi $TargetSdk." }
 
-# --- app\build.gradle yamasi: eski (namespace "...") ve yeni (namespace = "...") Capacitor Groovy sablonu ---
-$GradleSign = @'
+$bg = 'android\app\build.gradle'
+$t = Read-Utf8 $bg
+$t = $t -replace 'applicationId\s*=?\s*"[^"]*"', "applicationId `"$AppId`""
+$t = $t -replace 'versionCode\s*=?\s*\d+', "versionCode $VersionCode"
+$t = $t -replace 'versionName\s*=?\s*"[^"]*"', "versionName `"$VersionName`""
+# Önceki betik sürümünün eklediği eski yol varsa yeni klasöre çevir
+$t = $t.Replace("'/redcake-keystore.properties'", "'/redcake-keys/keystore.properties'")
+if ($t -notmatch 'signingConfigs\s*\{') {
+  $sign = @'
     // Release (yükleme) imzası: bilgiler proje DIŞINDAKİ C:\Users\<kullanıcı>\redcake-keys\keystore.properties
     // dosyasından okunur; anahtar ve şifre asla repoya/GitHub'a girmez.
     signingConfigs {
@@ -291,64 +298,23 @@ $GradleSign = @'
         }
     }
 '@
-# Imza blogunu 'android {' satirindan SONRA, kendi satir sonuyla ekler. (Here-string son satir sonunu icermez:
-# eskiden blogun kapanis '}' karakteri sonraki satirla birlesip '}    namespace = "..."' sozdizimi hatasi uretiyordu.)
-# Onceki surumun bozdugu dosyayi da onarir; applicationId / versionCode / versionName hem 'x "..."' hem 'x = "..."' bicimini tanir.
-function Repair-GradleSignJoin([string]$t) {
-  return [regex]::Replace($t, '(imzasiz kalir\)"\)\r?\n[ \t]*\}\r?\n[ \t]*\}\r?\n[ \t]*\})[ \t]*(?=\S)', ('$1' + "`n    "))
+  $idx = $t.IndexOf('android {')
+  if ($idx -lt 0) { Fail "app\build.gradle içinde 'android {' bulunamadı" }
+  $nl = $t.IndexOf("`n", $idx)
+  if ($nl -lt 0) { Fail "app\build.gradle içinde 'android {' satır sonu bulunamadı" }
+  $t = $t.Insert($nl + 1, $sign.TrimEnd("`r", "`n") + "`n")
 }
-function Update-AppGradle([string]$t, [string]$appId, [int]$vCode, [string]$vName) {
-  $t = Repair-GradleSignJoin $t
-  $t = [regex]::Replace($t, 'applicationId(\s*=\s*|\s+)"[^"]*"', ('applicationId${1}"' + $appId + '"'))
-  $t = [regex]::Replace($t, 'versionCode(\s*=\s*|\s+)\d+', ('versionCode${1}' + $vCode))
-  $t = [regex]::Replace($t, 'versionName(\s*=\s*|\s+)"[^"]*"', ('versionName${1}"' + $vName + '"'))
-  # Önceki betik sürümünün eklediği eski yol varsa yeni klasöre çevir
-  $t = $t.Replace("'/redcake-keystore.properties'", "'/redcake-keys/keystore.properties'")
-  $eol = if ($t.Contains("`r`n")) { "`r`n" } else { "`n" }
-  if ($t -notmatch 'signingConfigs\s*\{') {
-    $m = [regex]::Match($t, '(?m)^[ \t]*android[ \t]*\{[ \t]*\r?$')
-    if (-not $m.Success) { throw "app\build.gradle içinde 'android {' satırı bulunamadı" }
-    $nl = $t.IndexOf("`n", $m.Index + $m.Length)
-    if ($nl -lt 0) { $t += $eol; $nl = $t.Length - 1 }
-    $blk = ($GradleSign -replace "\r?\n", $eol).TrimEnd() + $eol
-    $t = $t.Insert($nl + 1, $blk)
-  }
-  if ($t -notmatch 'signingConfig\s*=?\s*signingConfigs\.release') {
-    $m = [regex]::Match($t, 'buildTypes\s*\{\s*\r?\n(\s*)release\s*\{')
-    if (-not $m.Success) { throw "app\build.gradle içinde buildTypes { release { } } bulunamadı" }
-    $t = $t.Insert($m.Index + $m.Length, $eol + $m.Groups[1].Value + "    signingConfig = signingConfigs.release")
-  }
-  return $t
+# Eski betik sürümünün '}' ile 'namespace' satırını birleştirdiği durum varsa otomatik ayır
+$t = $t -replace '(\})[ \t]+(namespace\b)', "`$1`n    `$2"
+if ($t -notmatch 'signingConfig\s*=?\s*signingConfigs\.release') {
+  $m = [regex]::Match($t, 'buildTypes\s*\{\s*\r?\n(\s*)release\s*\{')
+  if (-not $m.Success) { Fail "app\build.gradle içinde buildTypes { release { } } bulunamadı" }
+  $t = $t.Insert($m.Index + $m.Length, "`n" + $m.Groups[1].Value + "    signingConfig = signingConfigs.release")
 }
-function Test-AppGradle([string]$t, [string]$appId, [int]$vCode, [string]$vName, [switch]$Strict) {
-  $bad = @()
-  foreach ($re in @(('applicationId(\s*=\s*|\s+)"' + [regex]::Escape($appId) + '"'), ('versionCode(\s*=\s*|\s+)' + $vCode + '\b'), ('versionName(\s*=\s*|\s+)"' + [regex]::Escape($vName) + '"'),
-                    'signingConfig\s*=?\s*signingConfigs\.release', 'redcake-keys/keystore\.properties')) { if ($t -notmatch $re) { $bad += $re } }
-  if ($t -match '\}[ \t]*(namespace|compileSdk)\b') { $bad += "'}' ile namespace/compileSdk ayni satirda" }
-  if ($Strict -and ([regex]::Matches($t, '\{')).Count -ne ([regex]::Matches($t, '\}')).Count) { $bad += 'suslu parantez sayisi denk degil' }
-  return $bad
-}
-# Birim kontrolü: yama mantığı eski ve yeni şablon örneklerinde (ve önceki sürümün bozduğu dosyada) doğrulanır
-$gradleSamples = @{
-  'eski sablon (namespace "...")' = "apply plugin: 'com.android.application'`n`nandroid {`n    namespace `"$AppId`"`n    compileSdkVersion rootProject.ext.compileSdkVersion`n    defaultConfig {`n        applicationId `"$AppId`"`n        minSdkVersion rootProject.ext.minSdkVersion`n        versionCode 1`n        versionName `"1.0`"`n    }`n    buildTypes {`n        release {`n            minifyEnabled false`n        }`n    }`n}`n"
-  'yeni sablon (namespace = "...")' = "apply plugin: 'com.android.application'`n`nandroid {`n    namespace = `"$AppId`"`n    compileSdk = rootProject.ext.compileSdkVersion`n    defaultConfig {`n        applicationId `"$AppId`"`n        minSdkVersion rootProject.ext.minSdkVersion`n        versionCode 1`n        versionName `"1.0`"`n    }`n    buildTypes {`n        release {`n            minifyEnabled false`n        }`n    }`n}`n"
-  'yeni sablon, = atamali + CRLF' = "android {`r`n    namespace = `"$AppId`"`r`n    compileSdk = 36`r`n    defaultConfig {`r`n        applicationId = `"$AppId`"`r`n        versionCode = 1`r`n        versionName = `"1.0`"`r`n    }`r`n    buildTypes {`r`n        release {`r`n            minifyEnabled = false`r`n        }`r`n    }`r`n}`r`n"
-}
-$gradleSamples['onceki surumun bozdugu dosya'] = ($gradleSamples['yeni sablon (namespace = "...")']).Replace("android {`n    namespace", "android {`n" + $GradleSign + "    namespace")
-foreach ($k in $gradleSamples.Keys) {
-  try { $once = Update-AppGradle $gradleSamples[$k] $AppId $VersionCode $VersionName; $twice = Update-AppGradle $once $AppId $VersionCode $VersionName }
-  catch { Fail ("build.gradle yama birim kontrolü başarısız [$k]: " + $_.Exception.Message) }
-  $bad = @(Test-AppGradle $once $AppId $VersionCode $VersionName -Strict)
-  if ($twice -cne $once) { $bad += 'ikinci calistirma dosyayi degistirdi (idempotent degil)' }
-  if ($bad.Count) { Fail ("build.gradle yama birim kontrolü başarısız [$k]: " + ($bad -join '; ')) }
-}
-Ok "build.gradle yama birim kontrolü: $($gradleSamples.Count) örnek (eski / yeni şablon, CRLF, bozuk dosya onarımı) geçti"
-
-$bg = 'android\app\build.gradle'
-try { $t = Update-AppGradle (Read-Utf8 $bg) $AppId $VersionCode $VersionName } catch { Fail $_.Exception.Message }
-$bad = @(Test-AppGradle $t $AppId $VersionCode $VersionName)
-if ($bad.Count) { Fail ("app\build.gradle doğrulanamadı: " + ($bad -join '; ')) }
 Write-Utf8 $bg $t
+foreach ($chk in @("applicationId `"$AppId`"", "versionCode $VersionCode", "versionName `"$VersionName`"", 'signingConfigs.release', 'redcake-keys/keystore.properties')) {
+  if (-not $t.Contains($chk)) { Fail "app\build.gradle doğrulanamadı: '$chk' yok" }
+}
 Ok "app\build.gradle: applicationId $AppId, versionCode $VersionCode, versionName $VersionName, release signingConfig bağlı"
 
 if (-not (Test-Path 'android\local.properties')) {

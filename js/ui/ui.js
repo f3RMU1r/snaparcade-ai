@@ -29,13 +29,16 @@ import { heroXpNeed, levelGold } from '../config/difficulty.js';
   const c = document.getElementById('bgStarfield');
   const g = c.getContext('2d');
   let W = 0, H = 0, stars = [];
+  const PAL = ['#ff5500', '#ffb703', '#38bdf8', '#cbd5e1'];
   const resize = () => {
     W = c.width = window.innerWidth;
     H = c.height = window.innerHeight;
-    stars = Array.from({ length: 48 }, () => ({
+    stars = Array.from({ length: 40 }, () => ({
       x: Math.random() * W, y: Math.random() * H,
-      r: Math.random() * 1.8 + 0.5, vy: Math.random() * 0.28 + 0.08,
-      col: ['#00f5d4', '#ff2e93', '#ffd166', '#ffffff'][Math.floor(Math.random() * 4)]
+      w: Math.random() * 1.8 + 0.9, h: Math.random() * 6 + 3,
+      vy: Math.random() * 0.34 + 0.12,
+      col: PAL[Math.floor(Math.random() * PAL.length)],
+      a: Math.random() * 0.45 + 0.25
     }));
   };
   window.addEventListener('resize', resize);
@@ -43,19 +46,27 @@ import { heroXpNeed, levelGold } from '../config/difficulty.js';
   function tick() {
     if ((typeof state === 'undefined' || state.currentTab !== 'game') && !document.hidden) {
       g.clearRect(0, 0, W, H);
-      // Subtle cyber horizon grid
-      g.strokeStyle = 'rgba(0, 245, 212, 0.045)';
+      // Kinetic Motorsport telemetri ufuk izgarasi (tek toplu cizim, hafif GPU)
+      g.strokeStyle = 'rgba(255, 85, 0, 0.055)';
       g.lineWidth = 1;
-      for (let y = H * 0.62; y < H; y += 34) {
-        g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+      g.beginPath();
+      const hy = Math.round(H * 0.64);
+      for (let y = hy; y < H; y += 36) { g.moveTo(0, y); g.lineTo(W, y); }
+      const cx = W * 0.5;
+      for (let k = -3; k <= 3; k++) {
+        g.moveTo(cx + k * (W * 0.09), hy);
+        g.lineTo(cx + k * (W * 0.28), H);
       }
+      g.stroke();
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
         s.y += s.vy;
-        if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+        if (s.y > H) { s.y = -s.h; s.x = Math.random() * W; }
+        g.globalAlpha = s.a;
         g.fillStyle = s.col;
-        g.beginPath(); g.arc(s.x, s.y, s.r, 0, Math.PI * 2); g.fill();
+        g.fillRect(s.x, s.y, s.w, s.h);
       }
+      g.globalAlpha = 1;
     }
     requestAnimationFrame(tick);
   }
@@ -142,10 +153,10 @@ export function renderLevelUI() {
     const btn = 'w-8 h-8 shrink-0 rounded-lg bg-slate-800 border border-white/15 text-base font-black leading-none text-slate-100 disabled:opacity-30 disabled:cursor-not-allowed';
     const w = worldOf(sel);
     slot.innerHTML = `
-      <button data-action="openLevelMap" data-args='["${m}"]' class="arcade-btn w-full mb-1.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r ${w.pal.head} text-white text-[11px] font-black">
+      <button data-action="openLevelMap" data-args='["${m}"]' class="km-world-bar arcade-btn w-full mb-1.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r ${w.pal.head} text-white text-[11px] font-black">
         <span class="truncate">${w.emoji} Dünya ${w.id}: ${w.name}</span><span class="shrink-0">{i:world-map} Bölüm Haritası</span>
       </button>
-      <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl text-xs">
+      <div class="km-lvl-box flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl text-xs">
         <div class="min-w-0">
           <div class="font-black text-white whitespace-nowrap">Seviye ${prog} / ${MAX_LEVEL}</div>
           <div class="text-[11px] font-bold text-amber-300 whitespace-nowrap">{i:star} ${stars}/${MAX_LEVEL * 3}</div>
@@ -177,24 +188,25 @@ export function renderGameCards() {
     const g = GAMES[id], c = g.card;
     const scores = c.scores.map((sc) => `<span class="card-chip" title="${sc.label}">${sc.icon} <span id="${sc.id}">0</span></span>`).join('');
     const alt = c.altArgs
-      ? `<button data-action="${c.altAction || 'launchGame'}" data-args='${c.altArgs}' class="arcade-btn btn-3d shrink-0 px-3.5 py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs">${c.altLabel}</button>`
+      ? `<button data-action="${c.altAction || 'launchGame'}" data-args='${c.altArgs}' class="km-alt-btn arcade-btn btn-3d shrink-0 px-3.5 py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs">${c.altLabel}</button>`
       : '';
     return `
-      <article class="game-card rounded-3xl overflow-hidden border ${c.ring} bg-slate-900/90 flex flex-col" data-game="${id}">
+      <article class="game-card km-card rounded-3xl overflow-hidden border ${c.ring} bg-slate-900/90 flex flex-col" data-game="${id}">
         <div class="card-art h-32 sm:h-36 bg-gradient-to-br ${c.art}">
-          <span class="card-emoji absolute right-4 bottom-1 z-10 text-[72px] leading-none select-none" aria-hidden="true">${c.emoji}</span>
-          <span class="card-chip absolute left-3 top-3 z-10">${c.genre}</span>
+          <span class="km-card-stripe" aria-hidden="true"></span>
+          <span class="card-emoji km-art-ico absolute right-4 bottom-1 z-10 text-[72px] leading-none select-none" aria-hidden="true">${c.emoji}</span>
+          <span class="card-chip km-genre-chip absolute left-3 top-3 z-10">${c.genre}</span>
           <div class="absolute right-3 top-3 z-10 flex gap-1.5">${scores}</div>
-          <span class="absolute left-3 bottom-3 z-10 text-[10px] font-black text-white/85">{i:gi-music} ${c.music}</span>
+          <span class="km-music-tag absolute left-3 bottom-3 z-10 text-[10px] font-black text-white/85">{i:gi-music} ${c.music}</span>
         </div>
-        <div class="p-4 pt-3 flex flex-col gap-3 flex-1">
+        <div class="km-card-body p-4 pt-3 flex flex-col gap-3 flex-1">
           <div>
-            <h3 class="font-display text-lg font-black text-white leading-tight">${c.title}</h3>
+            <h3 class="km-card-title font-display text-lg font-black text-white leading-tight">${c.title}</h3>
             <p class="text-xs text-slate-300 leading-snug mt-1">${c.desc}</p>
           </div>
           <div id="lvl-${id}" data-level-ui="${id}"></div>${c.stageUI ? '\n          <div id="apexStages" class="apex-stages" aria-label="Etap seçimi"></div>' : ''}
           <div class="flex gap-2 mt-auto">
-            <button id="${c.playBtnId}" data-action="launchGame" data-args='${c.playArgs}' class="arcade-btn btn-3d flex-1 py-3 rounded-2xl bg-gradient-to-r ${c.btn} text-slate-950 font-black text-sm">{i:play-button} Oyna</button>
+            <button id="${c.playBtnId}" data-action="launchGame" data-args='${c.playArgs}' class="km-play-btn arcade-btn btn-3d flex-1 py-3 rounded-2xl bg-gradient-to-r ${c.btn} text-slate-950 font-black text-sm">{i:play-button} Oyna</button>
             ${alt}
           </div>
         </div>

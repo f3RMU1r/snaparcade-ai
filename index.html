@@ -18,11 +18,11 @@
     .sp-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .sp-logo { position: relative; overflow: hidden; padding: 6px 12px; animation: sp-logo 2s cubic-bezier(.2,.8,.2,1) both; will-change: transform, opacity; }
     .sp-name { display: block; font: 900 clamp(34px, 10.5vw, 60px)/1 'Outfit', system-ui, sans-serif; letter-spacing: -0.03em; white-space: nowrap;
-      background: linear-gradient(90deg, #00f5d4, #ffffff 50%, #ff2e93); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      background: linear-gradient(90deg, #ff5500, #ffffff 48%, #ffb703); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .sp-sheen { position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.75), transparent);
       transform: translateX(-160%) skewX(-18deg); animation: sp-sheen 2s ease-out both; pointer-events: none; }
     .sp-bar { position: relative; width: min(52vw, 220px); height: 3px; margin-top: 22px; border-radius: 3px; background: rgba(148,163,184,0.18); overflow: hidden; }
-    .sp-bar b { position: absolute; inset: 0; border-radius: 3px; background: linear-gradient(90deg, #00f5d4, #ff2e93); transform-origin: 0 50%; transform: scaleX(0); animation: sp-bar 2s linear both; }
+    .sp-bar b { position: absolute; inset: 0; border-radius: 3px; background: linear-gradient(90deg, #ff5500, #ffb703); transform-origin: 0 50%; transform: scaleX(0); animation: sp-bar 2s linear both; }
     @keyframes sp-out { 0%, 85% { opacity: 1; visibility: visible; } 99.9% { opacity: 0; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
     @keyframes sp-skip { to { opacity: 0; visibility: hidden; } }
     @keyframes sp-logo { 0% { opacity: 0; transform: scale(1.25); } 16% { opacity: 1; transform: scale(0.98); } 24%, 100% { opacity: 1; transform: scale(1); } }
@@ -56,15 +56,15 @@
 
   <!-- ================= TOP HUD & NAVIGATION ================= -->
   <!-- Üst bar: yalnızca logo/başlık, toplam puan, Görevler, Ses Mikseri ve ayarlar. Gezinme alttaki çubukta. -->
-  <header class="sticky top-0 z-40 glass-panel border-b border-white/10 px-3 sm:px-5 py-2" style="padding-top: max(0.5rem, var(--sat))">
+  <header class="km-header sticky top-0 z-40 glass-panel border-b border-white/10 px-3 sm:px-5 py-2" style="padding-top: max(0.5rem, var(--sat))">
     <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
       <!-- Brand -->
       <button data-action="switchTab" data-args='["console"]' class="flex items-center gap-2 text-left min-w-0">
-        <div class="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-[#00f5d4] via-[#ff2e93] to-[#ffd166] flex items-center justify-center">
+        <div class="km-brand-badge w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-[#00f5d4] via-[#ff2e93] to-[#ffd166] flex items-center justify-center">
           <span class="text-base font-black text-slate-950"><img class="ico" src="css/icons/high-voltage.webp" alt="" aria-hidden="true" draggable="false" decoding="async"></span>
         </div>
         <div class="min-w-0">
-          <div class="font-display text-[14px] sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-[#00f5d4] via-white to-[#ff2e93] bg-clip-text text-transparent leading-none whitespace-nowrap">SnapArcade AI</div>
+          <div class="km-brand-title font-display text-[14px] sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-[#00f5d4] via-white to-[#ff2e93] bg-clip-text text-transparent leading-none whitespace-nowrap">SnapArcade AI</div>
           <p class="text-[10px] text-slate-400 font-bold mt-0.5 whitespace-nowrap max-w-[112px] truncate"><span id="hudTitle" class="text-amber-200/90">Oyuncu</span> <span id="hudRank">Sv. 1</span></p>
         </div>
       </button>
@@ -72,22 +72,22 @@
       <div class="flex items-center gap-1 shrink-0">
         <!-- Toplam yıldız (-> Ödül Yolu) + altın (-> Dükkan & Yükseltme); alınabilir ödülde bildirim noktası -->
         <span id="adFreeChip" class="adfree-chip hidden" title="Geçiş reklamı kapalı (ödüllü reklam izledin)"><img class="ico" src="css/icons/bell-with-slash.webp" alt="" aria-hidden="true" draggable="false" decoding="async"><b data-adfree-left>30:00</b></span>
-        <div class="flex items-center rounded-xl bg-slate-900/90 border border-white/10 text-[11px] sm:text-xs font-black whitespace-nowrap">
+        <div class="km-eco-pill flex items-center rounded-xl bg-slate-900/90 border border-white/10 text-[11px] sm:text-xs font-black whitespace-nowrap">
           <button id="hudStarsBtn" data-action="openRoad" aria-label="Ödül Yolu" class="hud-eco relative text-amber-300"><img class="ico" src="css/icons/star.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> <span id="hudStarsTotal">0</span><span id="roadDot" class="eco-dot hidden"></span></button>
           <button id="hudGoldBtn" data-action="openShop" aria-label="Dükkan ve Yükseltme" class="hud-eco relative text-[#ffd166]"><img class="ico" src="css/icons/coin.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> <span id="hudGold">150</span><span id="boostChip" class="boost-chip hidden" title="2x Altın Çarpanı aktif">2x</span><span id="shopDot" class="eco-dot hidden"></span></button>
         </div>
-        <button data-action="switchTab" data-args='["quests"]' aria-label="Görevler" class="arcade-btn relative w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm">
+        <button data-action="switchTab" data-args='["quests"]' aria-label="Görevler" class="km-icon-btn arcade-btn relative w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm">
           <img class="ico" src="css/icons/trophy.webp" alt="" aria-hidden="true" draggable="false" decoding="async"><span id="navQuestDot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400"></span>
         </button>
         <!-- Audio Mixer Trigger with Live 4-bar Mini EQ -->
-        <button id="mixerToggleBtn" data-action="toggleAudioMixer" aria-controls="audioMixerPanel" aria-expanded="false" aria-label="Ses Mikseri" class="arcade-btn h-9 flex items-center gap-1.5 px-2 rounded-xl bg-slate-900/90 border border-cyan-400/40">
+        <button id="mixerToggleBtn" data-action="toggleAudioMixer" aria-controls="audioMixerPanel" aria-expanded="false" aria-label="Ses Mikseri" class="km-mixer-btn arcade-btn h-9 flex items-center gap-1.5 px-2 rounded-xl bg-slate-900/90 border border-cyan-400/40">
           <div id="miniEq" class="eq-bars">
             <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
           </div>
           <span id="hudTrackBadge" class="hidden md:inline max-w-[115px] truncate text-[11px] text-cyan-200">Gece Esintisi</span>
         </button>
         <!-- Gemini API / ayarlar -->
-        <button data-action="openApiModal" title="Ayarlar" aria-label="Ayarlar" class="arcade-btn w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm"><img class="ico" src="css/icons/gear.webp" alt="" aria-hidden="true" draggable="false" decoding="async"></button>
+        <button data-action="openApiModal" title="Ayarlar" aria-label="Ayarlar" class="km-icon-btn arcade-btn w-8 h-9 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-sm"><img class="ico" src="css/icons/gear.webp" alt="" aria-hidden="true" draggable="false" decoding="async"></button>
         <!-- Live FPS/ms Pill Badge -->
         <span id="topFpsBadge" class="hidden lg:inline-flex items-center px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-emerald-500/40 text-[11px] font-mono text-emerald-300">60 FPS • 16.6ms</span>
       </div>
@@ -225,32 +225,32 @@
          TAB 2: OYUNLAR (4 DEEP 60 FPS PLAYABLE MODES)
          ========================================================== -->
     <section id="viewConsole" class="flex flex-col gap-5">
-      <!-- Aktif ekipman: kompakt 3'lü şerit -->
-      <div class="glass-panel rounded-3xl p-3">
+      <!-- Aktif ekipman: Kinetic Motorsport pit-ekipman şeridi -->
+      <div class="km-loadout-panel glass-panel rounded-3xl p-3">
         <div class="grid grid-cols-3 gap-2">
-          <button data-action="switchTab" data-args='["collection"]' class="arcade-btn flex flex-col items-center gap-1 p-2 rounded-2xl bg-slate-900/90 border border-cyan-400/40 min-w-0">
-            <img id="ldHeroImg" class="w-11 h-11 rounded-xl object-contain bg-slate-950" alt="" />
-            <span class="text-[9px] text-[#00f5d4] font-black uppercase leading-none">Kahraman</span>
+          <button data-action="switchTab" data-args='["collection"]' class="km-loadout-slot km-slot-hero arcade-btn flex flex-col items-center gap-1 p-2 rounded-2xl bg-slate-900/90 border border-cyan-400/40 min-w-0">
+            <img id="ldHeroImg" class="km-slot-img w-11 h-11 rounded-xl object-contain bg-slate-950" alt="" />
+            <span class="km-slot-lbl text-[9px] text-[#00f5d4] font-black uppercase leading-none">Kahraman</span>
             <span id="ldHeroName" class="w-full text-[11px] font-extrabold text-white truncate text-center">-</span>
           </button>
-          <button data-action="switchTab" data-args='["collection"]' class="arcade-btn flex flex-col items-center gap-1 p-2 rounded-2xl bg-slate-900/90 border border-fuchsia-400/40 min-w-0">
-            <img id="ldWeaponImg" class="w-11 h-11 rounded-xl object-contain bg-slate-950" alt="" />
-            <span class="text-[9px] text-[#ff2e93] font-black uppercase leading-none">Özel Silah</span>
+          <button data-action="switchTab" data-args='["collection"]' class="km-loadout-slot km-slot-weapon arcade-btn flex flex-col items-center gap-1 p-2 rounded-2xl bg-slate-900/90 border border-fuchsia-400/40 min-w-0">
+            <img id="ldWeaponImg" class="km-slot-img w-11 h-11 rounded-xl object-contain bg-slate-950" alt="" />
+            <span class="km-slot-lbl text-[9px] text-[#ff2e93] font-black uppercase leading-none">Özel Silah</span>
             <span id="ldWeaponName" class="w-full text-[11px] font-extrabold text-white truncate text-center">-</span>
           </button>
-          <button data-action="switchTab" data-args='["collection"]' class="arcade-btn flex flex-col items-center gap-1 p-2 rounded-2xl bg-slate-900/90 border border-amber-400/40 min-w-0">
-            <img id="ldMapImg" class="w-11 h-11 rounded-xl object-cover bg-slate-950" alt="" />
-            <span class="text-[9px] text-[#ffd166] font-black uppercase leading-none">Harita</span>
+          <button data-action="switchTab" data-args='["collection"]' class="km-loadout-slot km-slot-map arcade-btn flex flex-col items-center gap-1 p-2 rounded-2xl bg-slate-900/90 border border-amber-400/40 min-w-0">
+            <img id="ldMapImg" class="km-slot-img w-11 h-11 rounded-xl object-cover bg-slate-950" alt="" />
+            <span class="km-slot-lbl text-[9px] text-[#ffd166] font-black uppercase leading-none">Harita</span>
             <span id="ldMapName" class="w-full text-[11px] font-extrabold text-white truncate text-center">-</span>
           </button>
         </div>
-        <button data-action="switchTab" data-args='["studio"]' class="arcade-btn btn-3d w-full mt-2.5 py-2.5 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-[#ff2e93] text-xs font-black text-slate-950"><img class="ico" src="css/icons/camera-with-flash.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Fotoğraf Çek • Yeni Kart Üret</button>
+        <button data-action="switchTab" data-args='["studio"]' class="km-cta-studio arcade-btn btn-3d w-full mt-2.5 py-2.5 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-[#ff2e93] text-xs font-black text-slate-950"><img class="ico" src="css/icons/camera-with-flash.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Fotoğraf Çek • Yeni Kart Üret</button>
       </div>
 
       <!-- Oyun vitrini: kartlar js/games/registry.js kayıtlarından üretilir (ui.js renderGameCards) -->
-      <div class="flex items-end justify-between px-1 -mb-2">
-        <h2 class="font-display text-lg font-black text-white"><img class="ico" src="css/icons/video-game.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Oyunlar</h2>
-        <span class="text-[11px] font-bold text-slate-400">4 oyun • her biri 50 bölüm</span>
+      <div class="km-section-head flex items-center justify-between px-1 -mb-2">
+        <h2 class="km-section-title font-display text-lg font-black text-white"><span class="km-section-bar" aria-hidden="true"></span><img class="ico" src="css/icons/video-game.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> OYUNLAR</h2>
+        <span class="km-section-pill text-[11px] font-bold text-slate-400">5 oyun • etap &amp; sonsuz</span>
       </div>
       <div id="gameShowcase" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
@@ -476,7 +476,7 @@
 
   <!-- ================= BÖLÜM HARİTASI (1-50) ================= -->
   <div id="levelMapModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md" data-action="closeLevelMap" data-self-only>
-    <div role="dialog" aria-label="Bölüm Haritası" class="w-full max-w-md glass-panel rounded-3xl border-2 border-cyan-400/40 shadow-2xl flex flex-col max-h-[calc(100vh-24px)]" style="max-height: calc(100dvh - 24px)">
+    <div role="dialog" aria-label="Bölüm Haritası" class="km-modal w-full max-w-md glass-panel rounded-3xl border-2 border-cyan-400/40 shadow-2xl flex flex-col max-h-[calc(100vh-24px)]" style="max-height: calc(100dvh - 24px)">
       <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
         <div class="min-w-0">
           <div id="levelMapTitle" class="font-display text-base font-bold text-white truncate"><img class="ico" src="css/icons/world-map.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Bölüm Haritası</div>
@@ -490,7 +490,7 @@
 
   <!-- =================  DÜKKAN & YÜKSELTME (üst bardaki ) ================= -->
   <div id="shopModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md" data-action="closeShop" data-self-only>
-    <div role="dialog" aria-label="Dükkan ve Yükseltme" class="eco-panel w-full max-w-md glass-panel rounded-3xl border-2 border-amber-400/40 shadow-2xl flex flex-col">
+    <div role="dialog" aria-label="Dükkan ve Yükseltme" class="km-modal eco-panel w-full max-w-md glass-panel rounded-3xl border-2 border-amber-400/40 shadow-2xl flex flex-col">
       <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
         <div class="min-w-0">
           <div class="font-display text-base font-bold text-white"><img class="ico" src="css/icons/shopping-cart.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Dükkan &amp; Yükseltme</div>
@@ -554,7 +554,7 @@
 
   <!-- =================  APEX CLIMB GARAJI (araç seçimi, kilit açma, 4 yükseltme) ================= -->
   <div id="garageModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md" data-action="closeGarage" data-self-only>
-    <div role="dialog" aria-label="Apex Climb Garajı" class="eco-panel w-full max-w-md glass-panel rounded-3xl border-2 border-lime-400/40 shadow-2xl flex flex-col">
+    <div role="dialog" aria-label="Apex Climb Garajı" class="km-modal km-garage-modal eco-panel w-full max-w-md glass-panel rounded-3xl border-2 border-lime-400/40 shadow-2xl flex flex-col">
       <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
         <div class="min-w-0">
           <div class="font-display text-base font-bold text-white"><img class="ico" src="css/icons/wrench.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Apex Garajı</div>
@@ -579,14 +579,14 @@
         <div id="garageUpgrades" class="space-y-2"></div>
       </div>
       <div class="px-4 pb-4">
-        <button id="garageDriveBtn" data-action="garageDrive" class="arcade-btn btn-3d w-full py-3 rounded-2xl bg-gradient-to-r from-lime-300 to-amber-400 text-slate-950 font-black text-sm"><img class="ico" src="css/icons/play-button.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Sür</button>
+        <button id="garageDriveBtn" data-action="garageDrive" class="km-btn-ignite arcade-btn btn-3d w-full py-3 rounded-2xl bg-gradient-to-r from-lime-300 to-amber-400 text-slate-950 font-black text-sm"><img class="ico" src="css/icons/play-button.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Sür</button>
       </div>
     </div>
   </div>
 
   <!-- =================  ÖDÜL YOLU (üst bardaki ) ================= -->
   <div id="roadModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md" data-action="closeRoad" data-self-only>
-    <div role="dialog" aria-label="Ödül Yolu" class="eco-panel w-full max-w-md glass-panel rounded-3xl border-2 border-amber-300/40 shadow-2xl flex flex-col">
+    <div role="dialog" aria-label="Ödül Yolu" class="km-modal eco-panel w-full max-w-md glass-panel rounded-3xl border-2 border-amber-300/40 shadow-2xl flex flex-col">
       <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-1">
         <div class="min-w-0">
           <div class="font-display text-base font-bold text-white"><img class="ico" src="css/icons/star.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Ödül Yolu</div>
@@ -608,7 +608,7 @@
 
   <!-- ================= GEMINI API KEY MODAL ================= -->
   <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
-    <div class="w-full max-w-md glass-panel rounded-3xl p-6 border border-cyan-400/40">
+    <div class="km-modal w-full max-w-md glass-panel rounded-3xl p-6 border border-cyan-400/40">
       <div class="flex items-center justify-between mb-3">
         <h3 class="font-display text-lg font-bold text-white"><img class="ico" src="css/icons/gear.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Ayarlar</h3>
         <button data-action="closeApiModal" class="text-slate-400 hover:text-white font-bold"><img class="ico" src="css/icons/multiply.webp" alt="" aria-hidden="true" draggable="false" decoding="async"></button>
@@ -644,7 +644,7 @@
 
   <!-- ================= POST-GAME REWARD MODAL ================= -->
   <div id="rewardModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
-    <div class="overlay-pop w-full max-w-md glass-panel rounded-3xl p-6 border-2 border-cyan-400/50 text-center shadow-2xl">
+    <div class="km-modal overlay-pop w-full max-w-md glass-panel rounded-3xl p-6 border-2 border-cyan-400/50 text-center shadow-2xl">
       <div id="rewEmoji" class="text-5xl mb-1"><img class="ico" src="css/icons/trophy.webp" alt="" aria-hidden="true" draggable="false" decoding="async"></div>
       <h3 id="rewTitle" class="font-display text-2xl font-bold text-white">HARİKA OYUN!</h3>
       <p id="rewPlayerTitle" class="hidden text-[11px] font-black text-amber-300 mt-0.5"></p>

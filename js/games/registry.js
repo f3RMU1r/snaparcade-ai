@@ -86,8 +86,8 @@ export const GAMES = {
   apex: {
     card: {
       emoji: '{i:snow-capped-mountain}', short: 'Apex', title: 'Apex Climb', genre: 'Fizik Yarış', music: 'Dust Rally',
-      art: 'from-lime-300 via-amber-500 to-orange-800', accent: 'text-lime-300', ring: 'border-lime-400/40',
-      btn: 'from-lime-300 to-amber-400',
+      art: 'from-amber-400 via-orange-500 to-orange-800', accent: 'text-[#ffd166]', ring: 'border-amber-400/40',
+      btn: 'from-amber-400 to-orange-500',
       desc: 'Tepeleri tırman, havada takla at, yakıt bidonlarını kaçırma. Kask yere değerse tur biter!',
       playBtnId: 'apexPlayBtn', playArgs: '["apex"]',
       altAction: 'openGarage', altArgs: '[]', altLabel: '{i:wrench} Garaj',
