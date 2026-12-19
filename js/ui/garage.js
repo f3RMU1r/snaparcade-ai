@@ -57,10 +57,10 @@ export function renderGarage() {
       if (rewardedPlacementVisible()) btn += `<button data-action="garageTestDrive" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy testdrive w-full mt-1">{i:clapper-board} İzle, 1 Tur Dene</button>`;
     }
     return `<div class="g-card km-veh-card ${on ? 'on' : ''} ${look ? 'look' : ''} ${owned ? '' : 'locked'}" data-vehicle="${v.id}" data-action="garageView" data-args='["${v.id}"]'>
-      <div class="km-veh-stage flex items-center justify-between"><span class="text-3xl leading-none">${v.emoji}</span>${owned ? '<span class="km-veh-dot" aria-hidden="true"></span>' : '<span class="km-veh-lock text-[10px]">{i:locked}</span>'}</div>
+      <div class="km-veh-stage flex items-center justify-between"><span class="text-3xl leading-none">${v.emoji}</span>${owned ? '<span class="km-veh-dot" aria-hidden="true"></span>' : '<span class="text-[10px]">{i:locked}</span>'}</div>
       <div class="text-[12px] font-black text-white mt-1.5 truncate">${v.name}</div>
       <div class="text-[9px] text-slate-400 leading-snug h-7 overflow-hidden">${v.desc}</div>
-      <div class="space-y-0.5 my-1.5">${bar('Hız', b.hiz, '#38bdf8')}${bar('Güç', b.guc, '#ff5500')}${bar('Tutunma', b.tutunma, '#22c55e')}${bar('Yakıt', b.yakit, '#ffb703')}</div>
+      <div class="space-y-0.5 my-1.5">${bar('Hız', b.hiz, '#38bdf8')}${bar('Güç', b.guc, '#f43f5e')}${bar('Tutunma', b.tutunma, '#10b981')}${bar('Yakıt', b.yakit, '#f59e0b')}</div>
       ${btn}
     </div>`;
   }).join('');

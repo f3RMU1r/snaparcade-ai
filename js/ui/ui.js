@@ -14,7 +14,7 @@ import { cardUpgradeHTML, refreshEconomyHud } from './shop.js';
 import { afterRound, offerContinue, onRoundRewardShown } from './adui.js';
 import { noteRoundEnd } from '../core/ads.js';
 import { GAMES, GAME_IDS, MODE_LAUNCH_OPTS, MODE_TITLES, nextGameId } from '../games/registry.js';
-import { apexState, getStage, getVehicle } from '../config/apex.js';
+import { STAGE_COUNT, VEHICLES, apexState, dailyInfo, getStage, getVehicle, totalStars as apexTotalStars } from '../config/apex.js';
 import { renderApexStageChips } from './garage.js';
 import { goldBoostMul } from '../core/rewards.js';
 import { leaveGameFs } from './fullscreen.js';
@@ -25,48 +25,51 @@ import { heroXpNeed, levelGold } from '../config/difficulty.js';
 /* =========================================================================
    2. ANIMATED STARFIELD BACKGROUND (PAUSES DURING GAMEPLAY)
    ========================================================================= */
+function updateDailyClock() {
+  const el = document.getElementById('dailyCountdown');
+  if (!el) return;
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const sec = Math.max(0, Math.floor((end - now) / 1000));
+  const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+  const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  el.textContent = `${h}:${m}:${s}`;
+}
+
 (function initStarfield() {
   const c = document.getElementById('bgStarfield');
+  if (!c) return;
   const g = c.getContext('2d');
-  let W = 0, H = 0, stars = [];
-  const PAL = ['#ff5500', '#ffb703', '#38bdf8', '#cbd5e1'];
+  let W = 0, H = 0, stars = [], lastClockSec = -1;
   const resize = () => {
     W = c.width = window.innerWidth;
     H = c.height = window.innerHeight;
-    stars = Array.from({ length: 40 }, () => ({
+    stars = Array.from({ length: 24 }, () => ({
       x: Math.random() * W, y: Math.random() * H,
-      w: Math.random() * 1.8 + 0.9, h: Math.random() * 6 + 3,
-      vy: Math.random() * 0.34 + 0.12,
-      col: PAL[Math.floor(Math.random() * PAL.length)],
-      a: Math.random() * 0.45 + 0.25
+      r: Math.random() * 1.1 + 0.4, vy: Math.random() * 0.14 + 0.04,
+      a: Math.random() * 0.16 + 0.05
     }));
   };
   window.addEventListener('resize', resize);
   resize();
   function tick() {
-    if ((typeof state === 'undefined' || state.currentTab !== 'game') && !document.hidden) {
+    if (!document.body.classList.contains('in-game') && !document.hidden) {
       g.clearRect(0, 0, W, H);
-      // Kinetic Motorsport telemetri ufuk izgarasi (tek toplu cizim, hafif GPU)
-      g.strokeStyle = 'rgba(255, 85, 0, 0.055)';
-      g.lineWidth = 1;
-      g.beginPath();
-      const hy = Math.round(H * 0.64);
-      for (let y = hy; y < H; y += 36) { g.moveTo(0, y); g.lineTo(W, y); }
-      const cx = W * 0.5;
-      for (let k = -3; k <= 3; k++) {
-        g.moveTo(cx + k * (W * 0.09), hy);
-        g.lineTo(cx + k * (W * 0.28), H);
-      }
-      g.stroke();
+      g.fillStyle = '#94a3b8';
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
         s.y += s.vy;
-        if (s.y > H) { s.y = -s.h; s.x = Math.random() * W; }
+        if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
         g.globalAlpha = s.a;
-        g.fillStyle = s.col;
-        g.fillRect(s.x, s.y, s.w, s.h);
+        g.fillRect(s.x, s.y, s.r, s.r);
       }
       g.globalAlpha = 1;
+      const nowSec = (Date.now() / 1000) | 0;
+      if (nowSec !== lastClockSec) {
+        lastClockSec = nowSec;
+        updateDailyClock();
+      }
     }
     requestAnimationFrame(tick);
   }
@@ -143,75 +146,195 @@ export function changeLevel(mode, delta) {
   saveState();
   renderLevelUI();
 }
-export function renderLevelUI() {
-  LEVEL_MODES.forEach((m) => {
-    const slot = document.getElementById(`lvl-${m}`);
-    if (!slot) return;
-    const prog = state.levelProgress[m], sel = state.selectedLevel[m], stars = levelStarTotal(m);
-    const selStars = state.levelStars[m][sel] || 0;
-    const boss = (m === 'arena' || m === 'smash' || m === 'platformer') && isBossLevel(sel);
-    const btn = 'w-8 h-8 shrink-0 rounded-lg bg-slate-800 border border-white/15 text-base font-black leading-none text-slate-100 disabled:opacity-30 disabled:cursor-not-allowed';
-    const w = worldOf(sel);
-    slot.innerHTML = `
-      <button data-action="openLevelMap" data-args='["${m}"]' class="km-world-bar arcade-btn w-full mb-1.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r ${w.pal.head} text-white text-[11px] font-black">
-        <span class="truncate">${w.emoji} Dünya ${w.id}: ${w.name}</span><span class="shrink-0">{i:world-map} Bölüm Haritası</span>
-      </button>
-      <div class="km-lvl-box flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl text-xs">
-        <div class="min-w-0">
-          <div class="font-black text-white whitespace-nowrap">Seviye ${prog} / ${MAX_LEVEL}</div>
-          <div class="text-[11px] font-bold text-amber-300 whitespace-nowrap">{i:star} ${stars}/${MAX_LEVEL * 3}</div>
-        </div>
-        <div class="flex items-center gap-1 shrink-0" role="group" aria-label="Seviye seçici">
-          <button class="${btn}" data-action="changeLevel" data-args='["${m}", -1]' aria-label="Önceki seviye" ${sel <= 1 ? 'disabled' : ''}>&lt;</button>
-          <div class="w-[58px] text-center leading-tight">
-            <div class="font-black text-cyan-200 whitespace-nowrap">Sv. ${sel}</div>
-            <div class="text-[10px] text-amber-300 whitespace-nowrap">${boss ? '{i:crown} BOSS' : (selStars ? '{i:star}'.repeat(selStars) : '—')}</div>
-          </div>
-          <button class="${btn}" data-action="changeLevel" data-args='["${m}", 1]' aria-label="Sonraki seviye" ${sel >= prog ? 'disabled' : ''}>&gt;</button>
-        </div>
-      </div>`;
-  });
-  // Vitrin kartlarındaki "Oyna" düğmeleri seçili seviyeyi gösterir
-  GAME_IDS.forEach((id) => {
-    const el = document.getElementById(GAMES[id].card.playBtnId);
-    if (!el) return;
-    if (LEVEL_MODES.includes(id)) el.textContent = `{i:play-button} Oyna • Sv. ${state.selectedLevel[id]}`;
-    else if (id === 'apex') { const st = getStage(apexState().stage); el.textContent = `{i:play-button} ${st.icon} Etap ${st.id} • ${getVehicle(apexState().vehicle).name}`; } // v1.7.0: etap + araç
-  });
+function refreshDailyBanner() {
+  const titleEl = document.getElementById('dailyStageTitle');
+  const pillEl = document.getElementById('dailyRewardPill');
+  if (!titleEl) return;
+  const d = dailyInfo();
+  titleEl.textContent = `${d.stage.name} · Günlük Yarış`;
+  if (pillEl) {
+    const sp = pillEl.querySelector('span');
+    if (sp) sp.textContent = d.cleared ? 'Tamam' : '+2x';
+  }
+  updateDailyClock();
 }
-/* ---- Vitrin oyun kartları (kayıt defterinden) ----
-   Yeni bir oyun GAMES'e eklendiğinde kartı otomatik çıkar. Skor öğe kimlikleri (hsPlatformer vb.) korunur. */
+
+export function renderLevelUI() {
+  // 2x2 Arcade kartlarındaki seviye bilgilerini güncelle
+  LEVEL_MODES.forEach((m) => {
+    const sel = state.selectedLevel[m] || 1;
+    const el = document.getElementById(`lvlSel-${m}`);
+    if (el) el.textContent = `Sv. ${sel}`;
+    const btn = document.getElementById(GAMES[m]?.card?.playBtnId);
+    if (btn) btn.setAttribute('aria-label', `${GAMES[m].card.title} Oyna — Seviye ${sel}`);
+  });
+  // Apex Hero kartı yıldız ilerlemesi ve seçili araç/etap bilgisi
+  const stars = apexTotalStars();
+  const maxStars = STAGE_COUNT * 3;
+  const sEl = document.getElementById('apexHeroStars');
+  if (sEl) sEl.textContent = `${stars} / ${maxStars}`;
+  const fEl = document.getElementById('apexHeroStarFill');
+  if (fEl) fEl.style.transform = `scaleX(${Math.max(0.03, Math.min(1, stars / Math.max(1, maxStars))).toFixed(3)})`;
+  const aBtn = document.getElementById('apexPlayBtn');
+  if (aBtn) {
+    const st = getStage(apexState().stage);
+    aBtn.setAttribute('aria-label', `Apex Climb Oyna — Etap ${st.id}: ${st.name} (${getVehicle(apexState().vehicle).name})`);
+  }
+  refreshDailyBanner();
+}
+
+const ARCADE_META = {
+  platformer: {
+    tag: 'PLATFORM', name: 'PARKUR', scoreId: 'hsPlatformer', statIcon: 'trophy',
+    svg: `<svg class="km-arc-svg" viewBox="0 0 180 120" fill="none" aria-hidden="true">
+      <rect x="18" y="22" width="16" height="84" rx="2" fill="#10b981" fill-opacity="0.14"/>
+      <rect x="128" y="34" width="22" height="72" rx="2" fill="#10b981" fill-opacity="0.11"/>
+      <rect x="18" y="84" width="44" height="7" rx="3" fill="#10b981" fill-opacity="0.72"/>
+      <rect x="76" y="61" width="48" height="7" rx="3" fill="#34d399" fill-opacity="0.88"/>
+      <rect x="126" y="42" width="38" height="7" rx="3" fill="#10b981" fill-opacity="0.82"/>
+      <line x1="94" y1="61" x2="99" y2="49" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="99" cy="44" r="5" fill="#f8fafc"/>
+    </svg>`
+  },
+  sky: {
+    tag: 'HAVA SAVAŞI', name: 'GÖKYÜZÜ', scoreId: 'hsSky', statIcon: 'star',
+    svg: `<svg class="km-arc-svg" viewBox="0 0 180 120" fill="none" aria-hidden="true">
+      <rect x="14" y="28" width="40" height="7" rx="3.5" fill="#60a5fa" fill-opacity="0.22"/>
+      <rect x="118" y="82" width="36" height="6" rx="3" fill="#60a5fa" fill-opacity="0.16"/>
+      <path d="M54 62L92 71L54 80L63 71L54 62Z" fill="#cbd5e1"/>
+      <path d="M59 69L84 71L59 73Z" fill="#94a3b8"/>
+      <rect x="102" y="69.5" width="26" height="3" rx="1.5" fill="#38bdf8"/>
+      <rect x="136" y="69.5" width="16" height="3" rx="1.5" fill="#38bdf8" fill-opacity="0.85"/>
+    </svg>`
+  },
+  arena: {
+    tag: 'ARENA', name: 'HAYATTA KALMA', scoreId: 'hsArena', extraScoreId: 'hsSurvivor', statIcon: 'trophy',
+    svg: `<svg class="km-arc-svg" viewBox="0 0 180 120" fill="none" aria-hidden="true">
+      <circle cx="90" cy="64" r="34" stroke="#f43f5e" stroke-opacity="0.30" stroke-width="1.5"/>
+      <circle cx="90" cy="64" r="19" stroke="#f43f5e" stroke-opacity="0.22" stroke-width="1.2"/>
+      <circle cx="90" cy="64" r="7" fill="#fb7185"/>
+      <circle cx="44" cy="48" r="4" fill="#f43f5e" fill-opacity="0.72"/>
+      <circle cx="132" cy="44" r="3.5" fill="#fb7185" fill-opacity="0.65"/>
+      <circle cx="122" cy="88" r="4" fill="#f43f5e" fill-opacity="0.58"/>
+      <circle cx="58" cy="84" r="3" fill="#fda4af" fill-opacity="0.55"/>
+    </svg>`
+  },
+  smash: {
+    tag: 'FİZİK', name: 'FİZİK YIKIM', scoreId: 'hsSmash', statIcon: 'trophy',
+    svg: `<svg class="km-arc-svg" viewBox="0 0 180 120" fill="none" aria-hidden="true">
+      <path d="M22 94 Q68 32 122 52" stroke="#f59e0b" stroke-opacity="0.52" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="round"/>
+      <circle cx="84" cy="49" r="5" fill="#fde047"/>
+      <rect x="112" y="54" width="38" height="8" rx="1.5" fill="#d97706"/>
+      <rect x="116" y="62" width="9" height="32" rx="1.5" fill="#b45309"/>
+      <rect x="137" y="62" width="9" height="32" rx="1.5" fill="#b45309"/>
+      <rect x="108" y="94" width="46" height="5" rx="2" fill="#92400e"/>
+    </svg>`
+  }
+};
+
+const STAT_SVGS = {
+  trophy: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+  star: '<svg width="11" height="11" viewBox="0 0 24 24" fill="#f59e0b" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+};
+
+/* ---- Vitrin: Apex Climb Öne Çıkan Hero + Arcade Koleksiyonu 2x2 Grid ---- */
 export function renderGameCards() {
   const box = document.getElementById('gameShowcase');
   if (!box) return;
-  box.innerHTML = GAME_IDS.map((id) => {
-    const g = GAMES[id], c = g.card;
-    const scores = c.scores.map((sc) => `<span class="card-chip" title="${sc.label}">${sc.icon} <span id="${sc.id}">0</span></span>`).join('');
-    const alt = c.altArgs
-      ? `<button data-action="${c.altAction || 'launchGame'}" data-args='${c.altArgs}' class="km-alt-btn arcade-btn btn-3d shrink-0 px-3.5 py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs">${c.altLabel}</button>`
-      : '';
-    return `
-      <article class="game-card km-card rounded-3xl overflow-hidden border ${c.ring} bg-slate-900/90 flex flex-col" data-game="${id}">
-        <div class="card-art h-32 sm:h-36 bg-gradient-to-br ${c.art}">
-          <span class="km-card-stripe" aria-hidden="true"></span>
-          <span class="card-emoji km-art-ico absolute right-4 bottom-1 z-10 text-[72px] leading-none select-none" aria-hidden="true">${c.emoji}</span>
-          <span class="card-chip km-genre-chip absolute left-3 top-3 z-10">${c.genre}</span>
-          <div class="absolute right-3 top-3 z-10 flex gap-1.5">${scores}</div>
-          <span class="km-music-tag absolute left-3 bottom-3 z-10 text-[10px] font-black text-white/85">{i:gi-music} ${c.music}</span>
+  const heroHTML = `
+    <article class="km-hero-card" data-game="apex">
+      <svg class="km-hero-svg" viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="kmSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#172347"/>
+            <stop offset="65%" stop-color="#101830"/>
+            <stop offset="100%" stop-color="#0b0f1b"/>
+          </linearGradient>
+          <linearGradient id="kmBeam" x1="0" y1="0.5" x2="1" y2="0.45">
+            <stop offset="0%" stop-color="#fde047" stop-opacity="0.34"/>
+            <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.11"/>
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="kmHill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#161b2e"/>
+            <stop offset="100%" stop-color="#0a0e18"/>
+          </linearGradient>
+        </defs>
+        <rect width="360" height="200" fill="url(#kmSky)"/>
+        <path d="M0 140 Q65 92 130 116 T275 88 T360 118 L360 200 L0 200 Z" fill="#131c36" fill-opacity="0.85"/>
+        <path d="M0 156 Q85 108 178 134 T360 112 L360 200 L0 200 Z" fill="#0f162c" fill-opacity="0.92"/>
+        <!-- Headlight cone -->
+        <polygon points="154,119 306,86 306,158 154,132" fill="url(#kmBeam)"/>
+        <!-- Foreground hill & glowing amber ridge -->
+        <path d="M0 156 Q95 122 186 142 T360 154 L360 200 L0 200 Z" fill="url(#kmHill)"/>
+        <path d="M0 156 Q95 122 186 142 T360 154" fill="none" stroke="#d97706" stroke-width="2" stroke-opacity="0.85"/>
+        <!-- Off-road racer climbing the crest -->
+        <g transform="translate(106 113) rotate(-9)">
+          <path d="M6 17 L13 4 L34 3 L48 12 L52 19 L4 21 Z" fill="#dc2626"/>
+          <path d="M16 6 L31 5 L41 11 L15 12 Z" fill="#1e293b" fill-opacity="0.82"/>
+          <rect x="46" y="13" width="5" height="3.2" rx="1" fill="#fde047"/>
+          <circle cx="15" cy="22" r="7.5" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+          <path d="M12.5 19.5 L17.5 24.5 M17.5 19.5 L12.5 24.5" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+          <circle cx="42" cy="22" r="7.5" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+          <path d="M39.5 19.5 L44.5 24.5 M44.5 19.5 L39.5 24.5" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <div class="km-hero-scrim" aria-hidden="true"></div>
+      <div class="km-hero-top">
+        <span class="km-hero-pill">${STAT_SVGS.star}<span>ÖNE ÇIKAN</span></span>
+        <span class="km-hero-pill km-hero-meta">${STAGE_COUNT} Etap · ${VEHICLES.length} Araç<span id="hsApex" class="sr-only">0m</span></span>
+      </div>
+      <div class="km-hero-bottom">
+        <div class="min-w-0">
+          <h3 class="km-hero-title font-display">APEX CLIMB</h3>
+          <div class="km-hero-prog">
+            ${STAT_SVGS.star}
+            <span id="apexHeroStars" class="km-hero-stars">0 / ${STAGE_COUNT * 3}</span>
+            <span class="km-hero-bar"><i id="apexHeroStarFill" style="transform:scaleX(0.03)"></i></span>
+          </div>
         </div>
-        <div class="km-card-body p-4 pt-3 flex flex-col gap-3 flex-1">
-          <div>
-            <h3 class="km-card-title font-display text-lg font-black text-white leading-tight">${c.title}</h3>
-            <p class="text-xs text-slate-300 leading-snug mt-1">${c.desc}</p>
-          </div>
-          <div id="lvl-${id}" data-level-ui="${id}"></div>${c.stageUI ? '\n          <div id="apexStages" class="apex-stages" aria-label="Etap seçimi"></div>' : ''}
-          <div class="flex gap-2 mt-auto">
-            <button id="${c.playBtnId}" data-action="launchGame" data-args='${c.playArgs}' class="km-play-btn arcade-btn btn-3d flex-1 py-3 rounded-2xl bg-gradient-to-r ${c.btn} text-slate-950 font-black text-sm">{i:play-button} Oyna</button>
-            ${alt}
-          </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button data-action="openGarage" class="km-hero-garage arcade-btn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            <span>Garaj</span>
+          </button>
+          <button id="apexPlayBtn" data-action="launchGame" data-args='["apex"]' class="km-hero-play arcade-btn">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
+            <span>OYNA</span>
+          </button>
+        </div>
+      </div>
+    </article>`;
+
+  const arcadeOrder = ['platformer', 'sky', 'arena', 'smash'];
+  const gridHTML = arcadeOrder.map((id) => {
+    const g = GAMES[id], c = g.card, m = ARCADE_META[id];
+    const extraSpan = m.extraScoreId ? `<span id="${m.extraScoreId}" class="sr-only">0</span>` : '';
+    return `
+      <article class="km-arc-card km-arc-${id}" data-game="${id}">
+        ${m.svg}
+        <button id="${c.playBtnId}" data-action="launchGame" data-args='${c.playArgs}' class="km-arc-hit" aria-label="${c.title} Oyna"></button>
+        <span class="km-arc-tag">${m.tag}</span>
+        <div class="km-arc-foot">
+          <div class="km-arc-name font-display">${m.name}</div>
+          <button data-action="openLevelMap" data-args='["${id}"]' class="km-arc-stat" title="Bölüm Haritası (1–50)">
+            ${STAT_SVGS[m.statIcon]}
+            <span id="lvlSel-${id}">Sv. 1</span>
+            <span>·</span>
+            <span id="${m.scoreId}">0</span>
+            ${extraSpan}
+          </button>
         </div>
       </article>`;
   }).join('');
+
+  box.innerHTML = `
+    ${heroHTML}
+    <div class="km-sec-row mt-1">
+      <h2 class="km-sec-title">ARCADE KOLEKSİYONU</h2>
+      <button data-action="openLastLevelMap" class="km-sec-count" aria-label="Bölüm Haritası">4 Oyun</button>
+    </div>
+    <div class="km-arc-grid">${gridHTML}</div>`;
 }
 // Duraklatma menüsündeki hızlı oyun seçici (aktif oyun işaretli)
 export function renderPauseGamePicker(current) {
