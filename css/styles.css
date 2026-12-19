@@ -1087,12 +1087,22 @@ body.in-game .km-primary-cta {
   display: flex;
   flex-direction: column;
 }
-@media (max-width: 380px) {
+@media (max-width: 430px) {
+  .km-header { padding-left: 10px; padding-right: 10px; }
+  .km-header .km-wrap { gap: 6px; }
+  .km-header .km-wrap > div { gap: 4px; }
+  .km-brand-badge { width: 28px; height: 28px; border-radius: 8px; }
+  .km-brand-badge svg { width: 16px; height: 16px; }
   .km-brand-word { font-size: 15px; }
-  .km-brand-badge { width: 30px; height: 30px; }
-  .km-pill-btn { height: 32px; padding: 0 7px; font-size: 11px; gap: 4px; }
-  .km-sq-btn { width: 32px; height: 32px; }
-  .km-mixer-btn { padding: 0 6px; }
+  .km-pill-btn { height: 30px; padding: 0 7px; font-size: 11px; gap: 4px; border-radius: 9px; }
+  .km-pill-ico { width: 13px !important; height: 13px !important; }
+  .km-sq-btn { width: 30px; height: 30px; border-radius: 9px; font-size: 13px; }
+  .km-mixer-btn { padding: 0 5px; }
+}
+@media (max-width: 375px) {
+  .km-brand-word { font-size: 14px; }
+  .km-pill-btn { padding: 0 6px; font-size: 10.5px; }
+  .km-sq-btn { width: 28px; height: 28px; }
   .km-hero-title { font-size: 18px; }
   .km-hero-garage { padding: 0 10px; font-size: 11.5px; }
   .km-hero-play { padding: 0 12px; font-size: 11.5px; }

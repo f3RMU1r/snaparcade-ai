@@ -224,7 +224,8 @@ export function renderApexStageChips() {
   el.innerHTML = `<div class="biome-tabs" role="tablist" aria-label="Biyomlar">${biomeTabsHTML()}</div>
     <div class="flex items-center justify-between text-[10px] font-black text-slate-400 mb-1 mt-1"><span>{i:world-map} ${APEX_BIOMES[curBiome()].name.toUpperCase()}</span><span class="text-lime-300 truncate ml-2">${cs.icon} ${cs.name} • ${cs.len} m</span></div>
     <div class="grid grid-cols-5 gap-1.5">${biomeStages().map((st) => stageCardHTML(st, 'c')).join('')}</div>${modesHTML()}`;
-  el.querySelector('.biome-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  const tabs = el.querySelector('.biome-tabs'), cur = tabs?.querySelector('.biome-tab.on');
+  if (cur && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = Math.max(0, cur.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - cur.offsetWidth) / 2);
 }
 export function selectApexBiome(b) {
   viewBiome = Math.max(0, Math.min(APEX_BIOMES.length - 1, Number(b) || 0));
