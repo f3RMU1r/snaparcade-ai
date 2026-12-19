@@ -11,13 +11,14 @@
  */
 import { AudioManager } from './audio-manager.js';
 import { Juice, tint } from './juice.js';
+import { drawText } from '../ui/icons.js';
 
 export const POWERS = {
-  shield: { icon: '🛡️', label: 'Kalkan', col: '#38bdf8', dur: 7 },
-  magnet: { icon: '🧲', label: 'Mıknatıs', col: '#f472b6', dur: 8 },
+  shield: { icon: '{i:shield}', label: 'Kalkan', col: '#38bdf8', dur: 7 },
+  magnet: { icon: '{i:magnet}', label: 'Mıknatıs', col: '#f472b6', dur: 8 },
   x2:     { icon: '2x', label: 'Skor', col: '#facc15', dur: 8 },
-  slow:   { icon: '⏳', label: 'Yavaş', col: '#a78bfa', dur: 5 },
-  heavy:  { icon: '💣', label: 'Ağır Top', col: '#fb923c', dur: 10 }
+  slow:   { icon: '{i:hourglass-not-done}', label: 'Yavaş', col: '#a78bfa', dur: 5 },
+  heavy:  { icon: '{i:bomb}', label: 'Ağır Top', col: '#fb923c', dur: 10 }
 };
 const POWER_KEYS = Object.keys(POWERS);
 const MAX_PICKUPS = 8;
@@ -83,7 +84,7 @@ function makeRun() {
       } else if (s.t >= s.nextFever) {
         s.fever = s.feverMax = 6 + s.lo.feverBonus; s.feverCount++; // kalıcı yükseltme: +1 sn / seviye
         AudioManager.sfx('fever');
-        Juice.text(api.hudX, 120, '🔥 ATEŞ DALGASI!', { color: '#fb923c', size: 18, life: 1.3, force: true });
+        Juice.text(api.hudX, 120, '{i:fire} ATEŞ DALGASI!', { color: '#fb923c', size: 18, life: 1.3, force: true });
         Juice.shake(2.5, 0.2);
         api.onFever?.(s.feverCount);
       }
@@ -125,7 +126,7 @@ function makeRun() {
       if (s.combo < 3) { s.combo = 0; return false; }
       if (!force && s.comboGuard > 0) {
         s.comboGuard--; s.stats.guardUsed++;
-        Juice.text(api.hudX, 96, '🧬 KOMBO KORUNDU', { color: '#c4b5fd', size: 13, force: true });
+        Juice.text(api.hudX, 96, '{i:dna} KOMBO KORUNDU', { color: '#c4b5fd', size: 13, force: true });
         return true;
       }
       s.combo = 0;
@@ -141,7 +142,7 @@ function makeRun() {
       if (s.shields > 0) {
         s.shields--; s.stats.absorbed++;
         AudioManager.sfx('shield');
-        if (x != null) { Juice.burst(x, y, '#38bdf8', 12, 190); Juice.text(x, y - 24, '🛡️ KALKAN!', { color: '#7dd3fc', size: 14, force: true }); }
+        if (x != null) { Juice.burst(x, y, '#38bdf8', 12, 190); Juice.text(x, y - 24, '{i:shield} KALKAN!', { color: '#7dd3fc', size: 14, force: true }); }
         Juice.shake(2, 0.12);
         return true;
       }
@@ -176,7 +177,7 @@ function makeRun() {
       if (!s.recordShown && score > s.best) {
         s.recordShown = true;
         AudioManager.sfx('record');
-        Juice.text(api.hudX, 110, '🏆 REKOR!', { color: '#ffd166', size: 22, life: 1.4, force: true });
+        Juice.text(api.hudX, 110, '{i:trophy} REKOR!', { color: '#ffd166', size: 22, life: 1.4, force: true });
         Juice.burst(api.hudX, 110, '#ffd166', 16, 240);
         Juice.shake(3, 0.2);
       }
@@ -218,7 +219,7 @@ function makeRun() {
         g.lineWidth = 2.5; g.strokeStyle = def.col; g.stroke();
         g.beginPath(); g.arc(x, y, 19 + Math.sin(p.t * 6) * 1.5, p.t * 3, p.t * 3 + 1.6); g.lineWidth = 1.5; g.stroke();
         g.font = '900 15px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillStyle = '#fff'; g.fillText(def.icon, x, y + 1);
+        g.fillStyle = '#fff'; drawText(g, def.icon, x, y + 1);
       }
       g.globalAlpha = 1; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     },
@@ -236,27 +237,27 @@ function makeRun() {
         g.lineWidth = 1.2; g.strokeStyle = col; g.stroke();
         if (frac != null) { g.fillStyle = col; g.fillRect(14, y + 16, Math.max(0, 62 * frac), 2.5); }
         g.font = '800 11px Outfit, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
-        g.fillStyle = '#fff'; g.fillText(`${icon} ${txt}`, 14, y + 9);
+        g.fillStyle = '#fff'; drawText(g, `${icon} ${txt}`, 14, y + 9);
         y += 24;
       };
       for (const k of POWER_KEYS) {
         if (timers[k] > 0) chip(POWERS[k].icon, `${Math.ceil(timers[k])} sn`, POWERS[k].col, timers[k] / timerMax[k]);
       }
-      if (s.shields > 0) chip('🛡️', `x${s.shields}`, '#38bdf8', null);
+      if (s.shields > 0) chip('{i:shield}', `x${s.shields}`, '#38bdf8', null);
       g.textAlign = 'center'; g.textBaseline = 'middle';
       if (s.combo >= 2) {
         g.font = '900 14px Outfit, sans-serif';
         g.lineWidth = 3; g.strokeStyle = 'rgba(7,10,22,0.9)';
         const txt = `x${s.combo} KOMBO`;
         const cc = tint('#00f5d4'); // tema vurgusu
-        g.strokeText(txt, w / 2, 62); g.fillStyle = cc; g.fillText(txt, w / 2, 62);
+        g.fillStyle = cc; drawText(g, txt, w / 2, 62, true);
         g.fillRect(w / 2 - 30, 72, 60 * Math.max(0, s.comboT / s.comboMax), 2);
       }
       if (s.fever > 0) {
         g.font = '900 13px Outfit, sans-serif';
-        const txt = `🔥 ATEŞ DALGASI x2 • ${Math.ceil(s.fever)} sn`;
+        const txt = `{i:fire} ATEŞ DALGASI x2 • ${Math.ceil(s.fever)} sn`;
         g.lineWidth = 3; g.strokeStyle = 'rgba(7,10,22,0.9)';
-        g.strokeText(txt, w / 2, 84); g.fillStyle = '#fb923c'; g.fillText(txt, w / 2, 84);
+        g.fillStyle = '#fb923c'; drawText(g, txt, w / 2, 84, true);
       }
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       if (off) g.restore();

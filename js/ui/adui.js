@@ -1,7 +1,7 @@
 /* SnapArcade AI — ui/adui.js
  * Reklam yerleşimlerinin arayüzü (core/ads.js üstünde):
- *  1) Oyun sonu "🎬 2x Altın" (o turda altın kazanıldıysa, bir kez)
- *  2) Can bitince "🎬 Reklam İzle ve Devam Et" (oyun başına en fazla 1 kez; kısa dokunulmazlık + kalkan)
+ *  1) Oyun sonu "{i:clapper-board} 2x Altın" (o turda altın kazanıldıysa, bir kez)
+ *  2) Can bitince "{i:clapper-board} Reklam İzle ve Devam Et" (oyun başına en fazla 1 kez; kısa dokunulmazlık + kalkan)
  *  3) Dükkan > Kapsül: günde 1 "Ücretsiz Günlük Kapsül"
  *  4) Geçiş reklamı: oyun sonu "Tekrar Oyna" / "Menü" (sıklık kuralları core/ads.js)
  *  + Ayarlar: "Gizlilik ve Reklam Tercihleri"
@@ -27,7 +27,7 @@ export const NOT_READY_MSG = 'Reklam şu an hazır değil, biraz sonra tekrar de
 /** Reklam hazır değil / gösterilemedi: kısa uyarı (çevrimdışıysa ipucu eklenir). Yeniden yükleme ensureRewarded'da başladı. */
 function warnNotReady() {
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-  showToast(`🎬 ${NOT_READY_MSG}${offline ? ' (internet bağlantını kontrol et)' : ''}`);
+  showToast(`{i:clapper-board} ${NOT_READY_MSG}${offline ? ' (internet bağlantını kontrol et)' : ''}`);
 }
 
 /* ---------------- 2) Reklamla devam ---------------- */
@@ -38,13 +38,13 @@ export function offerContinue(finishFn) {
   if (!g || typeof g.revive !== 'function' || g.__continued || !rewardedPlacementVisible()) return false;
   pendingFinish = finishFn;
   holdGame();
-  // Oyun kendi başlığını verebilir (Apex Climb: ⛽ "Yakıtın bitti!" / 🪖 "Sürücü düştü!")
+  // Oyun kendi başlığını verebilir (Apex Climb: {i:fuel-pump} "Yakıtın bitti!" / {i:military-helmet} "Sürücü düştü!")
   const tt = $('contTitle'), ti = $('contIcon');
   if (tt) tt.textContent = g.continueTitle || 'Canın bitti!';
-  if (ti) ti.textContent = g.continueIcon || '💔';
-  const fuelGame = g.continueIcon === '⛽' || g.continueIcon === '🪖' || g.continueIcon === '🙃'; // Apex Climb: depo
+  if (ti) ti.textContent = g.continueIcon || '{i:broken-heart}';
+  const fuelGame = g.continueIcon === '{i:fuel-pump}' || g.continueIcon === '{i:military-helmet}' || g.continueIcon === '{i:upside-down-face}'; // Apex Climb: depo
   const pf = $('contPerkFull'), pt = $('contPerkFullTxt');
-  if (pf) pf.textContent = fuelGame ? '⛽' : '❤️';
+  if (pf) pf.textContent = fuelGame ? '{i:fuel-pump}' : '{i:red-heart}';
   if (pt) pt.textContent = fuelGame ? 'Tam depo' : 'Tam can';
   $('continueOverlay').classList.remove('hidden');
   startContinueCountdown(); // geri sayım çubuğu: transform scaleX 1 -> 0 (CSS geçişi)
@@ -94,7 +94,7 @@ export async function acceptContinue() {
     Run.power('shield', CONT_SHIELD_S, null, null, { exact: true }); // 3 sn dokunulmazlık kalkanı
     Run.power('magnet', CONT_MAGNET_S);                               // aktif mıknatıs
     releaseGame();
-    showToast(`🎬 Devam! ${['⛽', '🪖', '🙃'].includes(g.continueIcon) ? '⛽ Depo dolu' : '❤️ Can dolu'} + 🛡️ ${CONT_SHIELD_S} sn kalkan + 🧲 mıknatıs`);
+    showToast(`{i:clapper-board} Devam! ${['{i:fuel-pump}', '{i:military-helmet}', '{i:upside-down-face}'].includes(g.continueIcon) ? '{i:fuel-pump} Depo dolu' : '{i:red-heart} Can dolu'} + {i:shield} ${CONT_SHIELD_S} sn kalkan + {i:magnet} mıknatıs`);
     return;
   }
   // Reklam izlenmedi / yarıda kapatıldı / hata: ödül yok, normal bitiş
@@ -116,7 +116,7 @@ export function onRoundRewardShown(goldEarned) {
   $('rewQuick')?.classList.toggle('hidden', !(state.lastMode === 'apex' && ['crash', 'flip', 'fuel'].includes(lastApexOutcome())));
   if (roundGold > 0) ensureRewarded(); // 2x butonu görünür; reklam hazır değilse şimdiden yüklensin
   refreshAdButtons();
-  refreshPityBars(); refreshBoostChip(); // 🎯 garanti çubuğu + 🔕 reklamsız süre
+  refreshPityBars(); refreshBoostChip(); // {i:bullseye} garanti çubuğu + {i:bell-with-slash} reklamsız süre
   flushPity();                           // oyun sırasında kazanılan garanti ödül
 }
 export async function doubleGold() {
@@ -135,7 +135,7 @@ export async function doubleGold() {
   const bonus = grantBonus(rollBonus('round'));
   showRoundBonus(bonus);
   AudioManager.sfx('record');
-  showToast(`🪙 +${roundGold} ek altın + 🎁 bonus ödül!`);
+  showToast(`{i:coin} +${roundGold} ek altın + {i:wrapped-gift} bonus ödül!`);
   saveState(); updateTopHud(); refreshBoostChip();
   refreshAdButtons();
 }
@@ -169,13 +169,13 @@ export function dailyCapsuleHTML() {
   if (!rewardedPlacementVisible() && !dailyCapsuleUsed()) return ''; // yalnızca web sürümünde gizli
   const used = dailyCapsuleUsed();
   return `<div class="shop-row daily-cap" data-cap="daily">
-    <div class="cap-icon">🎁</div>
+    <div class="cap-icon">{i:wrapped-gift}</div>
     <div class="min-w-0 flex-1">
       <div class="text-[13px] font-black text-white">Ücretsiz Günlük Kapsül</div>
-      <div class="text-[10px] text-slate-400 leading-snug">Reklam izle: Standart Kapsül + 🎁 bonus (💰 altın paketi / 🎟️ yükseltme kuponu / ⚡ 15 dk 2x altın / 👑 özel görünüm) • günde 1</div>
+      <div class="text-[10px] text-slate-400 leading-snug">Reklam izle: Standart Kapsül + {i:wrapped-gift} bonus ({i:money-bag} altın paketi / {i:admission-tickets} yükseltme kuponu / {i:high-voltage} 15 dk 2x altın / {i:crown} özel görünüm) • günde 1</div>
     </div>
-    ${used ? '<span class="shop-max on">✓ Yarın tekrar</span>'
-      : '<button data-action="claimDailyCapsule" class="arcade-btn btn-3d shop-buy">🎬 İzle &amp; Aç</button>'}
+    ${used ? '<span class="shop-max on">{i:check-mark} Yarın tekrar</span>'
+      : '<button data-action="claimDailyCapsule" class="arcade-btn btn-3d shop-buy">{i:clapper-board} İzle &amp; Aç</button>'}
   </div>`;
 }
 
@@ -185,7 +185,7 @@ export async function openPrivacyPrefs() {
   if (btn) btn.disabled = true;
   const r = await openPrivacyOptions();
   if (btn) btn.disabled = false;
-  if (r.message) showToast(`🔒 ${r.message}`);
+  if (r.message) showToast(`{i:locked} ${r.message}`);
 }
 
 /* ---------------- Görünürlük ---------------- */
@@ -218,7 +218,7 @@ export async function watchAd(placement) {
   if (!earned) showToast('Reklam tamamlanmadı — ödül verilmedi.');
   return earned;
 }
-/** Her tamamlanan ödüllü reklam: 🔕 30 dk geçiş reklamı kapalı + 🎯 garanti sayaç (+1). */
+/** Her tamamlanan ödüllü reklam: {i:bell-with-slash} 30 dk geçiş reklamı kapalı + {i:bullseye} garanti sayaç (+1). */
 function onEarned() {
   addAdFree();
   const pity = notePityAd();
@@ -226,7 +226,7 @@ function onEarned() {
   if (pity) showPityReward(pity);
 }
 
-/* ---------------- v1.6.1 🎬 Süper Başlangıç ---------------- */
+/* ---------------- v1.6.1 {i:clapper-board} Süper Başlangıç ---------------- */
 export const SUPER_WINDOW_S = 7;
 export const SUPER_SHIELD_S = 6;
 let superTimer = null, superGame = null, superBusy = false;
@@ -268,7 +268,7 @@ export async function superStartTap() {
   if (!isApex) Run.power('shield', SUPER_SHIELD_S, null, null, { exact: true });
   try { g.superStart(); } catch (e) { console.warn('superStart', e); }
   AudioManager.sfx('powerup');
-  showToast(isApex ? '🚀 Süper Başlangıç: 300 m turbo + sınırsız yakıt!' : `🚀 Süper Başlangıç: 🛡️ ${SUPER_SHIELD_S} sn kalkan + hızlı başlangıç!`);
+  showToast(isApex ? '{i:rocket} Süper Başlangıç: 300 m turbo + sınırsız yakıt!' : `{i:rocket} Süper Başlangıç: {i:shield} ${SUPER_SHIELD_S} sn kalkan + hızlı başlangıç!`);
 }
 export const superStartVisible = () => !$('superStart')?.classList.contains('hidden');
 

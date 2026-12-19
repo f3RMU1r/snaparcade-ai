@@ -18,66 +18,66 @@ export const GAMES = {
   platformer: {
     // Vitrin kartı (oyunlar ekranı) ve hızlı oyun seçici bilgileri
     card: {
-      emoji: '🏃', short: 'Parkur', title: 'Fotoğraf Parkuru', genre: 'Platform', music: 'Pixel Odyssey',
+      emoji: '{i:person-running}', short: 'Parkur', title: 'Fotoğraf Parkuru', genre: 'Platform', music: 'Pixel Odyssey',
       art: 'from-cyan-400 via-sky-600 to-indigo-800', accent: 'text-[#00f5d4]', ring: 'border-cyan-400/40',
       btn: 'from-[#00f5d4] to-sky-500',
       desc: 'Fotoğrafındaki kenarlar platforma dönüşür. Çift zıpla, Air-Dash at, yükselen fırtınadan kaç!',
       playBtnId: 'platformerPlayBtn', playArgs: '["platformer"]',
-      scores: [{ id: 'hsPlatformer', icon: '🏆', label: 'Rekor' }]
+      scores: [{ id: 'hsPlatformer', icon: '{i:trophy}', label: 'Rekor' }]
     },
     create: createPlatformerGame,
-    mapTitle: '🏃 Fotoğraf Parkuru',
-    hudTitle: () => '🏃 Fotoğraf Parkuru',
+    mapTitle: '{i:person-running} Fotoğraf Parkuru',
+    hudTitle: () => '{i:person-running} Fotoğraf Parkuru',
     launchOpts: {},
     isLevelRun: () => true,
     hints: ['Sol: Kaydır Yürü • Sağ: Dokun Zıpla / Kaydır Dash', '←/→ veya A/D: Yürü • Space: Zıpla • Shift: Dash']
   },
   arena: {
     card: {
-      emoji: '🧟', short: 'Hayatta Kal', title: 'Siber Hayatta Kalma', genre: 'Roguelite Aksiyon', music: 'Cyber Kombat',
+      emoji: '{i:person-zombie}', short: 'Hayatta Kal', title: 'Siber Hayatta Kalma', genre: 'Roguelite Aksiyon', music: 'Cyber Kombat',
       art: 'from-fuchsia-500 via-rose-600 to-purple-900', accent: 'text-fuchsia-300', ring: 'border-fuchsia-400/40',
       btn: 'from-[#ff2e93] to-fuchsia-500',
       desc: 'Tek parmakla sürükle, silahın otomatik ateş etsin. Kristal topla, güç seç, Boss\'u yen!',
       playBtnId: 'arenaTowerBtn', playArgs: '["arena", { "tower": true }]',
-      altArgs: '["arena", { "endless": true }]', altLabel: '♾️ Sonsuz',
-      scores: [{ id: 'hsArena', icon: '🏆', label: 'Galibiyet' }, { id: 'hsSurvivor', icon: '♾️', label: 'Rekor' }]
+      altArgs: '["arena", { "endless": true }]', altLabel: '{i:gi-infinity} Sonsuz',
+      scores: [{ id: 'hsArena', icon: '{i:trophy}', label: 'Galibiyet' }, { id: 'hsSurvivor', icon: '{i:gi-infinity}', label: 'Rekor' }]
     },
     create: createSurvivorGame,
-    mapTitle: '🧟 Siber Hayatta Kalma',
-    hudTitle: (levelRun) => (levelRun ? '🧟 Siber Hayatta Kalma' : '♾️ Sonsuz Hayatta Kalma'),
+    mapTitle: '{i:person-zombie} Siber Hayatta Kalma',
+    hudTitle: (levelRun) => (levelRun ? '{i:person-zombie} Siber Hayatta Kalma' : '{i:gi-infinity} Sonsuz Hayatta Kalma'),
     launchOpts: { tower: true },
     isLevelRun: (opts) => !!opts.tower || (!opts.endless && !opts.quick && !opts.tournament),
     hints: ['Sürükle: Her Yöne Hareket • Silah Otomatik Ateş Eder', 'WASD / Oklar: Hareket • Silah Otomatik Ateş Eder']
   },
   sky: {
     card: {
-      emoji: '🚀', short: 'Gökyüzü', title: 'Gökyüzü Hücumu', genre: 'Uçuş / Koşu', music: 'Starlight Turbo',
+      emoji: '{i:rocket}', short: 'Gökyüzü', title: 'Gökyüzü Hücumu', genre: 'Uçuş / Koşu', music: 'Starlight Turbo',
       art: 'from-amber-300 via-orange-500 to-rose-700', accent: 'text-[#ffd166]', ring: 'border-amber-400/40',
       btn: 'from-[#ffd166] to-orange-500',
       desc: 'Basılı tut, jetpack ile süzül. Halkaları topla, FEVER aç, bölüm Boss\'unu geç!',
       playBtnId: 'skyCampaignBtn', playArgs: '["sky", { "campaign": true }]',
-      altArgs: '["sky", { "endless": true }]', altLabel: '♾️ Sonsuz',
-      scores: [{ id: 'hsSky', icon: '🏆', label: 'Rekor' }]
+      altArgs: '["sky", { "endless": true }]', altLabel: '{i:gi-infinity} Sonsuz',
+      scores: [{ id: 'hsSky', icon: '{i:trophy}', label: 'Rekor' }]
     },
     create: createSkyGame,
-    mapTitle: '🚀 Gökyüzü Seferi',
-    hudTitle: (levelRun) => (levelRun ? '🚀 Gökyüzü Seferi' : '♾️ Sonsuz Mod'),
+    mapTitle: '{i:rocket} Gökyüzü Seferi',
+    hudTitle: (levelRun) => (levelRun ? '{i:rocket} Gökyüzü Seferi' : '{i:gi-infinity} Sonsuz Mod'),
     launchOpts: { campaign: true },
     isLevelRun: (opts) => !!opts.campaign,
     hints: ['Basılı Tut: Yüksel • Sağa Kaydır / Çift Dokun: Turbo Dash', 'Space basılı: Yüksel • Shift: Turbo Dash']
   },
   smash: {
     card: {
-      emoji: '💥', short: 'Sapan', title: 'Fizik Yıkım — Sapan', genre: 'Fizik Bulmaca', music: 'Funky Demolition',
+      emoji: '{i:collision}', short: 'Sapan', title: 'Fizik Yıkım — Sapan', genre: 'Fizik Bulmaca', music: 'Funky Demolition',
       art: 'from-emerald-300 via-teal-500 to-cyan-800', accent: 'text-emerald-300', ring: 'border-emerald-400/40',
       btn: 'from-emerald-400 to-teal-500',
       desc: 'Sapanı ger, kuleleri ve TNT sandıklarını yık. Havada dokun: 3\'lü Bölünme!',
       playBtnId: 'smashPlayBtn', playArgs: '["smash"]',
-      scores: [{ id: 'hsSmash', icon: '🏆', label: 'Rekor' }]
+      scores: [{ id: 'hsSmash', icon: '{i:trophy}', label: 'Rekor' }]
     },
     create: createSmashGame,
-    mapTitle: '💥 Fizik Yıkım',
-    hudTitle: () => '💥 Fizik Yıkım — Sapan Arenası',
+    mapTitle: '{i:collision} Fizik Yıkım',
+    hudTitle: () => '{i:collision} Fizik Yıkım — Sapan Arenası',
     launchOpts: {},
     isLevelRun: () => true,
     hints: ["Sapanı Çek-Bırak • Havadayken Dokun: 3'lü Bölünme", "Fareyle Çek-Bırak • Space: 3'lü Bölünme"]
@@ -85,22 +85,22 @@ export const GAMES = {
   // 5. oyun: seviyesiz, sonsuz mesafe yarışı; araç ve yükseltmeler Garaj'dan (js/ui/garage.js)
   apex: {
     card: {
-      emoji: '🏔️', short: 'Apex', title: 'Apex Climb', genre: 'Fizik Yarış', music: 'Dust Rally',
+      emoji: '{i:snow-capped-mountain}', short: 'Apex', title: 'Apex Climb', genre: 'Fizik Yarış', music: 'Dust Rally',
       art: 'from-lime-300 via-amber-500 to-orange-800', accent: 'text-lime-300', ring: 'border-lime-400/40',
       btn: 'from-lime-300 to-amber-400',
       desc: 'Tepeleri tırman, havada takla at, yakıt bidonlarını kaçırma. Kask yere değerse tur biter!',
       playBtnId: 'apexPlayBtn', playArgs: '["apex"]',
-      altAction: 'openGarage', altArgs: '[]', altLabel: '🔧 Garaj',
-      scores: [{ id: 'hsApex', icon: '🏁', label: 'En uzak (m)' }],
+      altAction: 'openGarage', altArgs: '[]', altLabel: '{i:wrench} Garaj',
+      scores: [{ id: 'hsApex', icon: '{i:chequered-flag}', label: 'En uzak (m)' }],
       stageUI: true // v1.7.0 etap seçimi; v2.2.0: 8 biyom sekmesi + 5'li etap kartı + Günün Etabı + Sonsuz Mod
     },
     create: createApexGame,
-    mapTitle: '🏔️ Apex Climb',
+    mapTitle: '{i:snow-capped-mountain} Apex Climb',
     hudTitle: (_lr, o = {}) => {
-      if (o.endless) return '♾️ Sonsuz Mod';
+      if (o.endless) return '{i:gi-infinity} Sonsuz Mod';
       const st = getStage(o.stage ?? apexState().stage);
-      if (o.daily) return `📅 ${st.icon} Etap ${st.id}${o.dailyTrial && o.vehicle ? ` • 🎁 ${getVehicle(o.vehicle).emoji}` : ''}`;
-      return getTestDrive() ? `🎬 Test Sürüşü • ${st.icon} Etap ${st.id} • ${getVehicle(getTestDrive()).name}` : `${st.icon} Etap ${st.id}: ${st.short}`;
+      if (o.daily) return `{i:calendar} ${st.icon} Etap ${st.id}${o.dailyTrial && o.vehicle ? ` • {i:wrapped-gift} ${getVehicle(o.vehicle).emoji}` : ''}`;
+      return getTestDrive() ? `{i:clapper-board} Test Sürüşü • ${st.icon} Etap ${st.id} • ${getVehicle(getTestDrive()).name}` : `${st.icon} Etap ${st.id}: ${st.short}`;
     },
     launchOpts: {},
     isLevelRun: () => false,

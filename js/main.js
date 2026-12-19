@@ -3,12 +3,14 @@
  */
 import './core/polyfills.js'; // en önce: eski Safari roundRect yedeği
 import { afterSplash, initSplash } from './ui/splash.js';
+import { ICON_IDS, installDomIcons, preloadIcons } from './ui/icons.js';
 import { closeAudioMixer } from './core/audio.js';
 import { AudioManager, selectJukeboxTrack, setEngineVolume, setMusicVolume, setSfxVolume, toggleAudioMixer, toggleMusicPlay, toggleReverbFx, toggleSfxPlay } from './core/audio-manager.js';
 import { initAudioUI, previewAudioLevel, setAudioLevel, setGameMusicMode, toggleAudioMute } from './ui/audio-ui.js';
 import { initGfxUI, setGfxQuality, setShowFps } from './ui/gfx-ui.js';
 import { exitActiveGame, launchGame, pauseGame, restartGame, resumeGame } from './core/engine.js';
 import { loadState, state, warmStarterSprites } from './core/state.js';
+import { cardArtIcons } from './core/economy.js';
 import { initBackButton } from './core/android.js';
 import { applyTheme } from './core/economy.js';
 import { initAds } from './core/ads.js';
@@ -29,6 +31,7 @@ initSplash(); // v2.4.0: fragman zamanlaması (animasyon CSS'te; modül yükleni
 const whenIdle = (fn, timeout = 1200) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout }) : setTimeout(fn, 200));
 window.onload = async function () {
   performance.mark('sa-boot-start');
+  installDomIcons(document.body); // v2.5.0: dinamik metinlerdeki ikon belirteçleri -> yerel ikon görselleri
   renderGameCards();   // vitrin kartları (skor/seviye öğeleri updateTopHud'dan önce var olmalı)
   await loadState();
   AudioManager.syncFromState(); // v2.0.0: ses tercihleri kayıt şemasıyla (state.audio) eşitlenir
@@ -49,6 +52,8 @@ window.onload = async function () {
     performance.mark('sa-menu-frame');
     warmStarterSprites(() => {
       performance.mark('sa-starters-ready');
+      // v2.5.0 tüm ikonlar (~400 KB, yerel) boşta belleğe: kapsül kart sanatı eşzamanlı çizilir, oyun / modal ikonları hazır
+      whenIdle(() => preloadIcons(cardArtIcons()).then(() => whenIdle(() => preloadIcons(ICON_IDS.slice()))));
       renderConsoleLoadout();
       if (state.currentTab === 'collection') renderCollection();
     });

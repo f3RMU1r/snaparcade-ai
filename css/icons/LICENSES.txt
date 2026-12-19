@@ -1,0 +1,41 @@
+SnapArcade AI — css/icons/ lisansları
+============================================
+
+Bu klasördeki ikonlar üçüncü taraf açık lisanslı kaynaklardan alınmış, 96x96 px WEBP olarak yeniden boyutlandırılmıştır.
+
+1) Microsoft Fluent UI Emoji (3D)
+   Kaynak : https://github.com/microsoft/fluentui-emoji
+   Lisans : MIT License — Copyright (c) Microsoft Corporation.
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+   documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+   rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+   persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and
+   this permission notice shall be included in all copies or substantial portions of the Software.
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+   WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+   ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+   Dosyalar (131): admission-tickets.webp, alien-monster.webp, articulated-lorry.webp, artist-palette.webp, astronaut.webp, automobile.webp, backhand-index-pointing-up.webp, bell-with-slash.webp, blue-square.webp, bomb.webp, boomerang.webp, bow-and-arrow.webp, broken-heart.webp, bullseye.webp, cactus.webp, calendar.webp, camera.webp, camera-with-flash.webp, chart-increasing.webp, check-mark.webp, check-mark-button.webp, chequered-flag.webp, cityscape.webp, clapper-board.webp, classical-building.webp, coin.webp, collision.webp, comet.webp, construction.webp, control-knobs.webp, counterclockwise-arrows-button.webp, crescent-moon.webp, crossed-swords.webp, crown.webp, dagger.webp, deciduous-tree.webp, desert-island.webp, dna.webp, down-arrow.webp, dragon.webp, droplet.webp, dvd.webp, ferris-wheel.webp, fire.webp, flying-saucer.webp, fox.webp, framed-picture.webp, frog.webp, fuel-pump.webp, game-die.webp, gear.webp, hammer.webp, high-voltage.webp, hourglass-not-done.webp, house.webp, ice.webp, inbox-tray.webp, joker.webp, label.webp, left-right-arrow.webp, light-bulb.webp, link.webp, locked.webp, magic-wand.webp, magnet.webp, military-helmet.webp, milky-way.webp, moai.webp, money-bag.webp, motorcycle.webp, movie-camera.webp, multiply.webp, mushroom.webp, next-track-button.webp, night-with-stars.webp, ninja.webp, octopus.webp, owl.webp, package.webp, paintbrush.webp, party-popper.webp, performing-arts.webp, person-running.webp, person-superhero.webp, person-zombie.webp, pickup-truck.webp, play-button.webp, purple-square.webp, racing-car.webp, rainbow.webp, red-heart.webp, right-arrow-curving-left.webp, robot.webp, rock.webp, rocket.webp, running-shoe.webp, shield.webp, shopping-cart.webp, skull.webp, skull-and-crossbones.webp, sled.webp, slightly-smiling-face.webp, smiling-face-with-horns.webp, snow-capped-mountain.webp, snowflake.webp, sparkles.webp, sponge.webp, sport-utility-vehicle.webp, sports-medal.webp, star.webp, star-off.webp, stopwatch.webp, straight-ruler.webp, sun.webp, sunglasses.webp, sunrise.webp, tornado.webp, trophy.webp, unlocked.webp, up-arrow.webp, upside-down-face.webp, video-game.webp, volcano.webp, warning.webp, wastebasket.webp, water-pistol.webp, wing.webp, wolf.webp, world-map.webp, wrapped-gift.webp, wrench.webp
+
+2) game-icons.net
+   Kaynak : https://game-icons.net — https://github.com/game-icons/icons
+   Lisans : Creative Commons Attribution 3.0 Unported (CC BY 3.0) — https://creativecommons.org/licenses/by/3.0/
+   Değişiklik: siyah zemin kaldırıldı, dikey metalik / renkli degrade ile tonlandı, koyu kenar eklendi, 96 px'e küçültüldü.
+   Atıf uygulama içinde: Ayarlar ekranının en altı.
+
+   gi-cage.webp  <-  delapouite/cage.svg  (yazar: delapouite, game-icons.net, CC BY 3.0)
+   gi-engine.webp  <-  lorc/gears.svg  (yazar: lorc, game-icons.net, CC BY 3.0)
+   gi-ghost.webp  <-  lorc/ghost.svg  (yazar: lorc, game-icons.net, CC BY 3.0)
+   gi-infinity.webp  <-  various-artists/infinity.svg  (yazar: various-artists, game-icons.net, CC BY 3.0)
+   gi-music.webp  <-  delapouite/musical-notes.svg  (yazar: delapouite, game-icons.net, CC BY 3.0)
+   gi-pause.webp  <-  guard13007/pause-button.svg  (yazar: guard13007, game-icons.net, CC BY 3.0)
+   gi-speaker.webp  <-  delapouite/speaker.svg  (yazar: delapouite, game-icons.net, CC BY 3.0)
+   gi-speaker-off.webp  <-  delapouite/speaker-off.svg  (yazar: delapouite, game-icons.net, CC BY 3.0)
+   gi-spring.webp  <-  delapouite/spring.svg  (yazar: delapouite, game-icons.net, CC BY 3.0)
+   gi-turbo.webp  <-  delapouite/rocket-thruster.svg  (yazar: delapouite, game-icons.net, CC BY 3.0)
+   gi-tyre.webp  <-  lorc/tyre.svg  (yazar: lorc, game-icons.net, CC BY 3.0)
+   gi-wheel.webp  <-  delapouite/car-wheel.svg  (yazar: delapouite, game-icons.net, CC BY 3.0)
+
+Kenney (CC0) paketleri kullanılmadı.

@@ -34,27 +34,27 @@ export const DEFAULT_QUESTS = [
 export function buildStarterCards() {
   return [
     {
-      id: 'starter_cat', role: 'hero', name: 'Süper Kedi', rarity: 'EFSANEVİ', element: '⚡ Siber',
+      id: 'starter_cat', role: 'hero', name: 'Süper Kedi', rarity: 'EFSANEVİ', element: '{i:high-voltage} Siber',
       atk: 84, def: 72, spd: 92, lvl: 1, xp: 0, img: starterSpriteIfReady('cat') || '',
       special: 'Lazer Miyavlama', quote: 'Mama kabı boşsa arena yanar!', custom: false
     },
     {
-      id: 'starter_coffee', role: 'hero', name: 'Sert Kahve', rarity: 'EPİK', element: '🔥 Alev',
+      id: 'starter_coffee', role: 'hero', name: 'Sert Kahve', rarity: 'EPİK', element: '{i:fire} Alev',
       atk: 88, def: 66, spd: 80, lvl: 1, xp: 0, img: starterSpriteIfReady('coffee') || '',
       special: 'Espresso Patlaması', quote: 'Pazartesi sabahı benden sorulur!', custom: false
     },
     {
-      id: 'starter_slipper', role: 'hero', name: 'Güdümlü Terlik', rarity: 'EFSANEVİ', element: '🌪️ Fırtına',
+      id: 'starter_slipper', role: 'hero', name: 'Güdümlü Terlik', rarity: 'EFSANEVİ', element: '{i:tornado} Fırtına',
       atk: 95, def: 68, spd: 86, lvl: 1, xp: 0, img: starterSpriteIfReady('slipper') || '',
       special: 'Isı Güdümlü Fırlatma', quote: 'Kaçabilirsin ama saklanamazsın!', custom: false
     },
     {
-      id: 'starter_map', role: 'map', name: 'Neon Oda', rarity: 'NADİR', element: '🌃 Harita',
+      id: 'starter_map', role: 'map', name: 'Neon Oda', rarity: 'NADİR', element: '{i:night-with-stars} Harita',
       atk: 0, def: 0, spd: 0, lvl: 1, xp: 0, img: starterSpriteIfReady('map') || '',
       special: 'Yüksek Platformlar', quote: 'Kendi odanda siber parkur!', custom: false
     },
     {
-      id: 'starter_weapon', role: 'weapon', name: 'Plazma Lazer', rarity: 'EPİK', element: '⚡ Silah',
+      id: 'starter_weapon', role: 'weapon', name: 'Plazma Lazer', rarity: 'EPİK', element: '{i:high-voltage} Silah',
       atk: 24, def: 0, spd: 12, lvl: 1, xp: 0, img: starterSpriteIfReady('laser') || '',
       special: 'Hızlı Plazma Atışı', quote: 'Işık hızında darbe!', custom: false
     }
@@ -93,7 +93,7 @@ export let state = {
   // v1.5.0 Apex Climb (araç, sahip olunanlar, araç başına 4 yükseltme, mesafe rekorları)
   apex: null, // loadState -> sanitizeApex ile doldurulur (modül döngüsünde üst düzey çağrı yok)
   // v1.6.0 bonus ödüller + görünümler
-  // 🎟️ kupon, ⚡ 2x altın bitiş zamanı (ms); v1.6.1: 🎯 garanti sayaç, 🔕 reklamsız süre, İzle&Tamamla, 🎡 çark
+  // {i:admission-tickets} kupon, {i:high-voltage} 2x altın bitiş zamanı (ms); v1.6.1: {i:bullseye} garanti sayaç, {i:bell-with-slash} reklamsız süre, İzle&Tamamla, {i:ferris-wheel} çark
   rewards: { coupons: 0, goldBoostUntil: 0, bonusesGot: 0, pity: 0, pityCycles: 0, adFreeUntil: 0, topupDay: '', topupCount: 0, wheelDay: '', wheelFreeUsed: false, wheelAds: 0, wheelSpins: 0 },
   skins: { platformer: 'default', arena: 'default', sky: 'default', smash: 'default' }, // kuşanılan model
   skinsOwned: [], // 'oyun:skin' anahtarları
@@ -229,7 +229,7 @@ export const LEGACY_V30_KEY = 'snaparcade_v3_ultimate';
 // 3.0 kart şeması (imageDataUrl, stats{}, level, skills[], battleCry) -> 3.2 şeması
 export function convertV30Card(c) {
   const rarityMap = { 'Efsanevi': 'EFSANEVİ', 'Epik': 'EPİK', 'Nadir': 'NADİR', 'MİTİK': 'MİTİK' };
-  const elemEmoji = { 'Şimşek': '⚡', 'Ateş': '🔥', 'Buz': '❄️', 'Kozmik': '🌌', 'Zehir': '☠️', 'Su': '💧', 'Toprak': '🪨', 'Rüzgar': '🌪️', 'Fırtına': '🌪️' };
+  const elemEmoji = { 'Şimşek': '{i:high-voltage}', 'Ateş': '{i:fire}', 'Buz': '{i:snowflake}', 'Kozmik': '{i:milky-way}', 'Zehir': '{i:skull-and-crossbones}', 'Su': '{i:droplet}', 'Toprak': '{i:rock}', 'Rüzgar': '{i:tornado}', 'Fırtına': '{i:tornado}' };
   const st = c.stats || {};
   const skills = Array.isArray(c.skills) ? c.skills : [];
   const special = (skills.find((s) => s.type === 'ozel') || skills.find((s) => s.type === 'ulti') || skills[0] || {}).name;
@@ -240,7 +240,7 @@ export function convertV30Card(c) {
     role,
     name: c.name || 'Eski Kart',
     rarity: rarityMap[c.rarity] || 'NADİR',
-    element: `${elemEmoji[el] || '✨'} ${el}`,
+    element: `${elemEmoji[el] || '{i:sparkles}'} ${el}`,
     atk: role === 'map' ? 0 : Math.min(99, Number(st.atk) || 75),
     def: role === 'map' ? 0 : Math.min(99, Number(st.def) || 70),
     spd: role === 'map' ? 0 : Math.min(99, Number(st.spd) || 75),
@@ -334,7 +334,7 @@ export async function loadState() {
     await imgSyncChain;
     // Eski anahtar yalnızca her şey yeni yere güvenle yazıldıysa silinir (5 MB kotayı boşaltır)
     if (ok && idbReady && !state._imgSyncFailed) localStorage.removeItem(LEGACY_V30_KEY);
-    setTimeout(() => showToast(`📦 3.0 kaydın taşındı: ${migratedCount} kart, altın ve skorlar aktarıldı!`), 400);
+    setTimeout(() => showToast(`{i:package} 3.0 kaydın taşındı: ${migratedCount} kart, altın ve skorlar aktarıldı!`), 400);
   }
 }
 export function saveState() {
@@ -353,8 +353,8 @@ export function saveState() {
   } catch (e) {
     ok = false;
     warnStorage(isQuotaError(e)
-      ? '⚠️ Tarayıcı depolaması dolu (5 MB)! İlerleme kaydedilemedi. Eski kartları sil veya PNG olarak indir.'
-      : '⚠️ İlerleme kaydedilemedi (tarayıcı depolamaya izin vermiyor).');
+      ? '{i:warning} Tarayıcı depolaması dolu (5 MB)! İlerleme kaydedilemedi. Eski kartları sil veya PNG olarak indir.'
+      : '{i:warning} İlerleme kaydedilemedi (tarayıcı depolamaya izin vermiyor).');
   }
   if (idbReady) syncImagesToIdb();
   return ok;

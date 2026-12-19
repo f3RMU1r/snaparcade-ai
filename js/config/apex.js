@@ -11,15 +11,15 @@ export const APEX_UPG_MAX = 5;
 export const APEX_UPG_BASE = [120, 280, 560, 950, 1500]; // Lv.n -> Lv.n+1 (araç çarpanıyla)
 
 export const APEX_UPGRADES = [
-  { id: 'engine', icon: '⚙️', name: 'Motor', per: '+%12 tork, +%6 azami hız' },
-  { id: 'susp', icon: '🌀', name: 'Süspansiyon', per: '+%10 yay/amortisör, +%6 havada kontrol' },
-  { id: 'tires', icon: '🛞', name: 'Lastikler', per: '+%9 tutunma' },
-  { id: 'fuel', icon: '⛽', name: 'Yakıt Deposu', per: '+%18 depo' },
+  { id: 'engine', icon: '{i:gi-engine}', name: 'Motor', per: '+%12 tork, +%6 azami hız' },
+  { id: 'susp', icon: '{i:gi-spring}', name: 'Süspansiyon', per: '+%10 yay/amortisör, +%6 havada kontrol' },
+  { id: 'tires', icon: '{i:gi-wheel}', name: 'Lastikler', per: '+%9 tutunma' },
+  { id: 'fuel', icon: '{i:fuel-pump}', name: 'Yakıt Deposu', per: '+%18 depo' },
   // v1.7.0: tekerlek yarıçapı tek kaynaktan büyür (fizik + çizim). Lv.5 = %35 daha büyük lastik.
-  { id: 'tireSize', icon: '⭕', name: 'Lastik Ebatı', per: '+%7 lastik çapı: yerden yükseklik, tümsek geçişi, tutuş' },
+  { id: 'tireSize', icon: '{i:gi-tyre}', name: 'Lastik Ebatı', per: '+%7 lastik çapı: yerden yükseklik, tümsek geçişi, tutuş' },
   // v2.3.0: Lv.0 kapalı. Takla Kafesi = kırılabilir kask kalkanı (şarj); Nitro = elle turbo (depo + itiş)
-  { id: 'rollCage', icon: '🛡️', name: 'Takla Kafesi', per: 'kask darbesini emen kırılabilir kalkan (Lv.1–5: 1/1/2/2/3 şarj, artan kurtarma)' },
-  { id: 'nitro', icon: '🔥', name: 'Nitro', per: 'elle turbo: depo 1.2→3.0 sn, itiş artar; takla / yakıt ile dolar' }
+  { id: 'rollCage', icon: '{i:gi-cage}', name: 'Takla Kafesi', per: 'kask darbesini emen kırılabilir kalkan (Lv.1–5: 1/1/2/2/3 şarj, artan kurtarma)' },
+  { id: 'nitro', icon: '{i:gi-turbo}', name: 'Nitro', per: 'elle turbo: depo 1.2→3.0 sn, itiş artar; takla / yakıt ile dolar' }
 ];
 /** v2.3.0 Takla Kafesi: seviye -> şarj, dokunulmazlık (sn), kurtarma itişi (px/sn) */
 export const CAGE_CHARGES = [0, 1, 1, 2, 2, 3];
@@ -42,28 +42,28 @@ export const TIRE_SIZE_STEP = 0.07;
          'collapse' (esneyen/çöken köprü + zıplama rampası), 'basalt' (sarp yokuş, sıkı yakıt), 'cave' (tavanlı tünel),
          'lowgrav' (düşük yerçekimi, krater, hız rampası). */
 export const APEX_BIOMES = [
-  { key: 'valley', name: 'Yeşil Vadi', icon: '🌳', mech: 'bridges', surf: 'grass', mechTxt: 'Ahşap köprüler, başlangıç dostu',
+  { key: 'valley', name: 'Yeşil Vadi', icon: '{i:deciduous-tree}', mech: 'bridges', surf: 'grass', mechTxt: 'Ahşap köprüler, başlangıç dostu',
     sky: ['#0ea5e9', '#7dd3fc', '#fde68a'], far: ['#64748b', '#475569'], caps: '#f1f5f9', mid: 'trees', midCol: ['#14532d', '#166534', '#15803d'],
     dirt: ['#7c4a21', '#5b3412', '#8b5a2b', '#a16207'], top: ['#16a34a', '#4ade80'], deco: 'tree', weather: null, night: false },
-  { key: 'canyon', name: 'Çöl Kanyonu', icon: '🌵', mech: 'sand', surf: 'sand', mechTxt: 'Kum tepeleri, yumuşak kum direnci',
+  { key: 'canyon', name: 'Çöl Kanyonu', icon: '{i:cactus}', mech: 'sand', surf: 'sand', mechTxt: 'Kum tepeleri, yumuşak kum direnci',
     sky: ['#f59e0b', '#fcd34d', '#fef3c7'], far: ['#c2410c', '#9a3412'], caps: null, mid: 'mesa', midCol: ['#b45309', '#d97706', '#92400e'],
     dirt: ['#c08446', '#a86b34', '#d6a266', '#8f5a2a'], top: ['#e9b872', '#fcd9a5'], deco: 'cactus', weather: null, night: false },
-  { key: 'snow', name: 'Karlı Dağ', icon: '🏔️', mech: 'ice', surf: 'snow', mechTxt: 'Kaygan buz yamaları, düşük tutuş',
+  { key: 'snow', name: 'Karlı Dağ', icon: '{i:snow-capped-mountain}', mech: 'ice', surf: 'snow', mechTxt: 'Kaygan buz yamaları, düşük tutuş',
     sky: ['#64748b', '#cbd5e1', '#f1f5f9'], far: ['#94a3b8', '#64748b'], caps: '#ffffff', mid: 'pines', midCol: ['#1e3a2f', '#14532d', '#e2e8f0'],
     dirt: ['#64748b', '#475569', '#94a3b8', '#7dd3fc'], top: ['#e2e8f0', '#ffffff'], deco: 'pine', weather: 'snow', night: false },
-  { key: 'swamp', name: 'Bataklık & Orman', icon: '🐸', mech: 'mud', surf: 'mud', mechTxt: 'Çamur havuzları (büyük lastik + güçlü motor avantajlı)',
+  { key: 'swamp', name: 'Bataklık & Orman', icon: '{i:frog}', mech: 'mud', surf: 'mud', mechTxt: 'Çamur havuzları (büyük lastik + güçlü motor avantajlı)',
     sky: ['#3f4f2a', '#8a9a5b', '#dfe6c4'], far: ['#4d5b33', '#3a4626'], caps: null, mid: 'swamp', midCol: ['#1a2e05', '#365314', '#4d7c0f'],
     dirt: ['#4a3b22', '#3b2f1a', '#6b5532', '#365314'], top: ['#4d7c0f', '#84cc16'], deco: 'reed', weather: null, night: false },
-  { key: 'site', name: 'Şantiye / Kırık Yol', icon: '🚧', mech: 'collapse', surf: 'gravel', mechTxt: 'Esneyen / çöken köprüler, zıplama rampaları',
+  { key: 'site', name: 'Şantiye / Kırık Yol', icon: '{i:construction}', mech: 'collapse', surf: 'gravel', mechTxt: 'Esneyen / çöken köprüler, zıplama rampaları',
     sky: ['#475569', '#94a3b8', '#fde68a'], far: ['#64748b', '#475569'], caps: null, mid: 'cranes', midCol: ['#334155', '#475569', '#f59e0b'],
     dirt: ['#78716c', '#57534e', '#a8a29e', '#44403c'], top: ['#52525b', '#a1a1aa'], deco: 'cone', weather: null, night: false },
-  { key: 'volcano', name: 'Volkanik Geçit', icon: '🌋', mech: 'basalt', surf: 'ash', mechTxt: 'Sarp bazalt yokuşlar, sıkı yakıt',
+  { key: 'volcano', name: 'Volkanik Geçit', icon: '{i:volcano}', mech: 'basalt', surf: 'ash', mechTxt: 'Sarp bazalt yokuşlar, sıkı yakıt',
     sky: ['#1c0a0a', '#7f1d1d', '#f97316'], far: ['#292524', '#1c1917'], caps: '#f97316', mid: 'spires', midCol: ['#0c0a09', '#292524', '#ea580c'],
     dirt: ['#292524', '#1c1917', '#44403c', '#7f1d1d'], top: ['#b91c1c', '#fb923c'], deco: 'rock', weather: 'embers', night: true },
-  { key: 'cave', name: 'Antik Mağara / Harabe', icon: '🏛️', mech: 'cave', surf: 'rubble', mechTxt: 'Alçak kaya tavanlı tüneller',
+  { key: 'cave', name: 'Antik Mağara / Harabe', icon: '{i:classical-building}', mech: 'cave', surf: 'rubble', mechTxt: 'Alçak kaya tavanlı tüneller',
     sky: ['#1c1917', '#57534e', '#d6d3d1'], far: ['#292524', '#1c1917'], caps: null, mid: 'ruins', midCol: ['#292524', '#44403c', '#a16207'],
     dirt: ['#57534e', '#3f3a36', '#78716c', '#1c1917'], top: ['#a8a29e', '#d6d3d1'], deco: 'column', weather: null, night: true },
-  { key: 'moon', name: 'Ay & Gece Otoyolu', icon: '🌙', mech: 'lowgrav', surf: 'dust', mechTxt: 'Düşük yerçekimi, dev kraterler, hız rampaları',
+  { key: 'moon', name: 'Ay & Gece Otoyolu', icon: '{i:crescent-moon}', mech: 'lowgrav', surf: 'dust', mechTxt: 'Düşük yerçekimi, dev kraterler, hız rampaları',
     sky: ['#020617', '#1e1b4b', '#312e81'], far: ['#334155', '#1e293b'], caps: null, mid: 'city', midCol: ['#0f172a', '#1e1b4b', '#f0abfc'],
     dirt: ['#4b5563', '#374151', '#6b7280', '#1f2937'], top: ['#6366f1', '#a5b4fc'], deco: 'lamp', weather: 'stars', night: true }
 ];
@@ -98,9 +98,9 @@ export const getStage = (id) => APEX_STAGES[Math.max(1, Math.min(STAGE_COUNT, Ma
 export const LEGACY_STAGE_MAP = Object.freeze({ 1: 1, 2: 6, 3: 11, 4: 26, 5: 36 });
 /** Biyom geçiş eşiği (alternatif yol): önceki biyomun finali bitmediyse toplam yıldız >= 9 x biyom sırası (~%60). */
 export const BIOME_STAR_REQ = APEX_BIOMES.map((_, b) => b * 9);
-/** ★2 hedef süresi (sn): ortalama ~14 m/sn */
+/** {i:star}2 hedef süresi (sn): ortalama ~14 m/sn */
 export const stagePar = (st) => Math.round(st.len / 14);
-export const STAR_FUEL = 0.4; // ★2: bitişte depo >= %40 (veya hedef süre)
+export const STAR_FUEL = 0.4; // {i:star}2: bitişte depo >= %40 (veya hedef süre)
 
 /* Araçlar. Alanlar:
    wb: dingil mesafesi (px) • cw/ch: gövde ölçüsü • r: tekerlek yarıçapı • M/m: gövde/tekerlek kütlesi
@@ -112,7 +112,7 @@ export const STAR_FUEL = 0.4; // ★2: bitişte depo >= %40 (veya hedef süre)
    yere bastırma), axles (görsel aks sayısı), sled/tracks (kayak / palet çizimi; temas yüzeyi fizik yarıçapında). */
 export const VEHICLES = [
   {
-    id: 'buggy', name: 'Arazi Buggy', emoji: '🏎️', cost: 0, costMul: 1,
+    id: 'buggy', name: 'Arazi Buggy', emoji: '{i:racing-car}', cost: 0, costMul: 1,
     desc: 'Hafif, dengeli, affedici. İlk tırmanış için ideal.',
     wb: 74, cw: 86, ch: 20, r: 17, M: 1, m: 0.16, k: 34, c: 4.4, rest: 24, up: 11, down: 9,
     torque: 9800, top: 760, mu: 1.18, fuel: 40, air: 6.5, grav: 1,
@@ -120,7 +120,7 @@ export const VEHICLES = [
     col: { body: '#f97316', dark: '#9a3412', trim: '#fde68a', cage: '#1f2937', rim: '#e5e7eb', helmet: '#ef4444' }
   },
   {
-    id: 'moto', name: 'Moto Kros', emoji: '🏍️', cost: 1200, costMul: 1.25, kind: 'moto',
+    id: 'moto', name: 'Moto Kros', emoji: '{i:motorcycle}', cost: 1200, costMul: 1.25, kind: 'moto',
     desc: 'Hafif ve çevik: hızlı ivmelenir, havada seri takla atar. Sürücü açıkta — denge ister.',
     wb: 70, cw: 64, ch: 14, r: 18, M: 0.72, m: 0.12, k: 30, c: 3.9, rest: 22, up: 12, down: 10,
     torque: 8800, top: 840, mu: 1.16, fuel: 38, air: 10.5, grav: 1,
@@ -128,7 +128,7 @@ export const VEHICLES = [
     col: { body: '#ef4444', dark: '#7f1d1d', trim: '#f8fafc', cage: '#111827', rim: '#d1d5db', helmet: '#facc15' }
   },
   {
-    id: 'monster', name: 'Monster Truck', emoji: '🛻', cost: 1500, costMul: 1.4,
+    id: 'monster', name: 'Monster Truck', emoji: '{i:pickup-truck}', cost: 1500, costMul: 1.4,
     desc: 'Dev tekerlek, uzun süspansiyon: kayaları ezer geçer.',
     wb: 90, cw: 104, ch: 28, r: 26, M: 1.5, m: 0.3, k: 44, c: 7.2, rest: 32, up: 15, down: 12,
     torque: 19500, top: 650, mu: 1.32, fuel: 52, air: 4.6, grav: 1,
@@ -136,7 +136,7 @@ export const VEHICLES = [
     col: { body: '#22c55e', dark: '#14532d', trim: '#bbf7d0', cage: '#111827', rim: '#facc15', helmet: '#3b82f6' }
   },
   {
-    id: 'pickup', name: 'Çöl Kamyoneti', emoji: '🚙', cost: 2200, costMul: 1.55, kind: 'pickup',
+    id: 'pickup', name: 'Çöl Kamyoneti', emoji: '{i:sport-utility-vehicle}', cost: 2200, costMul: 1.55, kind: 'pickup',
     desc: 'Uzun yollu yumuşak süspansiyon: çukur ve tümsekleri yutar. Dengeli orta sınıf.',
     wb: 88, cw: 110, ch: 24, r: 21, M: 1.3, m: 0.22, k: 30, c: 6.4, rest: 32, up: 17, down: 14,
     torque: 15200, top: 770, mu: 1.2, fuel: 56, air: 5, grav: 1,
@@ -144,7 +144,7 @@ export const VEHICLES = [
     col: { body: '#d97706', dark: '#78350f', trim: '#fef3c7', cage: '#1c1917', rim: '#e7e5e4', helmet: '#0ea5e9' }
   },
   {
-    id: 'rally', name: 'Ralli Arabası', emoji: '🚗', cost: 3000, costMul: 1.7,
+    id: 'rally', name: 'Ralli Arabası', emoji: '{i:automobile}', cost: 3000, costMul: 1.7,
     desc: 'Alçak gövde, yüksek hız. Düzlükte rakipsiz.',
     wb: 82, cw: 100, ch: 18, r: 16, M: 1.1, m: 0.15, k: 42, c: 5.2, rest: 18, up: 8, down: 8,
     torque: 12800, top: 1000, mu: 1.06, fuel: 46, air: 6, grav: 1,
@@ -152,7 +152,7 @@ export const VEHICLES = [
     col: { body: '#3b82f6', dark: '#1e3a8a', trim: '#f8fafc', cage: '#0f172a', rim: '#cbd5e1', helmet: '#f59e0b' }
   },
   {
-    id: 'sled', name: 'Kar Kızağı', emoji: '🛷', cost: 4200, costMul: 1.9, kind: 'sled', sled: true, iceGrip: 0.95, snowK: 1.18,
+    id: 'sled', name: 'Kar Kızağı', emoji: '{i:sled}', cost: 4200, costMul: 1.9, kind: 'sled', sled: true, iceGrip: 0.95, snowK: 1.18,
     desc: 'Ön kayak + arka palet: Karlı Dağ ve buz yamalarında rakipsiz tutuş.',
     wb: 80, cw: 96, ch: 18, r: 17, M: 1.0, m: 0.18, k: 36, c: 5, rest: 22, up: 10, down: 9,
     torque: 12000, top: 820, mu: 1.15, fuel: 50, air: 6.5, grav: 1,
@@ -160,7 +160,7 @@ export const VEHICLES = [
     col: { body: '#06b6d4', dark: '#164e63', trim: '#f0f9ff', cage: '#0f172a', rim: '#cbd5e1', helmet: '#f43f5e' }
   },
   {
-    id: 'space', name: 'Uzay Aracı', emoji: '🛸', cost: 6000, costMul: 2.2,
+    id: 'space', name: 'Uzay Aracı', emoji: '{i:flying-saucer}', cost: 6000, costMul: 2.2,
     desc: 'Düşük yerçekimi tahriği + havada itici. Taklaların ustası.',
     wb: 78, cw: 92, ch: 22, r: 18, M: 1.0, m: 0.16, k: 36, c: 4.8, rest: 24, up: 11, down: 10,
     torque: 11200, top: 900, mu: 1.2, fuel: 60, air: 9.5, grav: 0.8, thrust: 260,
@@ -168,7 +168,7 @@ export const VEHICLES = [
     col: { body: '#a855f7', dark: '#4c1d95', trim: '#67e8f9', cage: '#1e1b4b', rim: '#a5f3fc', helmet: '#e5e7eb' }
   },
   {
-    id: 'truck6', name: '6x6 Ağır Kamyon', emoji: '🚛', cost: 7500, costMul: 2.4, kind: 'truck6', axles: 3, mudK: 0.4, stab: 1.0,
+    id: 'truck6', name: '6x6 Ağır Kamyon', emoji: '{i:articulated-lorry}', cost: 7500, costMul: 2.4, kind: 'truck6', axles: 3, mudK: 0.4, stab: 1.0,
     desc: 'Çift arka aks, ağır ve devrilmeye dirençli: Bataklık ve Şantiye uzmanı.',
     wb: 104, cw: 124, ch: 30, r: 23, M: 1.9, m: 0.32, k: 46, c: 7.6, rest: 30, up: 14, down: 11,
     torque: 26000, top: 640, mu: 1.36, fuel: 64, air: 3.8, grav: 1,
@@ -176,7 +176,7 @@ export const VEHICLES = [
     col: { body: '#65a30d', dark: '#365314', trim: '#ecfccb', cage: '#1a2e05', rim: '#a3a3a3', helmet: '#f97316' }
   },
   {
-    id: 'formula', name: 'Formül Hill Climber', emoji: '🏁', cost: 11500, costMul: 2.8, kind: 'formula', downforce: 0.0011,
+    id: 'formula', name: 'Formül Hill Climber', emoji: '{i:chequered-flag}', cost: 11500, costMul: 2.8, kind: 'formula', downforce: 0.0011,
     desc: 'Yüksek hız + yere bastırma kuvveti: sert yokuş, gece otoyolu ve ay rampalarında güçlü.',
     wb: 92, cw: 112, ch: 14, r: 17, M: 1.05, m: 0.15, k: 52, c: 6, rest: 17, up: 7, down: 7,
     torque: 16500, top: 1180, mu: 1.2, fuel: 52, air: 6.2, grav: 1,
@@ -184,7 +184,7 @@ export const VEHICLES = [
     col: { body: '#e11d48', dark: '#4c0519', trim: '#f8fafc', cage: '#0f172a', rim: '#94a3b8', helmet: '#22d3ee' }
   },
   {
-    id: 'tank', name: 'Zırhlı Tank', emoji: '🪖', cost: 17000, costMul: 3.2, kind: 'tank', tracks: true, mudK: 0.35, iceGrip: 0.7, stab: 1.4,
+    id: 'tank', name: 'Zırhlı Tank', emoji: '{i:military-helmet}', cost: 17000, costMul: 3.2, kind: 'tank', tracks: true, mudK: 0.35, iceGrip: 0.7, stab: 1.4,
     desc: 'Paletli ağır tırmanıcı: en yüksek tutuş ve devrilme direnci. Geç etapların zirve aracı.',
     wb: 96, cw: 122, ch: 30, r: 20, M: 2.2, m: 0.36, k: 52, c: 8.4, rest: 22, up: 10, down: 8,
     torque: 31000, top: 600, mu: 1.55, fuel: 72, air: 3.2, grav: 1,
@@ -205,10 +205,10 @@ export const CAVE_CLEARANCE = Math.ceil(Math.max(...VEHICLES.map((v) => vehicleT
 
 /* v1.6.0 Araç boyaları (tüm araçlara uygulanır). reward: yalnızca ödül (Günlük Kapsül / tur sonu bonusu) ile açılır. */
 export const APEX_PAINTS = [
-  { id: 'stock', name: 'Fabrika Boyası', icon: '🎨', cost: 0 },
-  { id: 'camo', name: 'Çöl Kamuflajı', icon: '🪖', cost: 900, col: { body: '#a3a36b', dark: '#57532e', trim: '#d6d3a8', cage: '#2b2a1a', rim: '#78716c', helmet: '#65a30d' }, pattern: 'camo' },
-  { id: 'neon', name: 'Neon Gece', icon: '🌃', cost: 1600, col: { body: '#0f172a', dark: '#020617', trim: '#22d3ee', cage: '#f0abfc', rim: '#22d3ee', helmet: '#e879f9' }, pattern: 'stripe' },
-  { id: 'gold', name: 'Altın Kaplama', icon: '👑', cost: null, reward: true, col: { body: '#facc15', dark: '#a16207', trim: '#fff7cc', cage: '#713f12', rim: '#fde68a', helmet: '#fbbf24' }, pattern: 'shine' }
+  { id: 'stock', name: 'Fabrika Boyası', icon: '{i:artist-palette}', cost: 0 },
+  { id: 'camo', name: 'Çöl Kamuflajı', icon: '{i:military-helmet}', cost: 900, col: { body: '#a3a36b', dark: '#57532e', trim: '#d6d3a8', cage: '#2b2a1a', rim: '#78716c', helmet: '#65a30d' }, pattern: 'camo' },
+  { id: 'neon', name: 'Neon Gece', icon: '{i:night-with-stars}', cost: 1600, col: { body: '#0f172a', dark: '#020617', trim: '#22d3ee', cage: '#f0abfc', rim: '#22d3ee', helmet: '#e879f9' }, pattern: 'stripe' },
+  { id: 'gold', name: 'Altın Kaplama', icon: '{i:crown}', cost: null, reward: true, col: { body: '#facc15', dark: '#a16207', trim: '#fff7cc', cage: '#713f12', rim: '#fde68a', helmet: '#fbbf24' }, pattern: 'shine' }
 ];
 export const PAINT_IDS = APEX_PAINTS.map((p) => p.id);
 export const getPaint = (id) => APEX_PAINTS.find((p) => p.id === id) || APEX_PAINTS[0];
@@ -318,7 +318,7 @@ export function buyApexUpgrade(vid, uid, { coupon = false } = {}) {
   a.upg[vid][uid] = upgLevel(vid, uid) + 1;
   return { ok: true, level: a.upg[vid][uid], cost: coupon ? 0 : cost, coupon };
 }
-/* ---- v1.6.1 🎬 Kilitli araç test sürüşü (1 tur; kayıtlı araç değişmez) ---- */
+/* ---- v1.6.1 {i:clapper-board} Kilitli araç test sürüşü (1 tur; kayıtlı araç değişmez) ---- */
 let testDrive = null;
 export const getTestDrive = () => testDrive;
 /** Yalnızca kilitli araçlar için; reklam izlendikten sonra çağrılır. */

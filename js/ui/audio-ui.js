@@ -6,9 +6,9 @@
 import { AudioManager } from '../core/audio-manager.js';
 
 const KINDS = [
-  { kind: 'music', label: 'Müzik', on: '🎵', hint: 'Arka plan müziği' },
-  { kind: 'engine', label: 'Motor', on: '🏎️', hint: 'Apex Climb motor sesi' },
-  { kind: 'sfx', label: 'Efektler', on: '🔊', hint: 'Toplama, vuruş, düğme sesleri' }
+  { kind: 'music', label: 'Müzik', on: '{i:gi-music}', hint: 'Arka plan müziği' },
+  { kind: 'engine', label: 'Motor', on: '{i:racing-car}', hint: 'Apex Climb motor sesi' },
+  { kind: 'sfx', label: 'Efektler', on: '{i:gi-speaker}', hint: 'Toplama, vuruş, düğme sesleri' }
 ];
 const GM = [['off', 'Kapalı'], ['low', 'Kısık'], ['normal', 'Normal']];
 
@@ -24,7 +24,7 @@ function controlsHTML(compact) {
     </div>`).join('');
   const gm = `
     <div class="aud-gm">
-      <span>🎮 Oyun İçi Müzik</span>
+      <span>{i:video-game} Oyun İçi Müzik</span>
       <div class="aud-seg" role="group" aria-label="Oyun içi müzik">
         ${GM.map(([m, t]) => `<button type="button" data-action="setGameMusicMode" data-args='["${m}"]' data-gm="${m}" aria-pressed="false">${t}</button>`).join('')}
       </div>
@@ -39,7 +39,7 @@ export function syncAudioUI() {
     const kind = row.dataset.kind, on = AudioManager.isOn(kind), lvl = pct(AudioManager.getLevel(kind));
     const k = KINDS.find((x) => x.kind === kind);
     const btn = row.querySelector('.aud-mute');
-    btn.textContent = on ? k.on : '🔇';
+    btn.textContent = on ? k.on : '{i:gi-speaker-off}';
     btn.setAttribute('aria-pressed', String(on));
     row.classList.toggle('is-muted', !on);
     const r = row.querySelector('.aud-range');

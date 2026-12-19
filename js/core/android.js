@@ -56,7 +56,7 @@ export function handleBack() {
     return 'exit';
   }
   lastBackAt = now;
-  showToast('↩️ Çıkmak için tekrar geri tuşuna bas');
+  showToast('{i:right-arrow-curving-left} Çıkmak için tekrar geri tuşuna bas');
   return 'confirmExit';
 }
 

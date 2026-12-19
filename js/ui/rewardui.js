@@ -1,5 +1,5 @@
 /* SnapArcade AI — ui/rewardui.js (v1.6.0)
- * Bonus ödül kartları (Günlük Kapsül + tur sonu), "⚡ 2x Altın" sayacı ve Dükkân > 🎭 Görünüm sekmesi.
+ * Bonus ödül kartları (Günlük Kapsül + tur sonu), "{i:high-voltage} 2x Altın" sayacı ve Dükkân > {i:performing-arts} Görünüm sekmesi.
  * Sayaç: yalnızca çarpan aktifken tek bir 1 sn'lik zamanlayıcı çalışır, süre bitince kendini durdurur.
  */
 import { AudioManager } from '../core/audio-manager.js';
@@ -18,7 +18,7 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('tr-TR');
 
 /** Bonus ödül kartı (kapsül açılışı ve tur sonu ekranında). */
-export function bonusCardHTML(b, label = '🎁 BONUS ÖDÜL') {
+export function bonusCardHTML(b, label = '{i:wrapped-gift} BONUS ÖDÜL') {
   const i = bonusInfo(b);
   return `<div class="bonus-card" data-bonus="${b.type}${b.kind ? ':' + b.kind : ''}">
     <div class="bonus-icon">${i.icon}</div>
@@ -42,7 +42,7 @@ export function resetRoundBonus() {
 export function showRoundBonus(b) {
   const el = $('rewBonus');
   if (!el || !b) return;
-  el.innerHTML = bonusCardHTML(b, '🎁 REKLAM BONUSU');
+  el.innerHTML = bonusCardHTML(b, '{i:wrapped-gift} REKLAM BONUSU');
   el.classList.remove('hidden');
 }
 /** Tur sonunda 2x Altın Çarpanı uygulandıysa küçük not. */
@@ -50,10 +50,10 @@ export function showBoostNote(on) {
   const bl = $('rewBoostNote');
   if (!bl) return;
   bl.classList.toggle('hidden', !on);
-  if (on) bl.innerHTML = `⚡ 2x Altın Çarpanı uygulandı • kalan <b data-boost-left>${fmtLeft(goldBoostLeftMs())}</b>`;
+  if (on) bl.innerHTML = `{i:high-voltage} 2x Altın Çarpanı uygulandı • kalan <b data-boost-left>${fmtLeft(goldBoostLeftMs())}</b>`;
 }
 
-/* ---- ⚡ 2x Altın + 🔕 reklamsız süre sayaçları (tek zamanlayıcı, yalnızca biri aktifken) ---- */
+/* ---- {i:high-voltage} 2x Altın + {i:bell-with-slash} reklamsız süre sayaçları (tek zamanlayıcı, yalnızca biri aktifken) ---- */
 let boostTimer = null;
 export function refreshBoostChip() {
   const on = goldBoostActive(), af = adFreeActive();
@@ -67,21 +67,21 @@ export function refreshBoostChip() {
 }
 export const boostTimerRunning = () => !!boostTimer;
 
-/* ---- Dükkân > 🎭 Görünüm ---- */
+/* ---- Dükkân > {i:performing-arts} Görünüm ---- */
 function priceBtn(action, args, cost) {
-  return `<button data-action="${action}" data-args='${JSON.stringify(args)}' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">🪙 ${fmt(cost)}</button>`;
+  return `<button data-action="${action}" data-args='${JSON.stringify(args)}' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">{i:coin} ${fmt(cost)}</button>`;
 }
 export function renderLooks() {
   const boost = goldBoostActive()
-    ? `<div class="mb-2 p-2.5 rounded-2xl bg-amber-400/10 border border-amber-300/40 text-[11px] text-amber-100">⚡ <b>2x Altın Çarpanı aktif</b> • kalan <b data-boost-left>${fmtLeft(goldBoostLeftMs())}</b></div>` : '';
+    ? `<div class="mb-2 p-2.5 rounded-2xl bg-amber-400/10 border border-amber-300/40 text-[11px] text-amber-100">{i:high-voltage} <b>2x Altın Çarpanı aktif</b> • kalan <b data-boost-left>${fmtLeft(goldBoostLeftMs())}</b></div>` : '';
   const games = SKIN_GAMES.map((g) => {
     const cur = equippedSkin(g.id);
     const rows = SKINS[g.id].map((s) => {
       const owned = skinOwned(g.id, s.id), on = cur === s.id;
       let btn;
-      if (on) btn = '<span class="shop-max on">✓ Kuşanıldı</span>';
+      if (on) btn = '<span class="shop-max on">{i:check-mark} Kuşanıldı</span>';
       else if (owned) btn = `<button data-action="equipSkin" data-args='["${g.id}","${s.id}"]' class="arcade-btn btn-3d shop-buy">Kuşan</button>`;
-      else if (s.reward) btn = '<span class="shop-max">🎁 Reklam Ödülü</span>';
+      else if (s.reward) btn = '<span class="shop-max">{i:wrapped-gift} Reklam Ödülü</span>';
       else btn = `<div class="flex flex-col items-start gap-1">${priceBtn('buySkin', [g.id, s.id], s.cost)}${topupBtnHTML('skin', [g.id, s.id], s.cost)}</div>`;
       return `<div class="look-card ${on ? 'on' : ''}" data-skin="${g.id}:${s.id}">
         <div class="text-2xl leading-none">${s.icon}</div>
@@ -97,9 +97,9 @@ export function renderLooks() {
   const paints = APEX_PAINTS.map((p) => {
     const owned = paintOwned(p.id), on = paint === p.id;
     let btn;
-    if (on) btn = '<span class="shop-max on">✓ Kuşanıldı</span>';
+    if (on) btn = '<span class="shop-max on">{i:check-mark} Kuşanıldı</span>';
     else if (owned) btn = `<button data-action="equipPaintLook" data-args='["${p.id}"]' class="arcade-btn btn-3d shop-buy">Kuşan</button>`;
-    else if (p.reward) btn = '<span class="shop-max">🎁 Reklam Ödülü</span>';
+    else if (p.reward) btn = '<span class="shop-max">{i:wrapped-gift} Reklam Ödülü</span>';
     else btn = `<div class="flex flex-col items-start gap-1">${priceBtn('buyPaintLook', [p.id], p.cost)}${topupBtnHTML('paint', [p.id], p.cost)}</div>`;
     const sw = p.col ? [p.col.body, p.col.trim, p.col.helmet] : ['#f97316', '#fde68a', '#ef4444'];
     return `<div class="look-card ${on ? 'on' : ''}" data-paint="${p.id}">
@@ -108,59 +108,59 @@ export function renderLooks() {
       <div class="mt-1">${btn}</div>
     </div>`;
   }).join('');
-  return `<p class="text-[11px] text-slate-400 mb-1">Kahramanının oyundaki modeli değişir (kart görselin korunur). 👑 Altın modeller yalnızca reklam bonusuyla düşer.</p>
+  return `<p class="text-[11px] text-slate-400 mb-1">Kahramanının oyundaki modeli değişir (kart görselin korunur). {i:crown} Altın modeller yalnızca reklam bonusuyla düşer.</p>
     ${boost}${games}
-    <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mt-3 mb-1.5">🏔️ Apex Climb • Araç Boyası</div>
+    <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mt-3 mb-1.5">{i:snow-capped-mountain} Apex Climb • Araç Boyası</div>
     <div class="grid grid-cols-2 gap-2">${paints}</div>
-    <div class="mt-3 p-3 rounded-2xl bg-slate-900/80 border border-white/10 text-[11px] text-slate-300">🎟️ Araç Yükseltme Kuponların: <b class="text-amber-200">${coupons()}</b> — Garaj'da altın yerine kullanılır.</div>`;
+    <div class="mt-3 p-3 rounded-2xl bg-slate-900/80 border border-white/10 text-[11px] text-slate-300">{i:admission-tickets} Araç Yükseltme Kuponların: <b class="text-amber-200">${coupons()}</b> — Garaj'da altın yerine kullanılır.</div>`;
 }
 function rerender() {
   saveState(); updateTopHud();
   import('./shop.js').then((m) => m.renderShop());
   import('./garage.js').then((m) => m.renderGarage());
 }
-function noGold(need) { AudioManager.sfx('hit'); showToast(`🪙 ${fmt(need)} altın daha gerekiyor — oyna, kazan!`); }
+function noGold(need) { AudioManager.sfx('hit'); showToast(`{i:coin} ${fmt(need)} altın daha gerekiyor — oyna, kazan!`); }
 export function buySkin(game, id) {
   const r = buySkinCore(game, id);
   if (!r.ok) { if (r.reason === 'altin') noGold(r.need); return; }
   AudioManager.sfx('record');
-  showToast(`🎭 ${SKINS[game].find((s) => s.id === id).name} açıldı ve kuşanıldı!`);
+  showToast(`{i:performing-arts} ${SKINS[game].find((s) => s.id === id).name} açıldı ve kuşanıldı!`);
   rerender();
 }
 export function equipSkin(game, id) {
   if (!equipSkinCore(game, id)) return;
   AudioManager.sfx('click');
-  showToast(`🎭 ${SKINS[game].find((s) => s.id === id).name} kuşanıldı`);
+  showToast(`{i:performing-arts} ${SKINS[game].find((s) => s.id === id).name} kuşanıldı`);
   rerender();
 }
 export function buyPaintLook(id) {
   const r = buyPaint(id);
   if (!r.ok) { if (r.reason === 'altin') noGold(r.need); return; }
   AudioManager.sfx('record');
-  showToast(`🎨 ${APEX_PAINTS.find((p) => p.id === id).name} boyası açıldı!`);
+  showToast(`{i:artist-palette} ${APEX_PAINTS.find((p) => p.id === id).name} boyası açıldı!`);
   rerender();
 }
 export function equipPaintLook(id) {
   if (!equipPaint(id)) return;
   AudioManager.sfx('click');
-  showToast(`🎨 Boya: ${APEX_PAINTS.find((p) => p.id === id).name}`);
+  showToast(`{i:artist-palette} Boya: ${APEX_PAINTS.find((p) => p.id === id).name}`);
   rerender();
 }
 
 /* ================= v1.6.1 ================= */
 const adsUI = () => import('./adui.js'); // döngüsel içe aktarma yerine çalışma anında
 
-/* ---- 🎯 Garanti ilerleme çubuğu (Market + ödül ekranı) ---- */
+/* ---- {i:bullseye} Garanti ilerleme çubuğu (Market + ödül ekranı) ---- */
 export function pityBarHTML() {
   const n = pityCount();
   const segs = Array.from({ length: PITY_CHEST_AT }, (_, i) => {
     const k = i + 1, on = k <= n;
-    const mark = k === PITY_COUPON_AT ? '🎟️' : k === PITY_CHEST_AT ? '🏆' : '';
+    const mark = k === PITY_COUPON_AT ? '{i:admission-tickets}' : k === PITY_CHEST_AT ? '{i:trophy}' : '';
     return `<div class="pity-seg ${on ? 'on' : ''} ${mark ? 'mark' : ''}" data-seg="${k}"><i></i>${mark ? `<span>${mark}</span>` : ''}</div>`;
   }).join('');
-  const next = n < PITY_COUPON_AT ? `${PITY_COUPON_AT - n} reklam sonra 🎟️ garanti kupon` : `${PITY_CHEST_AT - n} reklam sonra 🏆 Süper Sandık`;
+  const next = n < PITY_COUPON_AT ? `${PITY_COUPON_AT - n} reklam sonra {i:admission-tickets} garanti kupon` : `${PITY_CHEST_AT - n} reklam sonra {i:trophy} Süper Sandık`;
   return `<div class="pity-box" data-pity="${n}">
-    <div class="flex items-center justify-between text-[10px] font-black"><span class="text-amber-200">🎯 Garanti Ödül</span><span class="text-slate-300"><b data-pity-count>${n}</b>/${PITY_CHEST_AT} • ${next}</span></div>
+    <div class="flex items-center justify-between text-[10px] font-black"><span class="text-amber-200">{i:bullseye} Garanti Ödül</span><span class="text-slate-300"><b data-pity-count>${n}</b>/${PITY_CHEST_AT} • ${next}</span></div>
     <div class="pity-track">${segs}</div>
   </div>`;
 }
@@ -180,7 +180,7 @@ const pityQueue = [];
 export function showPityReward(b) {
   if (!b) return;
   const i = bonusInfo(b);
-  showToast(`🎯 Garanti ödül: ${i.icon} ${i.title}`);
+  showToast(`{i:bullseye} Garanti ödül: ${i.icon} ${i.title}`);
   pityQueue.push(b);
   flushPity();
 }
@@ -189,20 +189,20 @@ export function flushPity() {
   if (currentGame && state.currentTab === 'game' && $('rewardModal')?.classList.contains('hidden')) return; // oyun sürerken bekler
   const el = $('pityModal');
   if (!el) return;
-  $('pityList').innerHTML = pityQueue.splice(0).map((b) => bonusCardHTML(b, b.type === 'chest' ? '🏆 SÜPER SANDIK' : '🎯 GARANTİ ÖDÜL')).join('<div class="h-2"></div>');
+  $('pityList').innerHTML = pityQueue.splice(0).map((b) => bonusCardHTML(b, b.type === 'chest' ? '{i:trophy} SÜPER SANDIK' : '{i:bullseye} GARANTİ ÖDÜL')).join('<div class="h-2"></div>');
   el.classList.remove('hidden');
   AudioManager.sfx('record');
 }
 export function closePity() { $('pityModal')?.classList.add('hidden'); }
 export const pendingPity = () => pityQueue.length;
 
-/* ---- 🎬 İzle & Tamamla (eksik <= 500 altın, günde 3) ---- */
+/* ---- {i:clapper-board} İzle & Tamamla (eksik <= 500 altın, günde 3) ---- */
 /** kind: 'apexUpg' [vid, uid] | 'vehicle' [vid] | 'paint' [id] | 'skin' [game, id] */
 export function topupBtnHTML(kind, args, cost) {
   if (!rewardedPlacementVisible()) return '';
   const need = topupNeed(cost);
   if (!need) return '';
-  return `<button data-action="topUp" data-args='${JSON.stringify([kind, ...args])}' data-topup="${kind}" class="arcade-btn btn-3d shop-buy topup">🎬 İzle &amp; Tamamla (+${fmt(need)})</button>`;
+  return `<button data-action="topUp" data-args='${JSON.stringify([kind, ...args])}' data-topup="${kind}" class="arcade-btn btn-3d shop-buy topup">{i:clapper-board} İzle &amp; Tamamla (+${fmt(need)})</button>`;
 }
 let topupBusy = false;
 export async function topUp(kind, ...args) {
@@ -218,13 +218,13 @@ export async function topUp(kind, ...args) {
   };
   const cost = costOf();
   const need = cost == null ? 0 : topupNeed(cost);
-  if (!need) { showToast(topupLeft() <= 0 ? `🎬 Bugünkü ${TOPUP_DAILY} tamamlama hakkın bitti` : '🪙 Bu satın alım için tamamlama kullanılamıyor'); return; }
+  if (!need) { showToast(topupLeft() <= 0 ? `{i:clapper-board} Bugünkü ${TOPUP_DAILY} tamamlama hakkın bitti` : '{i:coin} Bu satın alım için tamamlama kullanılamıyor'); return; }
   topupBusy = true;
   const earned = await (await adsUI()).watchAd('altin-tamamla');
   topupBusy = false;
   if (!earned) return;
   applyTopup(need); // eksik altın yalnızca reklam tamamlanınca eklenir
-  showToast(`🎬 +${fmt(need)} altın eklendi — satın alım tamamlanıyor`);
+  showToast(`{i:clapper-board} +${fmt(need)} altın eklendi — satın alım tamamlanıyor`);
   const g = await import('./garage.js');
   if (kind === 'apexUpg') g.garageUpgrade(args[0], args[1]);
   else if (kind === 'vehicle') g.garageUnlock(args[0]);
@@ -233,7 +233,7 @@ export async function topUp(kind, ...args) {
   saveState(); updateTopHud();
 }
 
-/* ---- 🎡 Günlük Şans Çarkı ---- */
+/* ---- {i:ferris-wheel} Günlük Şans Çarkı ---- */
 let wheelRot = 0, spinning = false, lastSpin = null;
 export const isWheelSpinning = () => spinning;
 const SEG = 360 / WHEEL_SLICES.length;
@@ -242,15 +242,15 @@ export function renderWheel() {
   const grad = WHEEL_SLICES.map((s, i) => `${s.col} ${i * SEG}deg ${(i + 1) * SEG}deg`).join(', ');
   const lbls = WHEEL_SLICES.map((s, i) => `<span class="wheel-lbl" style="transform:rotate(${i * SEG + SEG / 2}deg)"><b>${s.icon}</b>${s.label}</span>`).join('');
   let btn;
-  if (st.free) btn = '<button data-action="wheelSpin" data-args=\'["free"]\' class="arcade-btn btn-3d w-full py-3 rounded-2xl bg-gradient-to-r from-[#ffd166] to-amber-500 text-slate-950 font-black text-sm">🎡 Ücretsiz Çevir</button>';
-  else if (st.adsLeft > 0 && rewardedPlacementVisible()) btn = `<button data-action="wheelSpin" data-args='["ad"]' class="arcade-btn btn-3d w-full py-3 rounded-2xl bg-gradient-to-r from-pink-400 to-violet-500 text-white font-black text-sm">🎬 İzle &amp; +1 Çevirme <span class="opacity-80">(${st.adsLeft}/${WHEEL_AD_DAILY})</span></button>`;
-  else btn = '<div class="text-center text-[11px] font-bold text-slate-400 py-2">✓ Bugünlük çevirmeler bitti — yarın yine gel!</div>';
-  const res = lastSpin ? `<div class="mt-2">${bonusCardHTML(lastSpin, '🎡 ÇARK ÖDÜLÜ')}</div>` : '';
-  return `<p class="text-[11px] text-slate-400 mb-2">Günde 1 ücretsiz çevirme • reklamla günde ${WHEEL_AD_DAILY} ekstra. Dilimler: altın paketleri, 🎟️ kupon, ⚡ 15 dk 2x altın, 👑 nadir görünüm.</p>
+  if (st.free) btn = '<button data-action="wheelSpin" data-args=\'["free"]\' class="arcade-btn btn-3d w-full py-3 rounded-2xl bg-gradient-to-r from-[#ffd166] to-amber-500 text-slate-950 font-black text-sm">{i:ferris-wheel} Ücretsiz Çevir</button>';
+  else if (st.adsLeft > 0 && rewardedPlacementVisible()) btn = `<button data-action="wheelSpin" data-args='["ad"]' class="arcade-btn btn-3d w-full py-3 rounded-2xl bg-gradient-to-r from-pink-400 to-violet-500 text-white font-black text-sm">{i:clapper-board} İzle &amp; +1 Çevirme <span class="opacity-80">(${st.adsLeft}/${WHEEL_AD_DAILY})</span></button>`;
+  else btn = '<div class="text-center text-[11px] font-bold text-slate-400 py-2">{i:check-mark} Bugünlük çevirmeler bitti — yarın yine gel!</div>';
+  const res = lastSpin ? `<div class="mt-2">${bonusCardHTML(lastSpin, '{i:ferris-wheel} ÇARK ÖDÜLÜ')}</div>` : '';
+  return `<p class="text-[11px] text-slate-400 mb-2">Günde 1 ücretsiz çevirme • reklamla günde ${WHEEL_AD_DAILY} ekstra. Dilimler: altın paketleri, {i:admission-tickets} kupon, {i:high-voltage} 15 dk 2x altın, {i:crown} nadir görünüm.</p>
     <div class="wheel-wrap">
       <div class="wheel-pointer"></div>
       <div id="wheelDisc" class="wheel-disc" style="background:conic-gradient(${grad});transform:rotate(${wheelRot}deg)">${lbls}</div>
-      <div class="wheel-hub">🎡</div>
+      <div class="wheel-hub">{i:ferris-wheel}</div>
     </div>
     <div id="wheelResult">${res}</div>
     <div class="mt-3">${btn}</div>`;
@@ -260,7 +260,7 @@ export async function wheelSpin(mode = 'free') {
   const st = wheelStatus();
   if (mode === 'free' && !st.free) return;
   if (mode === 'ad') {
-    if (st.adsLeft <= 0) { showToast('🎡 Bugünkü ekstra çevirmeler bitti'); return; }
+    if (st.adsLeft <= 0) { showToast('{i:ferris-wheel} Bugünkü ekstra çevirmeler bitti'); return; }
     const earned = await (await adsUI()).watchAd('cark');
     if (!earned) return; // çevirme yalnızca reklam tamamlanınca
   }
@@ -282,7 +282,7 @@ export async function wheelSpin(mode = 'free') {
   lastSpin = r.bonus;
   AudioManager.sfx('record');
   const i = bonusInfo(r.bonus);
-  showToast(`🎡 ${i.icon} ${i.title}`);
+  showToast(`{i:ferris-wheel} ${i.icon} ${i.title}`);
   import('./shop.js').then((m) => m.renderShop());
 }
 export const WHEEL_SPIN_MS = 3600;
@@ -296,20 +296,20 @@ export function showStageClear(r) {
   if (!el || !r || !r.stage) return;
   const st = r.stage, m = r.mask || 1;
   const par = Math.round(st.len / 14);
-  const goal = (ok, txt) => `<li class="${ok ? 'text-emerald-200' : 'text-slate-400'}">${ok ? '⭐' : '☆'} ${txt}</li>`;
+  const goal = (ok, txt) => `<li class="${ok ? 'text-emerald-200' : 'text-slate-400'}">${ok ? '{i:star}' : '{i:star-off}'} ${txt}</li>`;
   const conf = Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${CONF_COLS[i % CONF_COLS.length]};animation-delay:${(i % 9) * 0.07}s;--dx:${((i * 53) % 60) - 30}px"></i>`).join('');
   el.innerHTML = `<div class="confetti" aria-hidden="true">${conf}</div>
     <div class="stage-clear">
-      <div class="text-[11px] font-black tracking-wider text-lime-300">🏁 ETAP ${st.id} TAMAMLANDI • ${st.icon} ${st.name}</div>
-      <div class="text-3xl leading-none my-1 tracking-widest" data-stars="${r.stars}">${'⭐'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}</div>
+      <div class="text-[11px] font-black tracking-wider text-lime-300">{i:chequered-flag} ETAP ${st.id} TAMAMLANDI • ${st.icon} ${st.name}</div>
+      <div class="text-3xl leading-none my-1 tracking-widest" data-stars="${r.stars}">${'{i:star}'.repeat(r.stars)}${'{i:star-off}'.repeat(3 - r.stars)}</div>
       <ul class="text-[11px] font-bold text-left inline-block space-y-0.5">
         ${goal(m & 1, 'Etabı bitir')}
         ${goal(m & 2, `Depo ≥ %40 ya da süre ≤ ${par} sn <span class="opacity-70">(${Math.round((r.fuelFrac || 0) * 100)}% • ${Math.round(r.time || 0)} sn)</span>`)}
         ${goal(m & 4, `Takla kombosu <span class="opacity-70">(${r.flips || 0} takla)</span>`)}
       </ul>
-      <div class="text-[12px] font-black text-amber-200 mt-1">🪙 +${fmt(r.gold)} tamamlama altını${r.first ? ' (ilk kez!)' : ''}${r.newStars ? ` • +${r.newStars} yeni ⭐` : ''}</div>
-      ${r.unlocked ? `<div class="mt-1.5 text-[12px] font-black text-white">🔓 Yeni etap açıldı: ${r.unlocked.icon} ${r.unlocked.name} (${r.unlocked.len} m)</div>
-        <button data-action="playApexStage" data-args='[${r.unlocked.id}]' class="arcade-btn btn-3d mt-2 w-full py-2.5 rounded-2xl bg-gradient-to-r from-lime-300 to-amber-400 text-slate-950 font-black text-sm">▶ Sonraki Etap: ${r.unlocked.icon} ${r.unlocked.name}</button>` : ''}
+      <div class="text-[12px] font-black text-amber-200 mt-1">{i:coin} +${fmt(r.gold)} tamamlama altını${r.first ? ' (ilk kez!)' : ''}${r.newStars ? ` • +${r.newStars} yeni {i:star}` : ''}</div>
+      ${r.unlocked ? `<div class="mt-1.5 text-[12px] font-black text-white">{i:unlocked} Yeni etap açıldı: ${r.unlocked.icon} ${r.unlocked.name} (${r.unlocked.len} m)</div>
+        <button data-action="playApexStage" data-args='[${r.unlocked.id}]' class="arcade-btn btn-3d mt-2 w-full py-2.5 rounded-2xl bg-gradient-to-r from-lime-300 to-amber-400 text-slate-950 font-black text-sm">{i:play-button} Sonraki Etap: ${r.unlocked.icon} ${r.unlocked.name}</button>` : ''}
     </div>`;
   el.classList.remove('hidden');
 }

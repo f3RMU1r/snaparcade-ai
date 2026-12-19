@@ -8,6 +8,7 @@
  * Bellek sıçraması yok: havuzlar bir kez ayrılır, nesneler yeniden kullanılır. ctx.shadowBlur kullanılmaz.
  */
 import { AudioManager } from './audio-manager.js';
+import { drawText } from '../ui/icons.js';
 
 const MAX_PARTS = 64;
 const MAX_TEXTS = 24;
@@ -160,8 +161,7 @@ export const Juice = (() => {
         g.globalAlpha = Math.min(1, tx.life / tx.max * 2.2);
         g.font = `900 ${Math.round(tx.size * tx.scale)}px Outfit, sans-serif`;
         g.lineWidth = 3; g.strokeStyle = 'rgba(7, 10, 22, 0.92)';
-        g.strokeText(tx.str, tx.x, tx.y);
-        g.fillStyle = tx.col; g.fillText(tx.str, tx.x, tx.y);
+        g.fillStyle = tx.col; drawText(g, tx.str, tx.x, tx.y, true); // v2.5.0 ikonlu metin (kontur yalnız yazıya)
       }
       g.globalAlpha = 1;
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';

@@ -16,13 +16,13 @@ const HINT = {
 };
 function html() {
   return `<div class="gfx-ctl">
-    <div class="gfx-row"><span>🖼️ Grafik Kalitesi</span>
+    <div class="gfx-row"><span>{i:framed-picture} Grafik Kalitesi</span>
       <div class="aud-seg gfx-seg" role="group" aria-label="Grafik kalitesi">
         ${GFX_MODES.map((m) => `<button type="button" data-action="setGfxQuality" data-args='["${m}"]' data-gfx="${m}" aria-pressed="false">${GFX_LABELS[m]}</button>`).join('')}
       </div>
     </div>
     <p class="gfx-hint" id="gfxHint"></p>
-    <label class="gfx-row gfx-fps"><span>📈 FPS Göster</span>
+    <label class="gfx-row gfx-fps"><span>{i:chart-increasing} FPS Göster</span>
       <input type="checkbox" id="showFpsToggle" data-change="setShowFps" data-pass="event" aria-label="FPS göster">
     </label>
   </div>`;

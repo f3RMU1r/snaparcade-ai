@@ -12,9 +12,10 @@ import { finishGame } from '../ui/ui.js';
 import { arenaParams, arenaXpNeed } from '../config/difficulty.js';
 import { castShadowTop, createDepth } from '../core/depth.js';
 import { drawSkin, skinFor } from '../core/skinfx.js';
+import { drawText } from '../ui/icons.js';
 
 /* =========================================================================
-   11. GAME MODE 2: 🧟 SİBER HAYATTA KALMA (CYBER SURVIVOR)
+   11. GAME MODE 2: {i:person-zombie} SİBER HAYATTA KALMA (CYBER SURVIVOR)
    Tek parmak: tuvalde sürükle = yüzen joystick (360°) • Silah otomatik nişan alır.
    XP kristali -> 3'lü yükseltme seçimi • Sefer: dalga sayacı + Dev/Mega Boss • Sonsuz Mod.
    Oyun dünyası ekrandan büyüktür; kamera kahramanı izler.
@@ -27,13 +28,13 @@ export const SURVIVOR_ENEMIES = {
   bomber: { name: 'Patlayıcı', r: 14, hp: 14, spd: 98, dmg: 24, xp: 2, col: '#ef4444', w: 1.6 }
 };
 export const SURVIVOR_UPGRADES = [
-  { id: 'multi', label: '⚡ +1 Çoklu Atış', desc: 'Her atışta bir mermi daha', max: 5 },
-  { id: 'dmg', label: '🔥 +%25 Hasar', desc: 'Tüm silah hasarı artar', max: 99 },
-  { id: 'rate', label: '🚀 +%20 Atış Hızı', desc: 'Silah daha sık ateş eder', max: 8 },
-  { id: 'speed', label: '👟 +%15 Hareket Hızı', desc: 'Daha hızlı koşarsın', max: 6 },
-  { id: 'orb', label: '🛡️ Dönen Kalkan Küresi', desc: 'Etrafında dönüp düşmana çarpar', max: 4 },
-  { id: 'magnet', label: '🧲 Geniş Mıknatıs', desc: 'Kristalleri uzaktan çeker', max: 5 },
-  { id: 'heal', label: '❤️ +35 Can', desc: 'Can yeniler, azami can +10', max: 99 }
+  { id: 'multi', label: '{i:high-voltage} +1 Çoklu Atış', desc: 'Her atışta bir mermi daha', max: 5 },
+  { id: 'dmg', label: '{i:fire} +%25 Hasar', desc: 'Tüm silah hasarı artar', max: 99 },
+  { id: 'rate', label: '{i:rocket} +%20 Atış Hızı', desc: 'Silah daha sık ateş eder', max: 8 },
+  { id: 'speed', label: '{i:running-shoe} +%15 Hareket Hızı', desc: 'Daha hızlı koşarsın', max: 6 },
+  { id: 'orb', label: '{i:shield} Dönen Kalkan Küresi', desc: 'Etrafında dönüp düşmana çarpar', max: 4 },
+  { id: 'magnet', label: '{i:magnet} Geniş Mıknatıs', desc: 'Kristalleri uzaktan çeker', max: 5 },
+  { id: 'heal', label: '{i:red-heart} +35 Can', desc: 'Can yeniler, azami can +10', max: 99 }
 ];
 export function createSurvivorGame(W, H, opts = {}) {
   const hero = getActiveHero();
@@ -215,7 +216,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       x: Math.max(60, Math.min(AW - 60, pl.x + Math.cos(a) * d)), y: Math.max(60, Math.min(AH - 60, pl.y + Math.sin(a) * d)),
       r: mega ? 50 : mini ? 32 : 40, hp, maxHp: hp, spd: 52 * tempoOf(), pattern, mega, mini, phase2: false,
       shotT: 1.6, ringT: 3.2, spinA: 0, chargeT: 3, charging: 0, tele: 0, cdx: 0, cdy: 0, flash: 0,
-      name: `${mega ? '👑 MEGA BOSS' : mini ? (campaign ? '🛡️ Elit Muhafız' : '⚡ Ara Boss') : '💀 DEV BOSS'}: ${bossCard.name}`,
+      name: `${mega ? '{i:crown} MEGA BOSS' : mini ? (campaign ? '{i:shield} Elit Muhafız' : '{i:high-voltage} Ara Boss') : '{i:skull} DEV BOSS'}: ${bossCard.name}`,
       dmg: Math.round(16 + lvlEff * 0.4)
     };
     if (mini) { miniBosses.push(b); } else { boss = b; bossBanner = 1.6; bannerElite = false; }
@@ -296,7 +297,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       b.onclick = (e) => { e.preventDefault(); pickUpgrade(i); };
       return b;
     }));
-    document.getElementById('upgradeTitle').textContent = t < 0.5 ? `⚡ BAŞLANGIÇ GÜCÜ (${pendingUps} seçim)` : '⬆️ SEVİYE ATLADIN! Bir güç seç';
+    document.getElementById('upgradeTitle').textContent = t < 0.5 ? `{i:high-voltage} BAŞLANGIÇ GÜCÜ (${pendingUps} seçim)` : '{i:up-arrow} SEVİYE ATLADIN! Bir güç seç';
     document.getElementById('upgradeOverlay').classList.remove('hidden');
     AudioManager.sfx('win');
   }
@@ -349,7 +350,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       const hpFrac = Math.max(0, pl.hp) / pl.maxHp;
       const stars = hpFrac > 0.6 ? 3 : hpFrac > 0.3 ? 2 : 1;
       finishGame(true, score + L * 40 + Math.round(hpFrac * 300), 'Siber Hayatta Kalma',
-        `${boss ? boss.name : 'Boss'} yok edildi! ${kills} düşman${elitesKilled ? ` • 🛡️ ${elitesKilled} elit` : ''}${bp.mega ? ' (2x altın)' : ''}`, { stars, goldMult: bp.mega ? 2 : 1, goldBonus: eliteGold });
+        `${boss ? boss.name : 'Boss'} yok edildi! ${kills} düşman${elitesKilled ? ` • {i:shield} ${elitesKilled} elit` : ''}${bp.mega ? ' (2x altın)' : ''}`, { stars, goldMult: bp.mega ? 2 : 1, goldBonus: eliteGold });
     } else if (campaign) {
       finishGame(false, score, 'Siber Hayatta Kalma', `Siber sürü seni alt etti • ${kills} düşman`, { goldBonus: eliteGold });
     } else {
@@ -377,7 +378,7 @@ export function createSurvivorGame(W, H, opts = {}) {
     __god(on = true) { god = on; },
     __killElites() { for (const b of miniBosses) b.hp = 0; return miniBosses.length; },
     __hpInfo() { return [pl.hp, pl.maxHp]; },
-    /** v1.6.1 🎬 Süper Başlangıç: 6 sn %40 hızlı hareket (kalkan adui'den) */
+    /** v1.6.1 {i:clapper-board} Süper Başlangıç: 6 sn %40 hızlı hareket (kalkan adui'den) */
     superStart() { superT = 6; return true; },
     __superT() { return superT; },
     __visual() { return { skin, depth: depth ? depth.layers : 0, style: depth ? depth.style : null }; },
@@ -535,7 +536,7 @@ export function createSurvivorGame(W, H, opts = {}) {
         miniBosses.splice(i, 1); kills++; questKills++;
         if (campaign) { elitesKilled++; eliteGold += D.eliteGold; }
         { const [sx, sy] = scr(b.x, b.y); score += Run.award(500, sx, sy - b.r); Juice.hitstop(42); Juice.burst(sx, sy, '#ffd166', 14, 240);
-          if (campaign) Juice.text(sx, sy - b.r - 22, `🛡️ ELİT! +${D.eliteGold} 🪙`, { color: '#ffd166', size: 15, force: true }); }
+          if (campaign) Juice.text(sx, sy - b.r - 22, `{i:shield} ELİT! +${D.eliteGold} {i:coin}`, { color: '#ffd166', size: 15, force: true }); }
         Run.spawnPickup(b.x, b.y, SV_POWERS[powerIdx++ % SV_POWERS.length], 16);
         ParticlePool.burst(b.x, b.y, '#ffd166', 30, 320, 0); addShake(8);
         for (let k = 0; k < 6; k++) { const g = take(gems); if (g) Object.assign(g, { x: b.x + (Math.random() - 0.5) * 60, y: b.y + (Math.random() - 0.5) * 60, v: 4, homing: false, sp: 0 }); }
@@ -587,10 +588,10 @@ export function createSurvivorGame(W, H, opts = {}) {
 
       AudioManager.setIntensity(boss ? 1 : Math.min(0.8, waveT / 60));
       const remain = campaign ? Math.max(0, Math.ceil(waveDur - waveT)) : 0;
-      setHudText('hudStat1', `💀 ${kills} • ${score}`);
+      setHudText('hudStat1', `{i:skull} ${kills} • ${score}`);
       Run.setScore(score);
-      setHudText('hudStat2', boss ? `👑 Boss %${Math.max(0, Math.ceil(boss.hp / boss.maxHp * 100))}`
-        : campaign ? `⏱ ${remain} sn` : `⏱ ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`);
+      setHudText('hudStat2', boss ? `{i:crown} Boss %${Math.max(0, Math.ceil(boss.hp / boss.maxHp * 100))}`
+        : campaign ? `{i:stopwatch} ${remain} sn` : `{i:stopwatch} ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`);
     },
     draw(g, w, h) {
       if (Gfx.layerStale(bgLayer) || bgWorld !== world.id) {
@@ -641,7 +642,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       for (const it of drops) {
         if (!it.active) continue;
         g.font = '18px sans-serif';
-        g.fillText(it.kind === 'heart' ? '❤️' : it.kind === 'magnet' ? '🧲' : '💣', it.x, it.y + Math.sin(it.t * 4) * 3);
+        drawText(g, it.kind === 'heart' ? '{i:red-heart}' : it.kind === 'magnet' ? '{i:magnet}' : '{i:bomb}', it.x, it.y + Math.sin(it.t * 4) * 3);
       }
       // Düşmanlar
       for (const e of enemies) {
@@ -735,8 +736,7 @@ export function createSurvivorGame(W, H, opts = {}) {
       for (const n of nums) {
         if (!n.active) continue;
         g.globalAlpha = Math.min(1, n.life / 0.3);
-        g.lineWidth = 3; g.strokeStyle = 'rgba(15,23,42,0.9)'; g.strokeText(n.v, n.x, n.y);
-        g.fillStyle = n.col; g.fillText(n.v, n.x, n.y);
+        g.lineWidth = 3; g.strokeStyle = 'rgba(15,23,42,0.9)'; g.fillStyle = n.col; drawText(g, n.v, n.x, n.y, true);
       }
       g.globalAlpha = 1;
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -751,17 +751,17 @@ export function createSurvivorGame(W, H, opts = {}) {
       Gfx.bar(g, 12, 12, bw, 12, pl.hp / pl.maxHp, '#00f5d4', '#22d3ee');
       Gfx.bar(g, 12, 28, bw, 7, xp / xpNeed(), '#a855f7', '#ffd166');
       g.font = '900 10px Outfit'; g.fillStyle = '#ffffff';
-      g.fillText(`Güç ${plvl} • ${Math.max(0, Math.ceil(xpNeed() - xp))} XP`, 16 + bw, 35);
+      drawText(g, `Güç ${plvl} • ${Math.max(0, Math.ceil(xpNeed() - xp))} XP`, 16 + bw, 35);
       if (boss) {
         const bbw = Math.min(w - 24, 320), bx = (w - bbw) / 2, by = 46;
         Gfx.bar(g, bx, by, bbw, 12, boss.hp / boss.maxHp, boss.phase2 ? '#ef4444' : '#ff2e93', boss.phase2 ? '#f97316' : '#ffd166');
         g.font = '900 11px Outfit'; g.textAlign = 'center'; g.fillStyle = '#ffffff';
-        g.fillText(boss.name.slice(0, 40), w / 2, by + 26); g.textAlign = 'left';
+        drawText(g, boss.name.slice(0, 40), w / 2, by + 26); g.textAlign = 'left';
       } else if (campaign) {
         const frac = Math.min(1, Math.max(waveT / waveDur, kills / killGoal));
         Gfx.bar(g, w - 12 - bw, 12, bw, 8, frac, pal.a, pal.b);
         g.font = '900 10px Outfit'; g.textAlign = 'right'; g.fillStyle = '#ffffff';
-        g.fillText(`Boss'a ${Math.max(0, Math.ceil(waveDur - waveT))} sn`, w - 12, 34); g.textAlign = 'left';
+        drawText(g, `Boss'a ${Math.max(0, Math.ceil(waveDur - waveT))} sn`, w - 12, 34); g.textAlign = 'left';
       }
       if (hudOff) g.restore();
       if (bossBanner > 0) {
@@ -769,7 +769,7 @@ export function createSurvivorGame(W, H, opts = {}) {
         const bh = 46, by = h * 0.4;
         g.fillStyle = 'rgba(127, 29, 29, 0.85)'; g.fillRect(0, by, w, bh);
         g.fillStyle = '#ffd166'; g.font = '900 20px Space Grotesk'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(bannerElite ? '🛡️ ELİT MUHAFIZ GELDİ!' : boss && boss.mega ? '⚠️ MEGA BOSS GELİYOR!' : '⚠️ BOSS GELİYOR!', w / 2, by + bh / 2);
+        drawText(g, bannerElite ? '{i:shield} ELİT MUHAFIZ GELDİ!' : boss && boss.mega ? '{i:warning} MEGA BOSS GELİYOR!' : '{i:warning} BOSS GELİYOR!', w / 2, by + bh / 2);
         g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.globalAlpha = 1;
       }
     }

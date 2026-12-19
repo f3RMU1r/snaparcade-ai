@@ -32,23 +32,23 @@ export function rngShuffle(rng, arr) {
    5 DÜNYA x 10 BÖLÜM: tema ve bölüm planları (düzenlemesi kolay veri tabloları)
    ========================================================================= */
 export const WORLDS = [
-  { id: 1, name: 'Neon Şehir', emoji: '🌃', from: 1, to: 10, fx: null,
+  { id: 1, name: 'Neon Şehir', emoji: '{i:night-with-stars}', from: 1, to: 10, fx: null,
     rule: 'Standart fizik',
     pal: { bg0: '#070914', bg1: '#1b1446', ground0: '#0e7490', ground1: '#082f49', a: '#00f5d4', b: '#ff2e93', c: '#38bdf8', tint0: 'rgba(139,92,246,0.14)', tint1: 'rgba(0,245,212,0.06)', head: 'from-cyan-500 to-fuchsia-600' },
     phys: { gravity: 1, tempo: 1, slip: 0 } },
-  { id: 2, name: 'Kızıl Volkan', emoji: '🌋', from: 11, to: 20, fx: 'ember',
+  { id: 2, name: 'Kızıl Volkan', emoji: '{i:volcano}', from: 11, to: 20, fx: 'ember',
     rule: 'Hızlı tempo, ısı ve alev tuzakları',
     pal: { bg0: '#140303', bg1: '#4a0d0d', ground0: '#7c2d12', ground1: '#2a0a04', a: '#ff6b1a', b: '#ef4444', c: '#ffd166', tint0: 'rgba(239,68,68,0.16)', tint1: 'rgba(255,107,26,0.10)', head: 'from-red-600 to-orange-500' },
     phys: { gravity: 1, tempo: 1.15, slip: 0 } },
-  { id: 3, name: 'Buzul Laboratuvarı', emoji: '🧊', from: 21, to: 30, fx: 'snow',
+  { id: 3, name: 'Buzul Laboratuvarı', emoji: '{i:ice}', from: 21, to: 30, fx: 'snow',
     rule: 'Buzda hafif kayma, kırılgan bloklar',
     pal: { bg0: '#06121f', bg1: '#1e3a5f', ground0: '#bae6fd', ground1: '#38bdf8', a: '#7dd3fc', b: '#e0f2fe', c: '#a5f3fc', tint0: 'rgba(186,230,253,0.12)', tint1: 'rgba(56,189,248,0.08)', head: 'from-sky-400 to-cyan-200' },
     phys: { gravity: 1, tempo: 1.05, slip: 0.9 } },
-  { id: 4, name: 'Zehirli Orman', emoji: '🍄', from: 31, to: 40, fx: 'spore',
+  { id: 4, name: 'Zehirli Orman', emoji: '{i:mushroom}', from: 31, to: 40, fx: 'spore',
     rule: 'Rüzgâr, hareketli engeller, dinamik kalkanlar',
     pal: { bg0: '#03120a', bg1: '#2a0f3d', ground0: '#047857', ground1: '#1e0b2b', a: '#10b981', b: '#a855f7', c: '#84cc16', tint0: 'rgba(168,85,247,0.16)', tint1: 'rgba(16,185,129,0.10)', head: 'from-emerald-500 to-purple-600' },
     phys: { gravity: 1, tempo: 1.1, slip: 0 } },
-  { id: 5, name: 'Kozmik Çekirdek', emoji: '🌌', from: 41, to: 50, fx: 'stars',
+  { id: 5, name: 'Kozmik Çekirdek', emoji: '{i:milky-way}', from: 41, to: 50, fx: 'stars',
     rule: 'Düşük yerçekimi, portallar, hibrit zorluk',
     pal: { bg0: '#02030a', bg1: '#2e1065', ground0: '#6d28d9', ground1: '#1e1b4b', a: '#ffd166', b: '#a855f7', c: '#f472b6', tint0: 'rgba(168,85,247,0.18)', tint1: 'rgba(255,209,102,0.08)', head: 'from-amber-400 to-purple-600' },
     phys: { gravity: 0.82, tempo: 1.15, slip: 0 } }
@@ -58,7 +58,7 @@ export const LEVEL_BLUEPRINTS = {
   platformer: {
     layouts: { zigzag: 'ZİKZAK KULE', twin: 'İKİZ SÜTUN', stairs: 'MERDİVEN KOŞUSU', islands: 'ADA ATLAMA', elevator: 'MERKEZİ ASANSÖR', chimney: 'DAR BACA', bridge: 'KÖPRÜ GEÇİDİ', boss: 'BOSS TIRMANIŞI' },
     unlocks: { spikes: 2, trampoline: 4, moving: 6, fragile: 9, lasers: 13, teleport: 18 },
-    names: { spikes: 'Kırmızı diken tuzakları', trampoline: 'Yeşil trambolinler', moving: 'Hareketli neon platformlar', fragile: 'Kaybolan kırılgan platformlar', lasers: 'Açılıp kapanan lazer bariyerleri', teleport: 'Işınlanma portalları (mavi ↔ turuncu)' },
+    names: { spikes: 'Kırmızı diken tuzakları', trampoline: 'Yeşil trambolinler', moving: 'Hareketli neon platformlar', fragile: 'Kaybolan kırılgan platformlar', lasers: 'Açılıp kapanan lazer bariyerleri', teleport: 'Işınlanma portalları (mavi {i:left-right-arrow} turuncu)' },
     intro: { 2: 'DİKEN TARLASI', 4: 'YAY SIÇRAYIŞI', 6: 'HAREKETLİ RAYLAR', 9: 'KIRILGAN ZEMİN', 13: 'LAZER GEÇİDİ', 18: 'IŞINLANMA AĞI' }
   },
   smash: {
@@ -104,7 +104,7 @@ export function getBlueprint(mode, level) {
     out.mechanics = active(bp.unlocks);
     out.title = bp.intro[L] || bp.layouts[out.layout];
     out.rules = fresh(bp.unlocks).map((k) => `YENİ: ${bp.names[k]}`);
-    if (boss) out.rules.push('🔒 Tüm yıldızları topla, portal açılsın');
+    if (boss) out.rules.push('{i:locked} Tüm yıldızları topla, portal açılsın');
     if (out.rules.length < 2) out.rules.push(world.rule);
   } else if (mode === 'smash') {
     const pool = ['tower', 'pyramid', 'twin', 'bridge', 'bunker', 'stairs', 'roofhouse', 'tntdepot', 'pillars', 'maze', 'floating'];
@@ -113,7 +113,7 @@ export function getBlueprint(mode, level) {
     out.materials = active(bp.unlocks);
     out.title = bp.intro[L] || bp.templates[out.template];
     out.rules = fresh(bp.unlocks).map((k) => `YENİ: ${bp.names[k]}`);
-    if (boss) out.rules.push('👑 Merkezde 2 HP Boss hedef: ekstra ödül');
+    if (boss) out.rules.push('{i:crown} Merkezde 2 HP Boss hedef: ekstra ödül');
     if (out.rules.length < 2) out.rules.push(world.rule);
   } else if (mode === 'arena') {
     const E = bp.enemies;
@@ -125,8 +125,8 @@ export function getBlueprint(mode, level) {
     out.pillars = (L * 7 + world.id * 3) % 5;              // 0..4 sütun engeli
     out.title = bp.intro[L] || (boss ? `MEGA BOSS — ${bp.bosses[world.id - 1].toLocaleUpperCase('tr')}` : `${bp.titles[world.id - 1]} ${chapter}`);
     const fresh = Object.keys(E).filter((k) => E[k].unlock === L);
-    out.rules = [fresh.length ? E[fresh[0]].rule : `${out.waveTime} sn hayatta kal, sonra Boss gelir`, `${boss ? '👑 Mega ' : ''}Boss: ${bp.bosses[world.id - 1]}`];
-    if (out.elites) out.rules.push(`🛡️ ${out.elites} Elit Muhafız: yenince ekstra XP + altın`);
+    out.rules = [fresh.length ? E[fresh[0]].rule : `${out.waveTime} sn hayatta kal, sonra Boss gelir`, `${boss ? '{i:crown} Mega ' : ''}Boss: ${bp.bosses[world.id - 1]}`];
+    if (out.elites) out.rules.push(`{i:shield} ${out.elites} Elit Muhafız: yenince ekstra XP + altın`);
   } else if (mode === 'sky') {
     out.pattern = world.id - 1;
     out.title = bp.titles[world.id - 1];

@@ -12,6 +12,7 @@ import { finishGame } from '../ui/ui.js';
 import { castShadow, createDepth, styleForWorld } from '../core/depth.js';
 import { drawSkin, skinFor } from '../core/skinfx.js';
 import { smashParams, smashShots } from '../config/difficulty.js';
+import { drawText } from '../ui/icons.js';
 
 /* =========================================================================
    13. GAME MODE 4: FİZİK YIKIM — SAPAN ARENASI (SLINGSHOT + TNT + 3x SPLIT)
@@ -280,7 +281,7 @@ export function createSmashGame(W, H, opts = {}) {
     shotsLeft++; bonusShots++;
     AudioManager.sfx('powerup');
     Juice.burst(x, y, '#38bdf8', 12, 200);
-    Juice.text(x, y - 20, '🛡️ +1 ATIŞ', { color: '#7dd3fc', size: 14, force: true });
+    Juice.text(x, y - 20, '{i:shield} +1 ATIŞ', { color: '#7dd3fc', size: 14, force: true });
     return true;
   };
 
@@ -612,7 +613,7 @@ export function createSmashGame(W, H, opts = {}) {
     },
     // Reklamla devam: +2 atış (yıldız hesabına sayılmaz)
     revive() { shotsLeft += 3; bonusShots += 3; }, // reklamla devam: +3 atış (tam şarjör)
-    /** v1.6.1 🎬 Süper Başlangıç: 💣 ağır top + 2x skor (kalkan adui'den) */
+    /** v1.6.1 {i:clapper-board} Süper Başlangıç: {i:bomb} ağır top + 2x skor (kalkan adui'den) */
     superStart() { Run.power('heavy', 10); Run.power('x2', 10); return true; },
     __score() { return score; },
     __visual() { return { skin, depth: depth ? depth.layers : 0, style: depth ? depth.style : null }; },
@@ -644,7 +645,7 @@ export function createSmashGame(W, H, opts = {}) {
       }
       setHudText('hudStat1', `Skor: ${score}`);
       Run.setScore(score);
-      setHudText('hudStat2', `🎯 ${aliveCount}/${targets.length} • Atış: ${shotsLeft}`);
+      setHudText('hudStat2', `{i:bullseye} ${aliveCount}/${targets.length} • Atış: ${shotsLeft}`);
     },
     draw(g, w, h) {
       if (Gfx.layerStale(bgLayer)) {
@@ -725,7 +726,7 @@ export function createSmashGame(W, H, opts = {}) {
         } else if (ty === 'tnt') {
           Gfx.slab(g, blk.x, blk.y, blk.w, blk.h, r, '#ef4444', { top: '#f87171', bottom: '#991b1b', edge: '#fecaca', edgeW: 1.3 });
           g.fillStyle = '#ffffff'; g.font = `900 ${Math.max(6, Math.round(blk.w * 0.32))}px Outfit`; g.textAlign = 'center';
-          g.fillText('TNT', blk.x + blk.w / 2, blk.y + blk.h * 0.62); g.textAlign = 'left';
+          drawText(g, 'TNT', blk.x + blk.w / 2, blk.y + blk.h * 0.62); g.textAlign = 'left';
         }
         if (blk.layer2) { g.strokeStyle = blk.layer2 === 'stone' ? '#a8a29e' : '#f59e0b'; g.lineWidth = 2; g.strokeRect(blk.x + 2, blk.y + 2, blk.w - 4, blk.h - 4); }
         if (blk.hp < blk.maxHp && ty !== 'tnt' && ty !== 'steel') {
@@ -757,7 +758,7 @@ export function createSmashGame(W, H, opts = {}) {
         g.beginPath(); g.arc(tg.x, tg.y, tg.r, 0, Gfx.TAU);
         g.lineWidth = tg.boss ? 2.5 : 1.5; g.strokeStyle = tg.boss ? '#ffd166' : '#ffd1e8'; g.stroke();
         g.font = `bold ${Math.round(tg.r * 0.95)}px Outfit`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('😈', tg.x, tg.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        drawText(g, '{i:smiling-face-with-horns}', tg.x, tg.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
         if (tg.armored) {
           g.lineWidth = 3; g.strokeStyle = tg.hp >= 2 ? '#94a3b8' : 'rgba(148,163,184,0.4)';
           g.beginPath(); g.arc(tg.x, tg.y, tg.r + 2.5, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
@@ -765,7 +766,7 @@ export function createSmashGame(W, H, opts = {}) {
         if (tg.amp) { g.strokeStyle = 'rgba(255,209,102,0.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(tg.bx - tg.amp, tg.y + tg.r + 3); g.lineTo(tg.bx + tg.amp, tg.y + tg.r + 3); g.stroke(); }
         if (tg.boss) {
           g.font = `900 ${Math.round(tg.r * 0.7)}px Outfit`; g.textAlign = 'center'; g.fillStyle = '#ffd166';
-          g.fillText('👑', tg.x, tg.y - tg.r - 2); g.textAlign = 'left';
+          drawText(g, '{i:crown}', tg.x, tg.y - tg.r - 2); g.textAlign = 'left';
           for (let i = 0; i < 2; i++) { g.beginPath(); g.arc(tg.x - 5 + i * 10, tg.y + tg.r + 5, 3, 0, Gfx.TAU); g.fillStyle = i < tg.hp ? '#ffd166' : 'rgba(148,163,184,0.5)'; g.fill(); }
         }
       }

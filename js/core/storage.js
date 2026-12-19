@@ -52,7 +52,7 @@ export function warnStorage(msg) {
   const now = Date.now();
   if (now - lastStorageWarn < 20000) return; // her karede uyarı yağmasın
   lastStorageWarn = now;
-  showToast(msg || '⚠️ Depolama dolu! İlerleme kaydedilemedi. Eski kartları silip PNG olarak indirebilirsin.', { priority: true });
+  showToast(msg || '{i:warning} Depolama dolu! İlerleme kaydedilemedi. Eski kartları silip PNG olarak indirebilirsin.', { priority: true });
 }
 export function isQuotaError(e) {
   return e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
@@ -86,8 +86,8 @@ export function syncImagesToIdb() {
       } catch (e) {
         state._imgSyncFailed = true;
         warnStorage(isQuotaError(e)
-          ? '⚠️ Cihaz depolaması dolu! Bazı kart görselleri kaydedilemedi. Kullanmadığın kartları sil.'
-          : '⚠️ Kart görseli kaydedilemedi, sayfayı kapatmadan PNG olarak indir.');
+          ? '{i:warning} Cihaz depolaması dolu! Bazı kart görselleri kaydedilemedi. Kullanmadığın kartları sil.'
+          : '{i:warning} Kart görseli kaydedilemedi, sayfayı kapatmadan PNG olarak indir.');
       }
     }
     for (const id of orphans) {

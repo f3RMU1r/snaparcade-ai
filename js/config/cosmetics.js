@@ -1,33 +1,33 @@
 /* SnapArcade AI — config/cosmetics.js (v1.6.0)
  * İlk 4 oyunun açılabilir görsel modelleri (kahraman "skin"leri). Kart görseli korunur; model onu saran
- * zırh/kanat/atkı/alev gibi katmanlardır (çizim: js/core/skinfx.js). Dükkân > 🎭 Görünüm sekmesinden alınır;
+ * zırh/kanat/atkı/alev gibi katmanlardır (çizim: js/core/skinfx.js). Dükkân > {i:performing-arts} Görünüm sekmesinden alınır;
  * reward: true olanlar yalnızca Günlük Kapsül / tur sonu bonus ödülüyle açılır.
  */
 import { state } from '../core/state.js';
 
 export const SKIN_GAMES = [
-  { id: 'platformer', name: 'Fotoğraf Parkuru', icon: '🏃' },
-  { id: 'arena', name: 'Siber Hayatta Kalma', icon: '🧟' },
-  { id: 'sky', name: 'Gökyüzü Hücumu', icon: '🚀' },
-  { id: 'smash', name: 'Fizik Yıkım — Sapan', icon: '💥' }
+  { id: 'platformer', name: 'Fotoğraf Parkuru', icon: '{i:person-running}' },
+  { id: 'arena', name: 'Siber Hayatta Kalma', icon: '{i:person-zombie}' },
+  { id: 'sky', name: 'Gökyüzü Hücumu', icon: '{i:rocket}' },
+  { id: 'smash', name: 'Fizik Yıkım — Sapan', icon: '{i:collision}' }
 ];
 export const SKIN_GAME_IDS = SKIN_GAMES.map((g) => g.id);
 
-const DEF = { id: 'default', name: 'Klasik', icon: '🙂', cost: 0, desc: 'Yalnızca kahraman kartın' };
-const GOLD = { id: 'gold', name: 'Altın Efsane', icon: '👑', cost: null, reward: true, desc: 'Altın taç, altın çerçeve ve parıltı • yalnızca ödül' };
+const DEF = { id: 'default', name: 'Klasik', icon: '{i:slightly-smiling-face}', cost: 0, desc: 'Yalnızca kahraman kartın' };
+const GOLD = { id: 'gold', name: 'Altın Efsane', icon: '{i:crown}', cost: null, reward: true, desc: 'Altın taç, altın çerçeve ve parıltı • yalnızca ödül' };
 export const SKINS = {
   platformer: [DEF,
-    { id: 'ninja', name: 'Gölge Ninja', icon: '🥷', cost: 900, desc: 'Rüzgârda dalgalanan bandana ve atkı' },
-    { id: 'mech', name: 'Titan Zırh', icon: '🤖', cost: 1600, desc: 'Metal zırh, parlayan vizör, jet botlar' }, GOLD],
+    { id: 'ninja', name: 'Gölge Ninja', icon: '{i:ninja}', cost: 900, desc: 'Rüzgârda dalgalanan bandana ve atkı' },
+    { id: 'mech', name: 'Titan Zırh', icon: '{i:robot}', cost: 1600, desc: 'Metal zırh, parlayan vizör, jet botlar' }, GOLD],
   arena: [DEF,
-    { id: 'mech', name: 'Titan Zırh', icon: '🤖', cost: 900, desc: 'Metal zırh, parlayan vizör, jet botlar' },
-    { id: 'phantom', name: 'Hayalet Aura', icon: '👻', cost: 1600, desc: 'Dönen ruh halkaları ve sisli iz' }, GOLD],
+    { id: 'mech', name: 'Titan Zırh', icon: '{i:robot}', cost: 900, desc: 'Metal zırh, parlayan vizör, jet botlar' },
+    { id: 'phantom', name: 'Hayalet Aura', icon: '{i:gi-ghost}', cost: 1600, desc: 'Dönen ruh halkaları ve sisli iz' }, GOLD],
   sky: [DEF,
-    { id: 'jet', name: 'Jet Paketi', icon: '🧑‍🚀', cost: 900, desc: 'Sırt jeti, alev ve buhar izi' },
-    { id: 'dragon', name: 'Ejder Kanatları', icon: '🐉', cost: 1600, desc: 'Çırpan zarlı kanatlar' }, GOLD],
+    { id: 'jet', name: 'Jet Paketi', icon: '{i:astronaut}', cost: 900, desc: 'Sırt jeti, alev ve buhar izi' },
+    { id: 'dragon', name: 'Ejder Kanatları', icon: '{i:dragon}', cost: 1600, desc: 'Çırpan zarlı kanatlar' }, GOLD],
   smash: [DEF,
-    { id: 'meteor', name: 'Meteor Top', icon: '☄️', cost: 900, desc: 'Kaya kabuğu ve alev kuyruğu' },
-    { id: 'plasma', name: 'Plazma Çekirdek', icon: '⚡', cost: 1600, desc: 'Elektrik arkları ve enerji halkası' }, GOLD]
+    { id: 'meteor', name: 'Meteor Top', icon: '{i:comet}', cost: 900, desc: 'Kaya kabuğu ve alev kuyruğu' },
+    { id: 'plasma', name: 'Plazma Çekirdek', icon: '{i:high-voltage}', cost: 1600, desc: 'Elektrik arkları ve enerji halkası' }, GOLD]
 };
 export const skinKey = (game, id) => `${game}:${id}`;
 export const getSkin = (game, id) => (SKINS[game] || []).find((s) => s.id === id) || DEF;

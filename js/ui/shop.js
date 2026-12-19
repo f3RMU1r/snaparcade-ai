@@ -1,5 +1,5 @@
 /* SnapArcade AI — ui/shop.js
- * "🛒 Dükkan & Yükseltme" (üst bardaki 🪙) ve "⭐ Ödül Yolu" (üst bardaki ⭐) pencereleri.
+ * "{i:shopping-cart} Dükkan & Yükseltme" (üst bardaki {i:coin}) ve "{i:star} Ödül Yolu" (üst bardaki {i:star}) pencereleri.
  * Mantık core/economy.js'te; burası yalnızca çizim + data-action işleyicileri.
  * Animasyonlar yalnızca transform/opacity (css/styles.css: .cap-pod / .cap-reveal). Oyun sırasında açılmaz.
  */
@@ -7,13 +7,15 @@ import { AudioManager } from '../core/audio-manager.js';
 import {
   CAPSULES, ROAD, THEMES, UPGRADES, UPG_MAX, buyThemeCore, buyUpgradeCore, cardBonusText, cardUpg, cardUpgradeCost, claimRoadCore,
   equipThemeCore, nextRoadStep, openCapsuleCore, roadClaimableCount, roadClaimed, roadReady, shopHasAffordable, themeOwned, totalStars,
-  upgradeCost, upgradeLevel, upgradeCardCore
+  upgradeCost, upgradeLevel, upgradeCardCore,
+  cardArtIcons
 } from '../core/economy.js';
 import { saveState, state } from '../core/state.js';
 import { getCardImage } from '../core/storage.js';
 import { renderCollection, renderConsoleLoadout, renderHoloCardHTML, showToast, updateTopHud } from './ui.js';
 import { dailyCapsuleHTML } from './adui.js';
 import { bonusCardHTML, isWheelSpinning, refreshPityBars, renderLooks, renderWheel } from './rewardui.js';
+import { preloadIcons } from './icons.js';
 
 let shopTabId = 'upg';
 const $ = (id) => document.getElementById(id);
@@ -21,7 +23,7 @@ const fmt = (n) => Number(n).toLocaleString('tr-TR');
 
 function noGold(need) {
   AudioManager.sfx('hit');
-  showToast(`🪙 ${fmt(need)} altın daha gerekiyor — oyna, kazan!`);
+  showToast(`{i:coin} ${fmt(need)} altın daha gerekiyor — oyna, kazan!`);
 }
 function afterChange() {
   saveState();
@@ -30,6 +32,7 @@ function afterChange() {
 
 /* ======================= Dükkan ======================= */
 export function openShop(tab) {
+  preloadIcons(cardArtIcons()); // v2.5.0 kapsül kart sanatı ikonları hazır olsun
   if (state.currentTab === 'game') return;
   if (typeof tab === 'string') shopTabId = tab;
   AudioManager.sfx('click');
@@ -43,7 +46,7 @@ export function renderShop() {
   const modal = $('shopModal');
   if (!modal || modal.classList.contains('hidden')) return;
   $('shopGold').textContent = fmt(state.gold);
-  refreshPityBars(); // 🎯 garanti ödül çubuğu
+  refreshPityBars(); // {i:bullseye} garanti ödül çubuğu
   if (shopTabId === 'wheel' && isWheelSpinning()) return; // çark dönerken yeniden çizme (animasyon kesilmesin)
   document.querySelectorAll('#shopModal .shop-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === shopTabId));
   const body = $('shopBody');
@@ -70,7 +73,7 @@ function renderUpgrades() {
       </div>
       ${cost == null
         ? '<span class="shop-max">MAKS</span>'
-        : `<button data-action="buyUpgrade" data-args='["${u.id}"]' class="arcade-btn btn-3d shop-buy ${can ? '' : 'poor'}">🪙 ${fmt(cost)}</button>`}
+        : `<button data-action="buyUpgrade" data-args='["${u.id}"]' class="arcade-btn btn-3d shop-buy ${can ? '' : 'poor'}">{i:coin} ${fmt(cost)}</button>`}
     </div>`;
   }).join('');
 }
@@ -83,16 +86,16 @@ function renderCapsules() {
         <div class="text-[13px] font-black text-white">${c.name}</div>
         <div class="text-[10px] text-slate-400 leading-snug">${c.desc}</div>
       </div>
-      <button data-action="buyCapsule" data-args='["${c.id}"]' class="arcade-btn btn-3d shop-buy ${can ? '' : 'poor'}">🪙 ${fmt(c.cost)}</button>
+      <button data-action="buyCapsule" data-args='["${c.id}"]' class="arcade-btn btn-3d shop-buy ${can ? '' : 'poor'}">{i:coin} ${fmt(c.cost)}</button>
     </div>`;
   }).join('');
   return `${dailyCapsuleHTML()}${caps}
     <div class="mt-3 p-3 rounded-2xl bg-slate-900/80 border border-white/10 text-[11px] text-slate-300">
-      🧬 Füzyon Çekirdeği: <b id="shopCores" class="text-fuchsia-300">${state.fusionCores || 0}</b> — Füzyon Lab'da altın yerine harcanır ve yeni karta +5 istatistik verir.
+      {i:dna} Füzyon Çekirdeği: <b id="shopCores" class="text-fuchsia-300">${state.fusionCores || 0}</b> — Füzyon Lab'da altın yerine harcanır ve yeni karta +5 istatistik verir.
     </div>
     <div class="mt-2 p-3 rounded-2xl bg-slate-900/80 border border-white/10 text-[11px] text-slate-300">
-      ⬆️ <b>Kart Güç yükseltmesi</b> Koleksiyon ekranında: her kartın altındaki <b>Güç</b> butonuyla (Güç 1 → 5).
-      <button data-action="goCollection" class="arcade-btn ml-1 px-2 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-black">🃏 Koleksiyona git</button>
+      {i:up-arrow} <b>Kart Güç yükseltmesi</b> Koleksiyon ekranında: her kartın altındaki <b>Güç</b> butonuyla (Güç 1 → 5).
+      <button data-action="goCollection" class="arcade-btn ml-1 px-2 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 font-black">{i:joker} Koleksiyona git</button>
     </div>`;
 }
 function renderThemes() {
@@ -100,11 +103,11 @@ function renderThemes() {
   <div class="grid grid-cols-2 gap-2">` + Object.values(THEMES).map((t) => {
     const owned = themeOwned(t.id), on = state.theme === t.id;
     let btn;
-    if (on) btn = '<span class="shop-max on">✓ Kuşanıldı</span>';
+    if (on) btn = '<span class="shop-max on">{i:check-mark} Kuşanıldı</span>';
     else if (owned) btn = `<button data-action="equipTheme" data-args='["${t.id}"]' class="arcade-btn btn-3d shop-buy">Kuşan</button>`;
-    else if (t.road) btn = '<span class="shop-max">⭐ Ödül Yolu</span>';
-    else if (t.reward) btn = '<span class="shop-max">🎁 Reklam Ödülü</span>';
-    else btn = `<button data-action="buyTheme" data-args='["${t.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= t.cost ? '' : 'poor'}">🪙 ${fmt(t.cost)}</button>`;
+    else if (t.road) btn = '<span class="shop-max">{i:star} Ödül Yolu</span>';
+    else if (t.reward) btn = '<span class="shop-max">{i:wrapped-gift} Reklam Ödülü</span>';
+    else btn = `<button data-action="buyTheme" data-args='["${t.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= t.cost ? '' : 'poor'}">{i:coin} ${fmt(t.cost)}</button>`;
     return `<div class="theme-card ${on ? 'on' : ''}" data-theme-id="${t.id}">
       <div class="theme-swatch">${t.c.map((c) => `<i style="background:${c}"></i>`).join('')}</div>
       <div class="text-[12px] font-black text-white mt-1.5 truncate">${t.name}</div>
@@ -126,13 +129,13 @@ export function buyTheme(id) {
   if (!r.ok) { if (r.reason === 'altin') noGold(r.need); return; }
   equipThemeCore(id);
   AudioManager.sfx('record');
-  showToast(`🎨 ${THEMES[id].name} teması açıldı ve kuşanıldı!`);
+  showToast(`{i:artist-palette} ${THEMES[id].name} teması açıldı ve kuşanıldı!`);
   afterChange(); renderShop();
 }
 export function equipTheme(id) {
   if (!equipThemeCore(id)) return;
   AudioManager.sfx('click');
-  showToast(`🎨 Tema: ${THEMES[id].name}`);
+  showToast(`{i:artist-palette} Tema: ${THEMES[id].name}`);
   afterChange(); renderShop(); renderRoad();
 }
 
@@ -152,11 +155,11 @@ export function showCapsuleReveal(kind, res, bonus = null) {
   const cap = CAPSULES[kind] || CAPSULES.std;
   $('capPod').textContent = cap.icon;
   $('capResult').innerHTML = res.type === 'card'
-    ? `<div class="text-[11px] font-black text-amber-200 mb-1">${res.card.rarity === 'MİTİK' || res.card.rarity === 'EFSANEVİ' ? '✨ MUHTEŞEM ÇEKİLİŞ! ✨' : 'Yeni kart!'}</div>${renderHoloCardHTML(res.card, false)}
-       <button data-action="equipRevealed" data-args='["${res.card.id}"]' class="arcade-btn btn-3d mt-2 w-full py-2.5 rounded-xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-xs">✅ Hemen Kuşan</button>`
-    : `<div class="text-6xl">🧬</div><div class="text-base font-black text-fuchsia-200 mt-2">+${res.n} Füzyon Çekirdeği</div>
+    ? `<div class="text-[11px] font-black text-amber-200 mb-1">${res.card.rarity === 'MİTİK' || res.card.rarity === 'EFSANEVİ' ? '{i:sparkles} MUHTEŞEM ÇEKİLİŞ! {i:sparkles}' : 'Yeni kart!'}</div>${renderHoloCardHTML(res.card, false)}
+       <button data-action="equipRevealed" data-args='["${res.card.id}"]' class="arcade-btn btn-3d mt-2 w-full py-2.5 rounded-xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-xs">{i:check-mark-button} Hemen Kuşan</button>`
+    : `<div class="text-6xl">{i:dna}</div><div class="text-base font-black text-fuchsia-200 mt-2">+${res.n} Füzyon Çekirdeği</div>
        <div class="text-[11px] text-slate-300 mt-1">Toplam: ${state.fusionCores} — Füzyon Lab'da bedava ve güçlü füzyon!</div>`;
-  if (bonus) $('capResult').insertAdjacentHTML('beforeend', `<div class="mt-2">${bonusCardHTML(bonus, '🎁 GÜNLÜK BONUS')}</div>`);
+  if (bonus) $('capResult').insertAdjacentHTML('beforeend', `<div class="mt-2">${bonusCardHTML(bonus, '{i:wrapped-gift} GÜNLÜK BONUS')}</div>`);
   ov.classList.remove('hidden', 'revealed');
   void ov.offsetWidth; // animasyonu baştan başlat
   ov.classList.add('opening');
@@ -181,7 +184,7 @@ export function equipRevealed(id) {
   if (c.role === 'map') state.activeMapId = id;
   if (c.role === 'weapon') state.activeWeaponId = id;
   AudioManager.sfx('click');
-  showToast(`✅ ${c.name} kuşanıldı!`);
+  showToast(`{i:check-mark-button} ${c.name} kuşanıldı!`);
   afterChange(); renderConsoleLoadout(); closeCapsule();
 }
 export function goCollection() {
@@ -194,7 +197,7 @@ export function upgradeCard(id) {
   const r = upgradeCardCore(id);
   if (!r.ok) { if (r.reason === 'altin') noGold(r.need); return; }
   AudioManager.sfx('powerup');
-  showToast(`⬆️ ${r.card.name} Güç ${r.level}! ${cardBonusText(r.card)}`);
+  showToast(`{i:up-arrow} ${r.card.name} Güç ${r.level}! ${cardBonusText(r.card)}`);
   afterChange();
   if (state.currentTab === 'collection') renderCollection();
   renderConsoleLoadout();
@@ -203,9 +206,9 @@ export function upgradeCard(id) {
 export function cardUpgradeHTML(c) {
   const lv = cardUpg(c), cost = cardUpgradeCost(c);
   return `<div class="card-upg">
-    <div class="min-w-0"><div class="text-[11px] font-black text-amber-200">⬆️ Güç ${lv}/5</div><div class="text-[10px] text-slate-400 truncate">${cardBonusText(c)}</div></div>
+    <div class="min-w-0"><div class="text-[11px] font-black text-amber-200">{i:up-arrow} Güç ${lv}/5</div><div class="text-[10px] text-slate-400 truncate">${cardBonusText(c)}</div></div>
     ${cost == null ? '<span class="shop-max">MAKS</span>'
-      : `<button data-action="upgradeCard" data-args='["${c.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">🪙 ${fmt(cost)}</button>`}
+      : `<button data-action="upgradeCard" data-args='["${c.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">{i:coin} ${fmt(cost)}</button>`}
   </div>`;
 }
 
@@ -225,26 +228,26 @@ export function renderRoad() {
   const prevStars = [...ROAD].reverse().find((s) => s.stars <= stars)?.stars || 0;
   const pct = next ? Math.round(((stars - prevStars) / (next.stars - prevStars)) * 100) : 100;
   $('roadStars').textContent = stars;
-  $('roadNext').textContent = next ? `Sonraki hedef: ${next.stars} ⭐ (${next.stars - stars} kaldı)` : 'Tüm basamaklar açıldı! 👑';
+  $('roadNext').textContent = next ? `Sonraki hedef: ${next.stars} {i:star} (${next.stars - stars} kaldı)` : 'Tüm basamaklar açıldı! {i:crown}';
   $('roadBarFill').style.transform = `scaleX(${Math.max(0, Math.min(1, pct / 100))})`;
   $('roadBody').innerHTML = ROAD.map((st, i) => {
     const got = roadClaimed(i), ready = roadReady(i, stars);
     const state3 = got ? 'got' : ready ? 'ready' : 'locked';
     return `<div class="road-step ${state3}" data-step="${i}">
-      <div class="road-node">${got ? '✓' : st.icon}</div>
+      <div class="road-node">${got ? '{i:check-mark}' : st.icon}</div>
       <div class="min-w-0 flex-1">
-        <div class="text-[11px] font-black ${ready ? 'text-amber-200' : 'text-slate-300'}">${st.stars} ⭐</div>
+        <div class="text-[11px] font-black ${ready ? 'text-amber-200' : 'text-slate-300'}">${st.stars} {i:star}</div>
         <div class="text-[12px] font-bold text-white leading-snug">${st.label}</div>
       </div>
       ${got ? '<span class="shop-max on">Alındı</span>'
-        : ready ? `<button data-action="claimRoad" data-args="[${i}]" class="arcade-btn btn-3d shop-buy road-claim">🎁 Al</button>`
-        : `<span class="shop-max">🔒 ${st.stars - stars}</span>`}
+        : ready ? `<button data-action="claimRoad" data-args="[${i}]" class="arcade-btn btn-3d shop-buy road-claim">{i:wrapped-gift} Al</button>`
+        : `<span class="shop-max">{i:locked} ${st.stars - stars}</span>`}
     </div>`;
   }).join('');
   // Unvanlar
   const tl = $('roadTitles');
   tl.innerHTML = state.titles.length
-    ? state.titles.map((t) => `<button data-action="equipTitle" data-args='${JSON.stringify([t])}' class="arcade-btn title-chip ${state.title === t ? 'on' : ''}">🏷️ ${t}</button>`).join('')
+    ? state.titles.map((t) => `<button data-action="equipTitle" data-args='${JSON.stringify([t])}' class="arcade-btn title-chip ${state.title === t ? 'on' : ''}">{i:label} ${t}</button>`).join('')
       + (state.title ? '<button data-action="equipTitle" data-args=\'[""]\' class="arcade-btn title-chip">Unvanı kaldır</button>' : '')
     : '<span class="text-[11px] text-slate-400">Ödül Yolu basamaklarından unvan aç; üst barda ve skor kartında görünür.</span>';
 }
@@ -252,7 +255,7 @@ export function claimRoad(i) {
   const r = claimRoadCore(Number(i));
   if (!r.ok) return;
   AudioManager.sfx('record');
-  showToast(`🎁 ${r.gained.join(' • ')}`);
+  showToast(`{i:wrapped-gift} ${r.gained.join(' • ')}`);
   if (r.card) getCardImage(r.card);
   afterChange(); renderRoad();
   if (r.capsule) showCapsuleReveal('std', r.capsule);

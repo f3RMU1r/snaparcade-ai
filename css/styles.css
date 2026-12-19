@@ -467,3 +467,5 @@ body.game-fs #hudModeTitle { display: inline-block; max-width: 48vw; overflow: h
 .veh-strip { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 2px 1px 6px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
 .veh-strip > .g-card { flex: 0 0 158px; min-width: 0; scroll-snap-align: start; }
 @media (min-width: 900px) { .veh-strip > .g-card { flex-basis: 170px; } }
+/* v2.5.0 yerel ikon görselleri (emoji yerine; js/ui/icons.js). Metin boyuyla ölçeklenir, satır hizasında durur. */
+img.ico { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.24em; object-fit: contain; flex: none; pointer-events: none; user-select: none; -webkit-user-drag: none; image-rendering: auto; }

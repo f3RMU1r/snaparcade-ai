@@ -36,14 +36,14 @@ export function getLoadout() { return last || computeLoadout(); }
 
 export function loadoutBadgeItems(lo, mode) {
   const items = [];
-  if (lo.shields > 0) items.push(mode === 'smash' ? `🛡️ +${lo.shields} atış` : `🛡️ Kalkan x${lo.shields}`);
-  if (lo.scoreMul > 1) items.push(`⚔️ Skor x${lo.scoreMul}`);
-  if (lo.magnetMul > 1) items.push(`🧲 Mıknatıs +${Math.round((lo.magnetMul - 1) * 100)}%`);
-  if (lo.coinMul > 1) items.push(`🪙 Altın x${lo.coinMul}`);
-  if (lo.comboGuard) items.push('🧬 Kombo koruması');
-  if (lo.powerDurMul > 1) items.push(`⏱️ Güç +%${Math.round((lo.powerDurMul - 1) * 100)}`);
-  if (lo.comboBonus > 0) items.push(`🔗 Kombo +${lo.comboBonus} sn`);
-  if (lo.feverBonus > 0) items.push(`🔥 Ateş +${lo.feverBonus} sn`);
+  if (lo.shields > 0) items.push(mode === 'smash' ? `{i:shield} +${lo.shields} atış` : `{i:shield} Kalkan x${lo.shields}`);
+  if (lo.scoreMul > 1) items.push(`{i:crossed-swords} Skor x${lo.scoreMul}`);
+  if (lo.magnetMul > 1) items.push(`{i:magnet} Mıknatıs +${Math.round((lo.magnetMul - 1) * 100)}%`);
+  if (lo.coinMul > 1) items.push(`{i:coin} Altın x${lo.coinMul}`);
+  if (lo.comboGuard) items.push('{i:dna} Kombo koruması');
+  if (lo.powerDurMul > 1) items.push(`{i:stopwatch} Güç +%${Math.round((lo.powerDurMul - 1) * 100)}`);
+  if (lo.comboBonus > 0) items.push(`{i:link} Kombo +${lo.comboBonus} sn`);
+  if (lo.feverBonus > 0) items.push(`{i:fire} Ateş +${lo.feverBonus} sn`);
   return items;
 }
 

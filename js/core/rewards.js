@@ -1,9 +1,9 @@
 /* SnapArcade AI — core/rewards.js (v1.6.0)
  * Ödüllü reklamları değerli kılan bonus ödüller:
- *  - 💰 Yüksek altın paketi
- *  - 🎟️ Ücretsiz Araç Yükseltme Kuponu (Garaj'da altın yerine harcanır)
- *  - ⚡ 15 dk 2x Altın Çarpanı (gerçek saatle; üst üste eklenir, en fazla 2 saat)
- *  - 🎨 Özel görünüm: oyun skini (Altın Efsane), Altın Kaplama araç boyası, Prizma teması (yalnızca ödül)
+ *  - {i:money-bag} Yüksek altın paketi
+ *  - {i:admission-tickets} Ücretsiz Araç Yükseltme Kuponu (Garaj'da altın yerine harcanır)
+ *  - {i:high-voltage} 15 dk 2x Altın Çarpanı (gerçek saatle; üst üste eklenir, en fazla 2 saat)
+ *  - {i:artist-palette} Özel görünüm: oyun skini (Altın Efsane), Altın Kaplama araç boyası, Prizma teması (yalnızca ödül)
  * Kaynaklar: Dükkân > Günlük Kapsül ('daily') ve tur sonu 2x reklam ödülü ('round').
  * Saf mantık; çizim ui/rewardui.js'te.
  */
@@ -16,8 +16,8 @@ export const BOOST_MIN = 15;
 const BOOST_MAX_MS = 2 * 60 * 60 * 1000;
 
 /* v1.6.1 sabitleri */
-export const PITY_COUPON_AT = 3;     // 3. ödüllü reklam: garanti 🎟️ kupon
-export const PITY_CHEST_AT = 5;      // 5. ödüllü reklam: 🏆 Süper Sandık, sayaç başa döner
+export const PITY_COUPON_AT = 3;     // 3. ödüllü reklam: garanti {i:admission-tickets} kupon
+export const PITY_CHEST_AT = 5;      // 5. ödüllü reklam: {i:trophy} Süper Sandık, sayaç başa döner
 export const AD_FREE_MIN = 30;       // ödüllü izleyince geçiş reklamı kapalı süresi
 export const AD_FREE_MAX_MS = 2 * 60 * 60 * 1000;
 export const TOPUP_MAX_GAP = 500;    // "İzle & Tamamla": en fazla 500 altın eksik
@@ -46,7 +46,7 @@ export function sanitizeRewards(raw) {
     wheelDay: day(r.wheelDay), wheelFreeUsed: r.wheelFreeUsed === true, wheelAds: n(r.wheelAds, WHEEL_AD_DAILY), wheelSpins: n(r.wheelSpins, 1e9) };
 }
 
-/* ---- 🔕 Geçiş reklamı kapalı süresi (her ödüllü reklamla +30 dk, en fazla 2 saat) ---- */
+/* ---- {i:bell-with-slash} Geçiş reklamı kapalı süresi (her ödüllü reklamla +30 dk, en fazla 2 saat) ---- */
 export const adFreeLeftMs = (now = Date.now()) => Math.max(0, (rewardsState().adFreeUntil || 0) - now);
 export const adFreeActive = (now = Date.now()) => adFreeLeftMs(now) > 0;
 export function addAdFree(min = AD_FREE_MIN, now = Date.now()) {
@@ -55,7 +55,7 @@ export function addAdFree(min = AD_FREE_MIN, now = Date.now()) {
   return r.adFreeUntil;
 }
 
-/* ---- 🎯 Garanti ilerleme (pity) sayacı: toplam, günlük değil ---- */
+/* ---- {i:bullseye} Garanti ilerleme (pity) sayacı: toplam, günlük değil ---- */
 export const pityCount = () => rewardsState().pity || 0;
 /** Süper Sandık: yüksek altın + (açılmamış görünüm varsa %50 şans) ; hepsi açıksa ek büyük altın paketi. */
 export function rollSuperChest(r = Math.random) {
@@ -75,7 +75,7 @@ export function notePityAd(r = Math.random) {
   return out;
 }
 
-/* ---- 🎬 İzle & Tamamla (eksik altın <= 500, günde 3) ---- */
+/* ---- {i:clapper-board} İzle & Tamamla (eksik altın <= 500, günde 3) ---- */
 function topupDayFix(now = new Date()) {
   const rs = rewardsState(), k = dayKey(now);
   if (rs.topupDay !== k) { rs.topupDay = k; rs.topupCount = 0; }
@@ -96,16 +96,16 @@ export function applyTopup(need) {
   return true;
 }
 
-/* ---- 🎡 Günlük Şans Çarkı ---- */
+/* ---- {i:ferris-wheel} Günlük Şans Çarkı ---- */
 export const WHEEL_SLICES = [
-  { id: 'g150', icon: '💰', label: '150', col: '#f59e0b', w: 22, b: { type: 'gold', n: 150 } },
-  { id: 'coupon', icon: '🎟️', label: 'Kupon', col: '#a78bfa', w: 12, b: { type: 'coupon', n: 1 } },
-  { id: 'g300', icon: '💰', label: '300', col: '#fb923c', w: 17, b: { type: 'gold', n: 300 } },
-  { id: 'boost', icon: '⚡', label: '2x 15dk', col: '#facc15', w: 12, b: { type: 'boost', min: BOOST_MIN } },
-  { id: 'g600', icon: '💰', label: '600', col: '#f97316', w: 10, b: { type: 'gold', n: 600 } },
-  { id: 'rare', icon: '👑', label: 'Nadir', col: '#ec4899', w: 3, b: { type: 'cosmetic' } },
-  { id: 'g1000', icon: '💰', label: '1000', col: '#ef4444', w: 5, b: { type: 'gold', n: 1000 } },
-  { id: 'g250', icon: '💰', label: '250', col: '#eab308', w: 19, b: { type: 'gold', n: 250 } }
+  { id: 'g150', icon: '{i:money-bag}', label: '150', col: '#f59e0b', w: 22, b: { type: 'gold', n: 150 } },
+  { id: 'coupon', icon: '{i:admission-tickets}', label: 'Kupon', col: '#a78bfa', w: 12, b: { type: 'coupon', n: 1 } },
+  { id: 'g300', icon: '{i:money-bag}', label: '300', col: '#fb923c', w: 17, b: { type: 'gold', n: 300 } },
+  { id: 'boost', icon: '{i:high-voltage}', label: '2x 15dk', col: '#facc15', w: 12, b: { type: 'boost', min: BOOST_MIN } },
+  { id: 'g600', icon: '{i:money-bag}', label: '600', col: '#f97316', w: 10, b: { type: 'gold', n: 600 } },
+  { id: 'rare', icon: '{i:crown}', label: 'Nadir', col: '#ec4899', w: 3, b: { type: 'cosmetic' } },
+  { id: 'g1000', icon: '{i:money-bag}', label: '1000', col: '#ef4444', w: 5, b: { type: 'gold', n: 1000 } },
+  { id: 'g250', icon: '{i:money-bag}', label: '250', col: '#eab308', w: 19, b: { type: 'gold', n: 250 } }
 ];
 function wheelDayFix(now = new Date()) {
   const rs = rewardsState(), k = dayKey(now);
@@ -200,21 +200,21 @@ export function grantBonus(b) {
 }
 /** Görüntü metni: { icon, title, sub } */
 export function bonusInfo(b) {
-  if (!b) return { icon: '🎁', title: '', sub: '' };
-  if (b.type === 'gold') return { icon: '💰', title: `+${b.n.toLocaleString('tr-TR')} Altın Paketi`, sub: 'Bakiyene eklendi' };
-  if (b.type === 'coupon') return { icon: '🎟️', title: 'Ücretsiz Araç Yükseltme Kuponu', sub: `Garaj'da bir yükseltmeyi bedava yap • Kuponların: ${coupons()}` };
-  if (b.type === 'boost') return { icon: '⚡', title: `${b.min || BOOST_MIN} Dk 2x Altın Çarpanı`, sub: 'Tüm oyunlarda tur altını iki katı' };
+  if (!b) return { icon: '{i:wrapped-gift}', title: '', sub: '' };
+  if (b.type === 'gold') return { icon: '{i:money-bag}', title: `+${b.n.toLocaleString('tr-TR')} Altın Paketi`, sub: 'Bakiyene eklendi' };
+  if (b.type === 'coupon') return { icon: '{i:admission-tickets}', title: 'Ücretsiz Araç Yükseltme Kuponu', sub: `Garaj'da bir yükseltmeyi bedava yap • Kuponların: ${coupons()}` };
+  if (b.type === 'boost') return { icon: '{i:high-voltage}', title: `${b.min || BOOST_MIN} Dk 2x Altın Çarpanı`, sub: 'Tüm oyunlarda tur altını iki katı' };
   if (b.type === 'chest') {
     const g = ((b.gold || 0) + (b.extraGold || 0)).toLocaleString('tr-TR');
     const extra = b.cosmetic ? ` + ${bonusInfo({ type: 'cosmetic', ...b.cosmetic }).title}` : b.extraGold ? ' (tüm görünümler açık: büyük altın paketi)' : '';
-    return { icon: '🏆', title: `Süper Sandık: +${g} Altın`, sub: `Garanti ödül${extra}` };
+    return { icon: '{i:trophy}', title: `Süper Sandık: +${g} Altın`, sub: `Garanti ödül${extra}` };
   }
   if (b.kind === 'skin') {
     const g = SKIN_GAMES.find((q) => q.id === b.game);
     const s = SKINS[b.game].find((q) => q.id === b.id);
-    return { icon: s.icon, title: `Özel Görünüm: ${s.name}`, sub: `${g.icon} ${g.name} • Dükkân > 🎭 Görünüm'den kuşan` };
+    return { icon: s.icon, title: `Özel Görünüm: ${s.name}`, sub: `${g.icon} ${g.name} • Dükkân > {i:performing-arts} Görünüm'den kuşan` };
   }
-  if (b.kind === 'paint') { const p = APEX_PAINTS.find((q) => q.id === b.id); return { icon: p.icon, title: `Özel Araç Boyası: ${p.name}`, sub: '🏔️ Apex Climb • Garaj veya 🎭 Görünüm' }; }
+  if (b.kind === 'paint') { const p = APEX_PAINTS.find((q) => q.id === b.id); return { icon: p.icon, title: `Özel Araç Boyası: ${p.name}`, sub: '{i:snow-capped-mountain} Apex Climb • Garaj veya {i:performing-arts} Görünüm' }; }
   const t = THEMES[b.id];
-  return { icon: '🎨', title: `Özel Tema: ${t.name}`, sub: 'Dükkân > 🎨 Tema sekmesinden kuşan' };
+  return { icon: '{i:artist-palette}', title: `Özel Tema: ${t.name}`, sub: 'Dükkân > {i:artist-palette} Tema sekmesinden kuşan' };
 }

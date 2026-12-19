@@ -13,6 +13,7 @@ import { finishGame, showToast } from '../ui/ui.js';
 import { castShadow, createDepth, Light, styleForWorld } from '../core/depth.js';
 import { drawSkin, skinFor } from '../core/skinfx.js';
 import { PLAT_EASY_L, PLAT_PHYS, PLAT_SAFE, platformerEnvelope, platformerParams } from '../config/difficulty.js';
+import { drawText } from '../ui/icons.js';
 
 // Fotoğraf segmentlerini oynanabilir bir parkura çevirir; yeterli kenar yoksa null döner (yedek düzene düşülür)
 export function buildPhotoLayout(segs, W, H, iw = W, ih = H) {
@@ -366,7 +367,7 @@ export function createPlatformerGame(W, H, opts = {}) {
   const PL_POWERS = ['shield', 'magnet', 'x2'];
   let powerT = 6, powerIdx = Math.floor(rng() * PL_POWERS.length);
   const powerPlats = statics.filter((p) => !p.fragile && p.w >= 50);
-  Run.onFever = () => { showToast('🔥 Ateş dalgası: fırtına durdu, skor x2!'); };
+  Run.onFever = () => { showToast('{i:fire} Ateş dalgası: fırtına durdu, skor x2!'); };
 
   function hurt(reason) {
     if (pl.inv > 0) return false;
@@ -443,7 +444,7 @@ export function createPlatformerGame(W, H, opts = {}) {
     const base = frac >= 1 ? 3 : frac >= 0.6 ? 2 : 1;
     return pl.hp >= 3 ? base : Math.max(1, base - (3 - pl.hp > 1 ? 1 : 0));
   };
-  showToast(`${photo.length ? `🗺️ ${mapCard.name}: fotoğraftan ${photo.length} platform + ${bp.title}` : `🗺️ ${bp.title}`} • 🔒 portal için ${keyNeed} ⭐`);
+  showToast(`${photo.length ? `{i:world-map} ${mapCard.name}: fotoğraftan ${photo.length} platform + ${bp.title}` : `{i:world-map} ${bp.title}`} • {i:locked} portal için ${keyNeed} {i:star}`);
   // v2.4.2: Sv.1-10 tek zıplamayla rahat; çift zıplama gerektiren katların başladığı bölümde açık ipucu
   let dblHint = L > PLAT_EASY_L && L <= PLAT_EASY_L + 2 ? 2.6 : 0; // update içinde (zamanlayıcı yok)
 
@@ -472,7 +473,7 @@ export function createPlatformerGame(W, H, opts = {}) {
     __jumpConsts() { return { COYOTE, JUMP_BUFFER, JUMP_CUT, GRAV }; },
     __testWin() { stars.forEach((s) => { s.got = true; }); pl.x = portal.x - pl.w / 2; pl.y = portal.y - pl.h / 2; pl.vy = 0; },
     // Reklamla devam: 2 can, 2.5 sn dokunulmazlık, fırtına oyuncunun altına geri çekilir
-    /** v1.6.1 🎬 Süper Başlangıç: 6 sn %35 hızlı koşu (kalkan adui'den) */
+    /** v1.6.1 {i:clapper-board} Süper Başlangıç: 6 sn %35 hızlı koşu (kalkan adui'den) */
     superStart() { superT = 6; ParticlePool.burst(pl.x + pl.w / 2, pl.y + pl.h / 2, '#38bdf8', 14, 220, 0); return true; },
     __superT() { return superT; },
     revive() {
@@ -493,7 +494,7 @@ export function createPlatformerGame(W, H, opts = {}) {
       if (code === 'ShiftLeft' || code === 'ShiftRight') doDash();
     },
     update(dt) {
-      if (dblHint > 0 && (dblHint -= dt) <= 0) showToast('💡 İpucu: havadayken bir kez daha zıpla = ÇİFT ZIPLAMA (yüksek katlar için)');
+      if (dblHint > 0 && (dblHint -= dt) <= 0) showToast('{i:light-bulb} İpucu: havadayken bir kez daha zıpla = ÇİFT ZIPLAMA (yüksek katlar için)');
       t += dt;
       if (superT > 0) superT -= dt;
       if (lockHintT > 0) lockHintT -= dt;
@@ -667,11 +668,11 @@ export function createPlatformerGame(W, H, opts = {}) {
         portal.locked = false;
         AudioManager.sfx('parry');
         ParticlePool.burst(portal.x, portal.y, pal.a, 20, 220, 0);
-        showToast('🔓 Portal açıldı!');
+        showToast('{i:unlocked} Portal açıldı!');
       }
       if (Math.hypot(pl.x + pl.w / 2 - portal.x, pl.y + pl.h / 2 - portal.y) < 36) {
         if (portal.locked) {
-          if (lockHintT <= 0) { showToast(`🔒 Portal kilitli: ${keyNeed - gotN} ⭐ daha topla!`); lockHintT = 2.5; }
+          if (lockHintT <= 0) { showToast(`{i:locked} Portal kilitli: ${keyNeed - gotN} {i:star} daha topla!`); lockHintT = 2.5; }
         } else {
           score += Run.award(450 + L * 20 + pl.hp * 50, portal.x, portal.y - 30);
           Juice.hitstop(42);
@@ -679,11 +680,11 @@ export function createPlatformerGame(W, H, opts = {}) {
           return;
         }
       }
-      setHudText('hudStat1', `${'❤️'.repeat(Math.max(0, pl.hp))} ${score}`);
+      setHudText('hudStat1', `${'{i:red-heart}'.repeat(Math.max(0, pl.hp))} ${score}`);
       Run.setScore(score);
-      // Sonraki hedefe ne kaldı: portal kilitliyken "🔒 2 ⭐ daha", açılınca 🔓
-      const lockTxt = portal.locked ? ` • 🔒 ${keyNeed - gotN} daha` : ' 🔓';
-      setHudText('hudStat2', `⭐ ${gotN}/${stars.length}${lockTxt}`);
+      // Sonraki hedefe ne kaldı: portal kilitliyken "{i:locked} 2 {i:star} daha", açılınca {i:unlocked}
+      const lockTxt = portal.locked ? ` • {i:locked} ${keyNeed - gotN} daha` : ' {i:unlocked}';
+      setHudText('hudStat2', `{i:star} ${gotN}/${stars.length}${lockTxt}`);
     },
     draw(g, w, h) {
       // Arka plan: harita (cover, gerekirse aynalı) + dünya rengi + vinyet; bir kez hazırlanır
@@ -739,7 +740,7 @@ export function createPlatformerGame(W, H, opts = {}) {
         else Gfx.slab(g, p.x, p.y, p.w, p.h, r, p.col);
         if (p.moving) {
           g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '900 10px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(p.moving === 'h' ? '‹ ›' : '▲▼', p.x + p.w / 2, p.y + p.h / 2 + 0.5); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+          drawText(g, p.moving === 'h' ? '‹ ›' : '▲▼', p.x + p.w / 2, p.y + p.h / 2 + 0.5); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
         }
       }
       // Dikenler
@@ -817,7 +818,7 @@ export function createPlatformerGame(W, H, opts = {}) {
       g.lineWidth = 3; g.strokeStyle = portal.locked ? '#94a3b8' : pal.a; g.stroke();
       if (portal.locked) {
         g.font = '900 18px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillStyle = '#ffffff'; g.fillText('🔒', portal.x, portal.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        g.fillStyle = '#ffffff'; drawText(g, '{i:locked}', portal.x, portal.y + 1); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       }
       g.lineWidth = 2; g.strokeStyle = pal.b;
       g.beginPath(); g.arc(portal.x, portal.y, pr + 5, t * 2.4, t * 2.4 + Math.PI * 0.6); g.stroke();

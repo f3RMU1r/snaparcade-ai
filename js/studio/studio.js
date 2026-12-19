@@ -5,6 +5,7 @@
 import { AudioManager } from '../core/audio-manager.js';
 import { getActiveHero, progressQuest, saveState, state } from '../core/state.js';
 import { getCardImage, whenImageReady } from '../core/storage.js';
+import { drawText, iconIdsIn, preloadIcons } from '../ui/icons.js';
 import { bindHoloTilt, renderHoloCardHTML, showToast, updateTopHud } from '../ui/ui.js';
 
 /* =========================================================================
@@ -15,6 +16,13 @@ import { bindHoloTilt, renderHoloCardHTML, showToast, updateTopHud } from '../ui
 /* v2.4.0: başlangıç sprite'ı tür başına BİR KEZ çizilip PNG'ye kodlanır (eskiden modül yüklenirken + loadState + her
    sanitizeState'te yeniden: soğuk açılışta ~10-15 kodlama). Açılışta hiç çizilmez; state.warmStarterSprites boşta çizer. */
 const starterMemo = new Map();
+/** v2.5.0 başlangıç kartı amblemi: şimşek (vektör yol; emoji yazısı yerine). */
+function boltPath(g, cx, cy, h) {
+  const k = h / 32;
+  g.beginPath();
+  g.moveTo(cx + 3 * k, cy - 16 * k); g.lineTo(cx - 9 * k, cy + 2 * k); g.lineTo(cx - 1 * k, cy + 2 * k);
+  g.lineTo(cx - 4 * k, cy + 16 * k); g.lineTo(cx + 9 * k, cy - 3 * k); g.lineTo(cx + 1 * k, cy - 3 * k); g.closePath();
+}
 export function drawStarterSprite(type) {
   let u = starterMemo.get(type);
   if (!u) { u = paintStarterSprite(type); starterMemo.set(type, u); }
@@ -97,7 +105,7 @@ function paintStarterSprite(type) {
     });
     // Göğüs amblemi
     g.beginPath(); g.arc(128, 206, 13, 0, Math.PI * 2); g.fillStyle = '#ffd166'; g.fill(); outline(3);
-    g.fillStyle = '#0f172a'; g.font = '900 16px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚡', 128, 207);
+    boltPath(g, 128, 207, 15); g.fillStyle = '#0f172a'; g.fill(); // v2.5.0 şimşek amblemi (vektör)
   } else if (type === 'coffee') {
     g.fillStyle = rad(128, 140, 10, 124, [[0, 'rgba(30,41,59,0.9)'], [1, 'rgba(0,0,0,0)']]);
     g.fillRect(0, 0, 256, 256);
@@ -147,7 +155,7 @@ function paintStarterSprite(type) {
     g.beginPath(); g.roundRect(-24, -46, 52, 92, 16);
     g.fillStyle = lin(-24, 0, 28, 0, [[0, '#5eead4'], [1, '#0d9488']]); g.fill(); outline(4);
     g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.roundRect(-18, -40, 8, 80, 4); g.fill();
-    g.fillStyle = '#ffd166'; g.font = '900 34px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚡', 2, 2);
+    boltPath(g, 2, 2, 32); g.fillStyle = '#ffd166'; g.fill(); outline(2.5, '#0f172a');
     g.restore();
   } else if (type === 'laser') {
     g.fillStyle = rad(128, 128, 10, 124, [[0, 'rgba(30,41,59,0.85)'], [1, 'rgba(0,0,0,0)']]);
@@ -283,7 +291,7 @@ export function smartRemoveBackground() {
   mg.putImageData(maskData, 0, 0);
   AudioManager.sfx('dash');
   renderStudioCanvas();
-  showToast('🪄 Arka plan temizlendi!');
+  showToast('{i:magic-wand} Arka plan temizlendi!');
 }
 export function renderStudioCanvas() {
   if (!studio.hasImage) return;
@@ -389,7 +397,7 @@ export function renderStudioCanvas() {
     off();
     const file = [...(e.dataTransfer?.files || [])].find((f) => !f.type || f.type.startsWith('image/'));
     if (file) loadStudioFile(file);
-    else showToast('⚠️ Bırakılan öğe bir görsel değil.');
+    else showToast('{i:warning} Bırakılan öğe bir görsel değil.');
   });
 })();
 // Studio Brush Events
@@ -431,7 +439,7 @@ export async function startCamera() {
     document.getElementById('studioEmpty').classList.add('hidden');
     document.getElementById('camBtns').classList.remove('hidden');
   } catch (err) {
-    showToast('⚠️ Kamera açılamadı, fotoğraf yükleyebilir veya Rastgele Üret kullanabilirsin.');
+    showToast('{i:warning} Kamera açılamadı, fotoğraf yükleyebilir veya Rastgele Üret kullanabilirsin.');
   }
 }
 export function stopCamera() {
@@ -448,7 +456,7 @@ export function flipCamera() {
 }
 export function toggleCamTimer() {
   studio.useTimer = !studio.useTimer;
-  document.getElementById('timerToggleBtn').textContent = `⏱️ 3sn: ${studio.useTimer ? 'Açık' : 'Kapalı'}`;
+  document.getElementById('timerToggleBtn').textContent = `{i:stopwatch} 3sn: ${studio.useTimer ? 'Açık' : 'Kapalı'}`;
 }
 export function triggerCapture() {
   if (!studio.useTimer) { captureCameraFrame(); return; }
@@ -492,7 +500,7 @@ export function handleStudioFile(e) {
 }
 export function loadStudioFile(file) {
   if (!file) return;
-  if (file.type && !file.type.startsWith('image/')) { showToast('⚠️ Lütfen bir görsel dosyası bırak (PNG, JPG, WEBP...).'); return; }
+  if (file.type && !file.type.startsWith('image/')) { showToast('{i:warning} Lütfen bir görsel dosyası bırak (PNG, JPG, WEBP...).'); return; }
   stopCamera();
   const reader = new FileReader();
   reader.onload = (ev) => {
@@ -561,7 +569,7 @@ export async function analyzeAndCreateCard() {
       : studio.role === 'weapon'
         ? ['Lazer', 'Bumerang', 'Plazma', 'Kılıç', 'Füze']
         : ['Savaşçı', 'Kahraman', 'Ninja', 'Kaptan', 'Efsane', 'Şövalye'];
-    const elems = ['⚡ Siber', '🔥 Alev', '❄️ Buz', '🌪️ Fırtına', '🌌 Kozmik'];
+    const elems = ['{i:high-voltage} Siber', '{i:fire} Alev', '{i:snowflake} Buz', '{i:tornado} Fırtına', '{i:milky-way} Kozmik'];
     const specials = ['Neon Süpernova', 'Turbo Dalga', 'Piksel Kalkanı', 'Yıldırım Darbesi', 'Hiper Sıçrama'];
     const quotes = [
       'Bu arenada kuralları ben koyarım!',
@@ -609,7 +617,7 @@ export async function analyzeAndCreateCard() {
   saveState();
   document.getElementById('scanOverlay').classList.add('hidden');
   AudioManager.sfx('win');
-  showToast(`✨ ${newCard.name} (${newCard.rarity}) koleksiyona eklendi!`);
+  showToast(`{i:sparkles} ${newCard.name} (${newCard.rarity}) koleksiyona eklendi!`);
   renderStudioSide();
   updateTopHud();
 }
@@ -630,6 +638,7 @@ export async function exportCardPNG(id) {
   const c = state.cards.find((x) => x.id === id);
   if (!c) return;
   await whenImageReady(getCardImage(c)); // görsel yüklenmeden PNG boş çıkmasın
+  await preloadIcons([...iconIdsIn(c.element), 'high-voltage']); // v2.5.0 ikonlu metin
   const cv = document.createElement('canvas');
   cv.width = 420; cv.height = 580;
   const g = cv.getContext('2d');
@@ -637,11 +646,11 @@ export async function exportCardPNG(id) {
   bg.addColorStop(0, '#0b1026'); bg.addColorStop(1, '#1e1b4b');
   g.fillStyle = bg; g.fillRect(0, 0, 420, 580);
   g.strokeStyle = '#00f5d4'; g.lineWidth = 10; g.strokeRect(12, 12, 396, 556);
-  g.fillStyle = '#ffd166'; g.font = 'bold 20px Outfit'; g.fillText(`${c.rarity} • ${c.element}`, 34, 54);
+  g.fillStyle = '#ffd166'; g.font = 'bold 20px Outfit'; drawText(g, `${c.rarity} • ${c.element}`, 34, 54);
   const im = getCardImage(c);
   if (im && im.complete) g.drawImage(im, 60, 80, 300, 300);
-  g.fillStyle = '#ffffff'; g.font = '900 30px Outfit'; g.fillText(c.name, 34, 425);
-  g.fillStyle = '#00f5d4'; g.font = 'bold 18px Outfit'; g.fillText(`⚡ ${c.special}`, 34, 460);
+  g.fillStyle = '#ffffff'; g.font = '900 30px Outfit'; drawText(g, c.name, 34, 425);
+  g.fillStyle = '#00f5d4'; g.font = 'bold 18px Outfit'; drawText(g, `{i:high-voltage} ${c.special}`, 34, 460);
   g.fillStyle = '#cbd5e1'; g.font = 'bold 18px Outfit'; g.fillText(`ATK ${c.atk}   DEF ${c.def}   SPD ${c.spd}`, 34, 510);
   g.fillStyle = '#94a3b8'; g.font = '14px Outfit'; g.fillText('SnapArcade AI 3.2', 34, 548);
   const a = document.createElement('a');
@@ -649,7 +658,7 @@ export async function exportCardPNG(id) {
   a.href = cv.toDataURL('image/png');
   a.click();
   AudioManager.sfx('coin');
-  showToast('📥 Kart PNG olarak indirildi!');
+  showToast('{i:inbox-tray} Kart PNG olarak indirildi!');
 }
 /* =========================================================================
    8. AI FÜZYON LAB
@@ -662,7 +671,7 @@ export function renderFusionLab() {
   s1.innerHTML = opts; s2.innerHTML = opts;
   if (heroes.length > 1) s2.selectedIndex = 1;
   const cores = state.fusionCores || 0;
-  document.getElementById('fuseBtn').textContent = cores > 0 ? `⚡ FÜZYON (🧬 Çekirdek: ${cores})` : '⚡ FÜZYONU BAŞLAT!';
+  document.getElementById('fuseBtn').textContent = cores > 0 ? `{i:high-voltage} FÜZYON ({i:dna} Çekirdek: ${cores})` : '{i:high-voltage} FÜZYONU BAŞLAT!';
   updateFusionPreview();
 }
 export function updateFusionPreview() {
@@ -674,11 +683,11 @@ export function updateFusionPreview() {
 export function runFusion() {
   const id1 = document.getElementById('fusSel1').value;
   const id2 = document.getElementById('fusSel2').value;
-  if (!id1 || !id2 || id1 === id2) { showToast('⚠️ Lütfen 2 farklı kahraman seç!'); return; }
+  if (!id1 || !id2 || id1 === id2) { showToast('{i:warning} Lütfen 2 farklı kahraman seç!'); return; }
   // Füzyon Çekirdeği (Dükkan kapsülü) varsa altın yerine harcanır ve yeni karta +5 istatistik verir
   const useCore = (state.fusionCores || 0) > 0;
   const cost = useCore || state.fusionsDone === 0 ? 0 : 50;
-  if (state.gold < cost) { showToast('🪙 Yeterli Altın yok (50 Altın gerekli)!'); return; }
+  if (state.gold < cost) { showToast('{i:coin} Yeterli Altın yok (50 Altın gerekli)!'); return; }
   if (useCore) state.fusionCores--;
   const coreBonus = useCore ? 5 : 0;
 
@@ -716,7 +725,7 @@ export function runFusion() {
       role: 'hero',
       name: `${n1}-${n2} Prime`,
       rarity: 'MİTİK',
-      element: '🌌 Füzyon',
+      element: '{i:milky-way} Füzyon',
       atk: Math.min(99, Math.round((h1.atk + h2.atk) / 2) + 8 + coreBonus),
       def: Math.min(99, Math.round((h1.def + h2.def) / 2) + 8 + coreBonus),
       spd: Math.min(99, Math.round((h1.spd + h2.spd) / 2) + 8 + coreBonus),
@@ -735,7 +744,7 @@ export function runFusion() {
     renderFusionLab();
     document.getElementById('fusionResultSlot').innerHTML = renderHoloCardHTML(fused, false);
     bindHoloTilt();
-    showToast(`🧬 MİTİK ${fused.name} oluşturuldu!${coreBonus ? ' (Füzyon Çekirdeği: +5 istatistik)' : ''}`);
+    showToast(`{i:dna} MİTİK ${fused.name} oluşturuldu!${coreBonus ? ' (Füzyon Çekirdeği: +5 istatistik)' : ''}`);
   }, 950);
 }
 /* =========================================================================

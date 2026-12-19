@@ -66,8 +66,8 @@ export function openLevelMap(mode) {
   AudioManager.sfx('click');
   const prog = state.levelProgress[mode];
   state.selectedLevel[mode] = Math.min(state.selectedLevel[mode], prog);
-  document.getElementById('levelMapTitle').textContent = `🗺️ ${MODE_TITLES[mode]}`;
-  document.getElementById('levelMapSub').textContent = `Açık: ${prog}/${MAX_LEVEL} • ⭐ ${levelStarTotal(mode)}/${MAX_LEVEL * 3} • açık bölüme dokun`;
+  document.getElementById('levelMapTitle').textContent = `{i:world-map} ${MODE_TITLES[mode]}`;
+  document.getElementById('levelMapSub').textContent = `Açık: ${prog}/${MAX_LEVEL} • {i:star} ${levelStarTotal(mode)}/${MAX_LEVEL * 3} • açık bölüme dokun`;
   const body = document.getElementById('levelMapBody');
   body.innerHTML = WORLDS.map((w) => {
     const cells = [];
@@ -77,7 +77,7 @@ export function openLevelMap(mode) {
         class="relative aspect-square min-w-0 rounded-xl border text-center flex flex-col items-center justify-center leading-none
         ${open ? 'bg-slate-800/90 border-white/15 active:scale-95' : 'bg-slate-900/60 border-white/5 opacity-60'} ${sel ? 'ring-2 ring-cyan-300' : ''}">
         <span class="text-[13px] font-black ${open ? 'text-white' : 'text-slate-500'}">${L}</span>
-        <span class="text-[9px] mt-0.5 whitespace-nowrap">${open ? (st ? '⭐'.repeat(st) : (isBossLevel(L) ? '👑' : '·')) : '🔒'}</span>
+        <span class="text-[9px] mt-0.5 whitespace-nowrap">${open ? (st ? '{i:star}'.repeat(st) : (isBossLevel(L) ? '{i:crown}' : '·')) : '{i:locked}'}</span>
       </button>`);
     }
     return `<section>
@@ -112,7 +112,7 @@ export function showChapterCard(bp) {
   const worldEl = document.getElementById('chapterCardWorld');
   worldEl.textContent = `${w.emoji} DÜNYA ${w.id} • ${w.name}`;
   worldEl.style.color = w.pal.a;
-  document.getElementById('chapterCardTitle').textContent = `BÖLÜM ${bp.level} — ${bp.title}${bp.boss && bp.mode !== 'sky' ? ' 👑' : ''}`;
+  document.getElementById('chapterCardTitle').textContent = `BÖLÜM ${bp.level} — ${bp.title}${bp.boss && bp.mode !== 'sky' ? ' {i:crown}' : ''}`;
   const rules = document.getElementById('chapterCardRules');
   rules.replaceChildren(...bp.rules.slice(0, 3).map((r) => { const d = document.createElement('div'); d.textContent = r; return d; }));
   card.classList.remove('hidden');
@@ -143,18 +143,18 @@ export function renderLevelUI() {
     const w = worldOf(sel);
     slot.innerHTML = `
       <button data-action="openLevelMap" data-args='["${m}"]' class="arcade-btn w-full mb-1.5 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r ${w.pal.head} text-white text-[11px] font-black">
-        <span class="truncate">${w.emoji} Dünya ${w.id}: ${w.name}</span><span class="shrink-0">🗺️ Bölüm Haritası</span>
+        <span class="truncate">${w.emoji} Dünya ${w.id}: ${w.name}</span><span class="shrink-0">{i:world-map} Bölüm Haritası</span>
       </button>
       <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl text-xs">
         <div class="min-w-0">
           <div class="font-black text-white whitespace-nowrap">Seviye ${prog} / ${MAX_LEVEL}</div>
-          <div class="text-[11px] font-bold text-amber-300 whitespace-nowrap">⭐ ${stars}/${MAX_LEVEL * 3}</div>
+          <div class="text-[11px] font-bold text-amber-300 whitespace-nowrap">{i:star} ${stars}/${MAX_LEVEL * 3}</div>
         </div>
         <div class="flex items-center gap-1 shrink-0" role="group" aria-label="Seviye seçici">
           <button class="${btn}" data-action="changeLevel" data-args='["${m}", -1]' aria-label="Önceki seviye" ${sel <= 1 ? 'disabled' : ''}>&lt;</button>
           <div class="w-[58px] text-center leading-tight">
             <div class="font-black text-cyan-200 whitespace-nowrap">Sv. ${sel}</div>
-            <div class="text-[10px] text-amber-300 whitespace-nowrap">${boss ? '👑 BOSS' : (selStars ? '⭐'.repeat(selStars) : '—')}</div>
+            <div class="text-[10px] text-amber-300 whitespace-nowrap">${boss ? '{i:crown} BOSS' : (selStars ? '{i:star}'.repeat(selStars) : '—')}</div>
           </div>
           <button class="${btn}" data-action="changeLevel" data-args='["${m}", 1]' aria-label="Sonraki seviye" ${sel >= prog ? 'disabled' : ''}>&gt;</button>
         </div>
@@ -164,8 +164,8 @@ export function renderLevelUI() {
   GAME_IDS.forEach((id) => {
     const el = document.getElementById(GAMES[id].card.playBtnId);
     if (!el) return;
-    if (LEVEL_MODES.includes(id)) el.textContent = `▶ Oyna • Sv. ${state.selectedLevel[id]}`;
-    else if (id === 'apex') { const st = getStage(apexState().stage); el.textContent = `▶ ${st.icon} Etap ${st.id} • ${getVehicle(apexState().vehicle).name}`; } // v1.7.0: etap + araç
+    if (LEVEL_MODES.includes(id)) el.textContent = `{i:play-button} Oyna • Sv. ${state.selectedLevel[id]}`;
+    else if (id === 'apex') { const st = getStage(apexState().stage); el.textContent = `{i:play-button} ${st.icon} Etap ${st.id} • ${getVehicle(apexState().vehicle).name}`; } // v1.7.0: etap + araç
   });
 }
 /* ---- Vitrin oyun kartları (kayıt defterinden) ----
@@ -185,7 +185,7 @@ export function renderGameCards() {
           <span class="card-emoji absolute right-4 bottom-1 z-10 text-[72px] leading-none select-none" aria-hidden="true">${c.emoji}</span>
           <span class="card-chip absolute left-3 top-3 z-10">${c.genre}</span>
           <div class="absolute right-3 top-3 z-10 flex gap-1.5">${scores}</div>
-          <span class="absolute left-3 bottom-3 z-10 text-[10px] font-black text-white/85">🎵 ${c.music}</span>
+          <span class="absolute left-3 bottom-3 z-10 text-[10px] font-black text-white/85">{i:gi-music} ${c.music}</span>
         </div>
         <div class="p-4 pt-3 flex flex-col gap-3 flex-1">
           <div>
@@ -194,7 +194,7 @@ export function renderGameCards() {
           </div>
           <div id="lvl-${id}" data-level-ui="${id}"></div>${c.stageUI ? '\n          <div id="apexStages" class="apex-stages" aria-label="Etap seçimi"></div>' : ''}
           <div class="flex gap-2 mt-auto">
-            <button id="${c.playBtnId}" data-action="launchGame" data-args='${c.playArgs}' class="arcade-btn btn-3d flex-1 py-3 rounded-2xl bg-gradient-to-r ${c.btn} text-slate-950 font-black text-sm">▶ Oyna</button>
+            <button id="${c.playBtnId}" data-action="launchGame" data-args='${c.playArgs}' class="arcade-btn btn-3d flex-1 py-3 rounded-2xl bg-gradient-to-r ${c.btn} text-slate-950 font-black text-sm">{i:play-button} Oyna</button>
             ${alt}
           </div>
         </div>
@@ -221,7 +221,7 @@ export function switchGameQuick(id) {
 export function playNextGame() {
   switchGameQuick(nextGameId(state.lastMode || GAME_IDS[0]));
 }
-// Alt çubuktaki 🗺️: son oynanan (yoksa ilk) oyunun Bölüm Haritası
+// Alt çubuktaki {i:world-map}: son oynanan (yoksa ilk) oyunun Bölüm Haritası
 export function openLastLevelMap() {
   const m = LEVEL_MODES.includes(state.lastMode) ? state.lastMode : LEVEL_MODES[0];
   openLevelMap(m);
@@ -296,8 +296,8 @@ export function updateTopHud() {
   if (hsA) hsA.textContent = `${apexState().bestDist || 0}m`;
   renderApexStageChips(); // v1.7.0: kart üzerindeki etap seçimi
   renderLevelUI();
-  refreshEconomyHud(); // 🪙/⭐ bildirim noktaları + kuşanılan unvan
-  refreshBoostChip();  // ⚡ 2x Altın Çarpanı rozeti
+  refreshEconomyHud(); // {i:coin}/{i:star} bildirim noktaları + kuşanılan unvan
+  refreshBoostChip();  // {i:high-voltage} 2x Altın Çarpanı rozeti
 }
 export function claimQuest(id) {
   const q = state.quests.find((x) => x.id === id);
@@ -306,7 +306,7 @@ export function claimQuest(id) {
   state.gold += q.gold;
   state.rankXp += q.xp;
   AudioManager.sfx('coin');
-  showToast(`🏆 +${q.gold} Altın ve +${q.xp} XP kazanıldı!`);
+  showToast(`{i:trophy} +${q.gold} Altın ve +${q.xp} XP kazanıldı!`);
   saveState();
   renderQuests();
   updateTopHud();
@@ -322,7 +322,7 @@ export function renderQuests() {
         <div>
           <div class="flex items-center justify-between">
             <span class="font-bold text-sm text-white">${q.title}</span>
-            <span class="text-xs font-black text-[#ffd166]">+${q.gold} 🪙 / +${q.xp} XP</span>
+            <span class="text-xs font-black text-[#ffd166]">+${q.gold} {i:coin} / +${q.xp} XP</span>
           </div>
           <p class="text-xs text-slate-400 mt-0.5">${q.desc}</p>
         </div>
@@ -335,9 +335,9 @@ export function renderQuests() {
             <div class="h-full bg-gradient-to-r from-[#00f5d4] to-[#ffd166]" style="width:${pct}%"></div>
           </div>
           ${q.claimed
-            ? `<div class="text-center py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-bold">✅ Tamamlandı</div>`
+            ? `<div class="text-center py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-bold">{i:check-mark-button} Tamamlandı</div>`
             : ready
-              ? `<button data-action="claimQuest" data-args='["${q.id}"]' class="arcade-btn w-full py-2 rounded-xl bg-gradient-to-r from-[#ffd166] to-orange-500 text-slate-950 font-black text-xs">🎁 ÖDÜLÜ AL</button>`
+              ? `<button data-action="claimQuest" data-args='["${q.id}"]' class="arcade-btn w-full py-2 rounded-xl bg-gradient-to-r from-[#ffd166] to-orange-500 text-slate-950 font-black text-xs">{i:wrapped-gift} ÖDÜLÜ AL</button>`
               : `<div class="text-center py-1.5 rounded-xl bg-slate-800/80 text-slate-400 text-xs font-semibold">Devam Ediyor...</div>`
           }
         </div>
@@ -355,12 +355,12 @@ export function saveApiKey() {
   if (k) localStorage.setItem('snaparcade_gemini_key', k);
   else localStorage.removeItem('snaparcade_gemini_key');
   closeApiModal();
-  showToast('✅ Gemini AI ayarı kaydedildi!');
+  showToast('{i:check-mark-button} Gemini AI ayarı kaydedildi!');
 }
 export function clearApiKey() {
   localStorage.removeItem('snaparcade_gemini_key');
   document.getElementById('apiKeyInput').value = '';
-  showToast('🗑️ API anahtarı temizlendi.');
+  showToast('{i:wastebasket} API anahtarı temizlendi.');
 }
 /* =========================================================================
    7. 3D HOLOGRAFİK KOLEKSİYON & PNG EXPORT
@@ -386,7 +386,7 @@ export function renderHoloCardHTML(c, withActions = true) {
           <img src="${c.img}" class="max-h-full max-w-full object-contain" />
         </div>
         <div class="font-display text-base font-extrabold text-white truncate">${c.name}</div>
-        <div class="text-[11px] text-[#00f5d4] font-bold truncate">⚡ ${c.special}</div>
+        <div class="text-[11px] text-[#00f5d4] font-bold truncate">{i:high-voltage} ${c.special}</div>
         <div class="text-[10px] italic text-slate-400 truncate mt-0.5 mb-2.5">"${c.quote}"</div>
         ${c.role !== 'map' ? `
           <div class="grid grid-cols-3 gap-1.5 text-center text-[11px] font-black mb-3">
@@ -398,10 +398,10 @@ export function renderHoloCardHTML(c, withActions = true) {
           ${cardUpgradeHTML(c)}
           <div class="flex items-center gap-1.5">
             <button data-action="selectCard" data-args='["${c.id}"]' class="arcade-btn flex-1 py-2 rounded-xl ${isSelected ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/50' : 'bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950'} font-black text-xs">
-              ${isSelected ? '✓ Aktif' : 'Seç'}
+              ${isSelected ? '{i:check-mark} Aktif' : 'Seç'}
             </button>
-            <button data-action="exportCardPNG" data-args='["${c.id}"]' title="PNG İndir" class="arcade-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-white/15 text-xs">📥</button>
-            ${c.custom ? `<button data-action="deleteCard" data-args='["${c.id}"]' title="Sil" class="arcade-btn px-2.5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs text-rose-300">🗑️</button>` : ''}
+            <button data-action="exportCardPNG" data-args='["${c.id}"]' title="PNG İndir" class="arcade-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-white/15 text-xs">{i:inbox-tray}</button>
+            ${c.custom ? `<button data-action="deleteCard" data-args='["${c.id}"]' title="Sil" class="arcade-btn px-2.5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs text-rose-300">{i:wastebasket}</button>` : ''}
           </div>` : ''}
       </div>
     </div>`;
@@ -439,7 +439,7 @@ export function selectCard(id) {
   if (c.role === 'weapon') state.activeWeaponId = c.id;
   AudioManager.sfx('click');
   saveState();
-  showToast(`✅ ${c.name} aktif seçildi!`);
+  showToast(`{i:check-mark-button} ${c.name} aktif seçildi!`);
   if (state.currentTab === 'collection') renderCollection();
   if (state.currentTab === 'studio') renderStudioSide();
   renderConsoleLoadout();
@@ -474,7 +474,7 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   {
     const bits = [];
     if (Run.maxCombo >= 3) bits.push(`x${Run.maxCombo} kombo`);
-    if (Run.recordBeaten) bits.push('🏆 Yeni rekor!');
+    if (Run.recordBeaten) bits.push('{i:trophy} Yeni rekor!');
     if (bits.length) subtitle = `${subtitle || ''} • ${bits.join(' • ')}`.replace(/^ • /, '');
   }
   stopGameLoop();
@@ -519,7 +519,7 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
     }
   }
 
-  const boostMul = goldBoostMul(); // v1.6.0: ⚡ 15 dk 2x Altın Çarpanı (reklam bonusu)
+  const boostMul = goldBoostMul(); // v1.6.0: {i:high-voltage} 15 dk 2x Altın Çarpanı (reklam bonusu)
   const goldMult = (extra.goldMult || 1) * (getLoadout().coinMul || 1) * boostMul; // harita kartı: altın çarpanı
   // goldBonus: turda toplanan altınlar (Apex Climb) — altın çarpanından geçer, 2x reklam ödülüne dahildir
   // v1.9.0: kazanılan seviyenin tamamlama ödülü kademeli artar (12 x 1.3^((Sv-1)/5), Boss x2) — altın çarpanından geçer
@@ -546,13 +546,13 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   saveState();
   updateTopHud();
 
-  document.getElementById('rewEmoji').textContent = won ? '🏆' : '💥';
+  document.getElementById('rewEmoji').textContent = won ? '{i:trophy}' : '{i:collision}';
   document.getElementById('rewTitle').textContent = won ? `${modeName} ZAFERİ!` : `${modeName} BİTTİ`;
   document.getElementById('rewSub').textContent = subtitle || 'Ödüllerin hesabına eklendi.';
   document.getElementById('rewScore').textContent = score;
   document.getElementById('rewGold').textContent = `+${goldEarn}`;
   noteRoundEnd();                 // reklam sıklığı sayaçları
-  onRoundRewardShown(goldEarn);   // "🎬 2x Altın" (reklam hazırsa)
+  onRoundRewardShown(goldEarn);   // "{i:clapper-board} 2x Altın" (reklam hazırsa)
   showBoostNote(boostMul > 1);
   document.getElementById('rewXp').textContent = `+${xpEarn}`;
   if (hero) {
@@ -565,34 +565,34 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   }
   document.getElementById('rewLevelUpNote').classList.toggle('hidden', !leveledUp);
   const pt = document.getElementById('rewPlayerTitle'); // kuşanılan unvan (Ödül Yolu)
-  if (pt) { pt.textContent = state.title ? `🏷️ ${state.title}` : ''; pt.classList.toggle('hidden', !state.title); }
+  if (pt) { pt.textContent = state.title ? `{i:label} ${state.title}` : ''; pt.classList.toggle('hidden', !state.title); }
 
   // Yıldızlar, şampiyonluk ve ana buton
   const starsEl = document.getElementById('rewStars');
   starsEl.classList.toggle('hidden', !(levelRun && won));
-  if (levelRun && won) { starsEl.textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars); starsEl.setAttribute('aria-label', `${stars} yıldız`); }
+  if (levelRun && won) { starsEl.textContent = '{i:star}'.repeat(stars) + '{i:star-off}'.repeat(3 - stars); starsEl.setAttribute('aria-label', `${stars} yıldız`); }
   document.getElementById('rewChampion').classList.toggle('hidden', !champion);
   if (champion) {
-    document.getElementById('rewEmoji').textContent = '👑';
+    document.getElementById('rewEmoji').textContent = '{i:crown}';
     document.getElementById('rewTitle').textContent = '50/50 USTA ŞAMPİYON!';
     document.getElementById('rewChampion').textContent = championBonus
-      ? `👑 50/50 USTA ŞAMPİYON! Bonus: +${championBonus} 🪙 ve +300 XP`
-      : '👑 50/50 USTA ŞAMPİYON! (Bonus ilk şampiyonlukta verildi)';
+      ? `{i:crown} 50/50 USTA ŞAMPİYON! Bonus: +${championBonus} {i:coin} ve +300 XP`
+      : '{i:crown} 50/50 USTA ŞAMPİYON! (Bonus ilk şampiyonlukta verildi)';
   } else if (levelRun) {
     document.getElementById('rewTitle').textContent = won ? `SV. ${level} TAMAMLANDI!` : `SV. ${level} BAŞARISIZ`;
     if (unlocked) document.getElementById('rewSub').textContent = `${subtitle || ''} Sv. ${level + 1} açıldı!`.trim();
-    if (won && lvGold) document.getElementById('rewSub').textContent += ` • 🏅 Seviye ödülü +${Math.round(lvGold * goldMult)} 🪙`;
+    if (won && lvGold) document.getElementById('rewSub').textContent += ` • {i:sports-medal} Seviye ödülü +${Math.round(lvGold * goldMult)} {i:coin}`;
   }
   // Bitiş ekranı: seviye kazanıldıysa öne çıkan "Sonraki Seviye", her durumda Tekrar Oyna / Sonraki Oyun / Menü
   const mainBtn = document.getElementById('rewMainBtn');
   if (levelRun && won && level < MAX_LEVEL) {
     rewardAction = { type: 'next', level: level + 1 };
-    mainBtn.textContent = `▶ Sonraki Seviye (Sv. ${level + 1})`;
+    mainBtn.textContent = `{i:play-button} Sonraki Seviye (Sv. ${level + 1})`;
   } else {
     rewardAction = { type: 'replay' };
   }
   mainBtn.classList.toggle('hidden', rewardAction.type !== 'next');
-  document.getElementById('rewReplayBtn').innerHTML = levelRun && !won ? `🔄<br>Tekrar Dene` : '🔄<br>Tekrar Oyna';
+  document.getElementById('rewReplayBtn').innerHTML = levelRun && !won ? `{i:counterclockwise-arrows-button}<br>Tekrar Dene` : '{i:counterclockwise-arrows-button}<br>Tekrar Oyna';
   const nextC = GAMES[nextGameId(mode)].card;
   document.getElementById('rewNextGameBtn').innerHTML = `${nextC.emoji}<br>Sonraki Oyun`;
   document.getElementById('rewNextGameBtn').setAttribute('aria-label', `Sonraki oyun: ${GAMES[nextGameId(mode)].mapTitle}`);

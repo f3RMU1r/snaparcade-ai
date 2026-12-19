@@ -48,16 +48,16 @@ export function renderGarage() {
     const owned = a.owned.includes(v.id), on = a.vehicle === v.id, look = viewId === v.id;
     const b = vehicleBars(v.id);
     let btn;
-    if (on) btn = '<span class="shop-max on w-full text-center">✓ Seçili</span>';
+    if (on) btn = '<span class="shop-max on w-full text-center">{i:check-mark} Seçili</span>';
     else if (owned) btn = `<button data-action="garageSelect" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy w-full">Seç</button>`;
     else {
-      btn = `<button data-action="garageUnlock" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy w-full ${state.gold >= v.cost ? '' : 'poor'}">🔓 🪙 ${fmt(v.cost)}</button>`;
+      btn = `<button data-action="garageUnlock" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy w-full ${state.gold >= v.cost ? '' : 'poor'}">{i:unlocked} {i:coin} ${fmt(v.cost)}</button>`;
       btn += topupBtnHTML('vehicle', [v.id], v.cost).replace('shop-buy topup', 'shop-buy topup w-full mt-1');
       // v1.6.1: kilitli araçla 1 tur ücretsiz test sürüşü (reklamla; tarayıcıda gizli)
-      if (rewardedPlacementVisible()) btn += `<button data-action="garageTestDrive" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy testdrive w-full mt-1">🎬 İzle, 1 Tur Dene</button>`;
+      if (rewardedPlacementVisible()) btn += `<button data-action="garageTestDrive" data-args='["${v.id}"]' class="arcade-btn btn-3d shop-buy testdrive w-full mt-1">{i:clapper-board} İzle, 1 Tur Dene</button>`;
     }
     return `<div class="g-card ${on ? 'on' : ''} ${look ? 'look' : ''} ${owned ? '' : 'locked'}" data-vehicle="${v.id}" data-action="garageView" data-args='["${v.id}"]'>
-      <div class="flex items-center justify-between"><span class="text-3xl leading-none">${v.emoji}</span>${owned ? '' : '<span class="text-[10px]">🔒</span>'}</div>
+      <div class="flex items-center justify-between"><span class="text-3xl leading-none">${v.emoji}</span>${owned ? '' : '<span class="text-[10px]">{i:locked}</span>'}</div>
       <div class="text-[12px] font-black text-white mt-1 truncate">${v.name}</div>
       <div class="text-[9px] text-slate-400 leading-snug h-7 overflow-hidden">${v.desc}</div>
       <div class="space-y-0.5 my-1.5">${bar('Hız', b.hiz, '#38bdf8')}${bar('Güç', b.guc, '#f97316')}${bar('Tutunma', b.tutunma, '#a3e635')}${bar('Yakıt', b.yakit, '#facc15')}</div>
@@ -72,14 +72,14 @@ export function renderGarage() {
   $('garageUpgrades').innerHTML = APEX_UPGRADES.map((u) => {
     const lv = upgLevel(v.id, u.id), cost = upgCost(v.id, u.id);
     let btn;
-    if (!owned) btn = '<span class="shop-max">🔒 Kilitli</span>';
+    if (!owned) btn = '<span class="shop-max">{i:locked} Kilitli</span>';
     else if (cost == null) btn = '<span class="shop-max">MAKS</span>';
     else {
-      btn = `<button data-action="garageUpgrade" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">🪙 ${fmt(cost)}</button>`;
+      btn = `<button data-action="garageUpgrade" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy ${state.gold >= cost ? '' : 'poor'}">{i:coin} ${fmt(cost)}</button>`;
       const tu = topupBtnHTML('apexUpg', [v.id, u.id], cost);
       if (tu) btn = `<div class="flex flex-col gap-1">${btn}${tu}</div>`;
-      // 🎟️ Ücretsiz Araç Yükseltme Kuponu (reklam bonusu): altın yerine
-      if (coupons() > 0) btn = `<div class="flex flex-col gap-1">${btn}<button data-action="garageCoupon" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy coupon">🎟️ Kupon</button></div>`;
+      // {i:admission-tickets} Ücretsiz Araç Yükseltme Kuponu (reklam bonusu): altın yerine
+      if (coupons() > 0) btn = `<div class="flex flex-col gap-1">${btn}<button data-action="garageCoupon" data-args='["${v.id}","${u.id}"]' class="arcade-btn btn-3d shop-buy coupon">{i:admission-tickets} Kupon</button></div>`;
     }
     return `<div class="shop-row" data-upg="${u.id}">
       <div class="text-2xl leading-none">${u.icon}</div>
@@ -95,16 +95,16 @@ export function renderGarage() {
   if (pr) pr.innerHTML = APEX_PAINTS.map((p) => {
     const owned = paintOwned(p.id), on = a.paint === p.id;
     const sw = p.col ? p.col.body : '#f97316';
-    const tag = on ? '✓' : owned ? '' : p.reward ? '🎁' : `🪙${fmt(p.cost)}`;
+    const tag = on ? '{i:check-mark}' : owned ? '' : p.reward ? '{i:wrapped-gift}' : `{i:coin}${fmt(p.cost)}`;
     return `<button data-action="garagePaint" data-args='["${p.id}"]' data-paint="${p.id}" class="paint-chip ${on ? 'on' : ''} ${owned ? '' : 'locked'}" title="${p.name}">
       <i style="background:${sw}"></i><span>${p.icon}</span><em>${tag}</em></button>`;
   }).join('');
-  // Alınamayan boyaya dokunulduysa: 🎬 İzle & Tamamla satırı
+  // Alınamayan boyaya dokunulduysa: {i:clapper-board} İzle & Tamamla satırı
   const pa = $('garagePaintAsk');
   if (pa) {
     const p = paintAsk && getPaint(paintAsk);
     const tu = p && !paintOwned(p.id) && p.cost != null ? topupBtnHTML('paint', [p.id], p.cost) : '';
-    pa.innerHTML = tu ? `<div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-300"><span>${p.icon} ${p.name}: 🪙 ${fmt(p.cost)}</span>${tu}</div>` : '';
+    pa.innerHTML = tu ? `<div class="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-300"><span>${p.icon} ${p.name}: {i:coin} ${fmt(p.cost)}</span>${tu}</div>` : '';
   }
   const gb = $('garageBiomes');
   if (gb) gb.innerHTML = biomeTabsHTML();
@@ -113,7 +113,7 @@ export function renderGarage() {
   const gm = $('garageModes');
   if (gm) gm.innerHTML = modesHTML();
   const cs = getStage(a.stage);
-  $('garageDriveBtn').textContent = `▶ Sür • ${cs.icon} Etap ${cs.id} • ${getVehicle(a.vehicle).name}`;
+  $('garageDriveBtn').textContent = `{i:play-button} Sür • ${cs.icon} Etap ${cs.id} • ${getVehicle(a.vehicle).name}`;
 }
 function changed() { saveState(); updateTopHud(); renderGarage(); }
 export function garageView(vid) { viewId = vid; AudioManager.sfx('click'); renderGarage(); }
@@ -126,44 +126,44 @@ export function garageSelect(vid) {
 }
 export function garageUnlock(vid) {
   const r = unlockVehicle(vid);
-  if (!r.ok) { if (r.reason === 'altin') { AudioManager.sfx('hit'); showToast(`🪙 ${fmt(r.need)} altın daha gerekiyor`); } return; }
+  if (!r.ok) { if (r.reason === 'altin') { AudioManager.sfx('hit'); showToast(`{i:coin} ${fmt(r.need)} altın daha gerekiyor`); } return; }
   viewId = vid;
   AudioManager.sfx('record');
-  showToast(`🔓 ${getVehicle(vid).name} açıldı ve seçildi!`);
+  showToast(`{i:unlocked} ${getVehicle(vid).name} açıldı ve seçildi!`);
   changed();
 }
 export function garageUpgrade(vid, uid) {
   const r = buyApexUpgrade(vid, uid);
-  if (!r.ok) { if (r.reason === 'altin') { AudioManager.sfx('hit'); showToast(`🪙 ${fmt(r.need)} altın daha gerekiyor`); } return; }
+  if (!r.ok) { if (r.reason === 'altin') { AudioManager.sfx('hit'); showToast(`{i:coin} ${fmt(r.need)} altın daha gerekiyor`); } return; }
   AudioManager.sfx('powerup');
   const u = APEX_UPGRADES.find((x) => x.id === uid);
   showToast(`${u.icon} ${getVehicle(vid).name}: ${u.name} Lv. ${r.level}`);
   changed();
 }
-/** 🎟️ Kuponla bedava yükseltme */
+/** {i:admission-tickets} Kuponla bedava yükseltme */
 export function garageCoupon(vid, uid) {
   const r = buyApexUpgrade(vid, uid, { coupon: true });
-  if (!r.ok) { if (r.reason === 'kupon') { AudioManager.sfx('hit'); showToast('🎟️ Kuponun yok — Günlük Kapsül veya tur sonu bonusundan kazan'); } return; }
+  if (!r.ok) { if (r.reason === 'kupon') { AudioManager.sfx('hit'); showToast('{i:admission-tickets} Kuponun yok — Günlük Kapsül veya tur sonu bonusundan kazan'); } return; }
   AudioManager.sfx('powerup');
   const u = APEX_UPGRADES.find((x) => x.id === uid);
-  showToast(`🎟️ Kupon kullanıldı: ${u.name} Lv. ${r.level} (bedava)`);
+  showToast(`{i:admission-tickets} Kupon kullanıldı: ${u.name} Lv. ${r.level} (bedava)`);
   changed();
 }
 /** Boya: sahipse kuşan, değilse satın al (ödül boyaları yalnızca bonusla) */
 export function garagePaint(id) {
   const p = APEX_PAINTS.find((x) => x.id === id);
   if (!p) return;
-  if (paintOwned(id)) { equipPaint(id); AudioManager.sfx('click'); showToast(`🎨 Boya: ${p.name}`); changed(); return; }
+  if (paintOwned(id)) { equipPaint(id); AudioManager.sfx('click'); showToast(`{i:artist-palette} Boya: ${p.name}`); changed(); return; }
   const r = buyPaint(id);
   if (!r.ok) {
     if (r.reason === 'altin') { paintAsk = id; renderGarage(); }
     AudioManager.sfx('hit');
-    showToast(r.reason === 'altin' ? `🪙 ${fmt(r.need)} altın daha gerekiyor` : `🎁 ${p.name} yalnızca reklam bonus ödülüyle açılır`);
+    showToast(r.reason === 'altin' ? `{i:coin} ${fmt(r.need)} altın daha gerekiyor` : `{i:wrapped-gift} ${p.name} yalnızca reklam bonus ödülüyle açılır`);
     return;
   }
-  AudioManager.sfx('record'); showToast(`🎨 ${p.name} açıldı ve kuşanıldı!`); changed();
+  AudioManager.sfx('record'); showToast(`{i:artist-palette} ${p.name} açıldı ve kuşanıldı!`); changed();
 }
-/** v1.6.1 🎬 Kilitli araçla 1 tur: reklam tamamlanınca satın almadan sürülür; tur bitince kayıtlı araca dönülür. */
+/** v1.6.1 {i:clapper-board} Kilitli araçla 1 tur: reklam tamamlanınca satın almadan sürülür; tur bitince kayıtlı araca dönülür. */
 let tdBusy = false;
 export async function garageTestDrive(vid) {
   if (tdBusy || apexState().owned.includes(vid)) return;
@@ -172,7 +172,7 @@ export async function garageTestDrive(vid) {
   tdBusy = false;
   if (!earned || !setTestDrive(vid)) { renderGarage(); return; }
   closeGarage();
-  showToast(`🎬 Test sürüşü: ${getVehicle(vid).name} — 1 tur senin!`);
+  showToast(`{i:clapper-board} Test sürüşü: ${getVehicle(vid).name} — 1 tur senin!`);
   launchGame('apex', { vehicle: vid, testDrive: true });
 }
 /* ---------------- v1.7.0 / v2.2.0 Etap seçimi (Garaj + Apex kartı) ----------------
@@ -180,20 +180,20 @@ export async function garageTestDrive(vid) {
 let viewBiome = null; // görüntülenen biyom sekmesi (seçili etabın biyomu varsayılan)
 const curBiome = () => (viewBiome == null ? biomeOf(apexState().stage) : viewBiome);
 const biomeStages = () => APEX_STAGES.slice(curBiome() * STAGES_PER_BIOME, curBiome() * STAGES_PER_BIOME + STAGES_PER_BIOME);
-const starTxt = (id) => { const n = starCount(stageStars(id)); return '★'.repeat(n) + '☆'.repeat(3 - n); };
+const starTxt = (id) => { const n = starCount(stageStars(id)); return '{i:star}'.repeat(n) + '{i:star-off}'.repeat(3 - n); };
 function stageCardHTML(st, where) {
   const open = stageUnlocked(st.id), on = apexState().stage === st.id;
   const fin = st.final ? ' final' : '';
-  if (!open) return `<div class="stage-chip locked${fin}" data-stage="${st.id}" title="Önceki etabı bitir"><b>🔒</b><span>${st.id}</span>${st.final ? '<em>FİNAL</em>' : ''}</div>`;
+  if (!open) return `<div class="stage-chip locked${fin}" data-stage="${st.id}" title="Önceki etabı bitir"><b>{i:locked}</b><span>${st.id}</span>${st.final ? '<em>FİNAL</em>' : ''}</div>`;
   const best = Number(apexState().stageBest[String(st.id)]) || 0;
   return `<button data-action="selectApexStage" data-args='[${st.id}]' data-stage="${st.id}" class="stage-chip${fin} ${on ? 'on' : ''}" title="${st.name} • ${st.len} m${best ? ` • en iyi ${best} m` : ''}">
-    <b>${st.final ? '🏆' : st.icon}</b><span>${where === 'g' ? st.len + 'm' : st.id}</span><em>${starTxt(st.id)}</em></button>`;
+    <b>${st.final ? '{i:trophy}' : st.icon}</b><span>${where === 'g' ? st.len + 'm' : st.id}</span><em>${starTxt(st.id)}</em></button>`;
 }
 function biomeTabsHTML() {
   const cb = curBiome();
   return APEX_BIOMES.map((B, b) => {
     const pr = biomeProgress(b);
-    const sub = pr.open ? `${pr.cleared}/5` : pr.need ? `🔒 ${pr.need}★` : '🔒';
+    const sub = pr.open ? `${pr.cleared}/5` : pr.need ? `{i:locked} ${pr.need}{i:star}` : '{i:locked}';
     return `<button type="button" data-action="selectApexBiome" data-args='[${b}]' data-biome="${b}" class="biome-tab ${b === cb ? 'on' : ''} ${pr.open ? '' : 'locked'}" aria-pressed="${b === cb}" title="${B.name}: ${B.mechTxt}">
       <b>${B.icon}</b><span>${B.name.split(/[ /&]/)[0]}</span><em>${sub}</em></button>`;
   }).join('');
@@ -201,18 +201,18 @@ function biomeTabsHTML() {
 function modesHTML() {
   const d = dailyInfo(), a = apexState();
   const dv = d.vehicle, ds = d.stage;
-  const trialBtn = d.canTrial ? `<button data-action="playApexDaily" data-args='[true]' class="mode-btn gold">🎁 Ücretsiz Dene</button>` : '';
-  const ownBtn = `<button data-action="playApexDaily" data-args='[false]' class="mode-btn">▶ Kendi Aracınla</button>`;
+  const trialBtn = d.canTrial ? `<button data-action="playApexDaily" data-args='[true]' class="mode-btn gold">{i:wrapped-gift} Ücretsiz Dene</button>` : '';
+  const ownBtn = `<button data-action="playApexDaily" data-args='[false]' class="mode-btn">{i:play-button} Kendi Aracınla</button>`;
   return `<div class="apex-modes">
     <div class="mode-card daily" data-mode="daily">
-      <div class="mode-top"><span>📅 Günün Etabı</span><em>${d.cleared ? '✅ 2x alındı' : '2x altın'}</em></div>
-      <div class="mode-sub">${ds.icon} ${ds.name} • ${ds.len} m${d.trial ? `<br>🎁 ${dv.emoji} ${dv.name}${d.trialUsed ? ' (deneme kullanıldı)' : ''}` : ''}</div>
+      <div class="mode-top"><span>{i:calendar} Günün Etabı</span><em>${d.cleared ? '{i:check-mark-button} 2x alındı' : '2x altın'}</em></div>
+      <div class="mode-sub">${ds.icon} ${ds.name} • ${ds.len} m${d.trial ? `<br>{i:wrapped-gift} ${dv.emoji} ${dv.name}${d.trialUsed ? ' (deneme kullanıldı)' : ''}` : ''}</div>
       <div class="mode-row">${trialBtn}${ownBtn}</div>
     </div>
     <div class="mode-card endless" data-mode="endless">
-      <div class="mode-top"><span>♾️ Sonsuz Mod</span><em>${a.endless?.best ? `🏆 ${fmt(a.endless.best)} m` : 'yeni'}</em></div>
+      <div class="mode-top"><span>{i:gi-infinity} Sonsuz Mod</span><em>${a.endless?.best ? `{i:trophy} ${fmt(a.endless.best)} m` : 'yeni'}</em></div>
       <div class="mode-sub">Her 500 m yeni biyom • her km bonus altın</div>
-      <div class="mode-row"><button data-action="playApexEndless" class="mode-btn">▶ Başla</button></div>
+      <div class="mode-row"><button data-action="playApexEndless" class="mode-btn">{i:play-button} Başla</button></div>
     </div>
   </div>`;
 }
@@ -222,7 +222,7 @@ export function renderApexStageChips() {
   if (!el) return;
   const cs = getStage(apexState().stage);
   el.innerHTML = `<div class="biome-tabs" role="tablist" aria-label="Biyomlar">${biomeTabsHTML()}</div>
-    <div class="flex items-center justify-between text-[10px] font-black text-slate-400 mb-1 mt-1"><span>🗺️ ${APEX_BIOMES[curBiome()].name.toUpperCase()}</span><span class="text-lime-300 truncate ml-2">${cs.icon} ${cs.name} • ${cs.len} m</span></div>
+    <div class="flex items-center justify-between text-[10px] font-black text-slate-400 mb-1 mt-1"><span>{i:world-map} ${APEX_BIOMES[curBiome()].name.toUpperCase()}</span><span class="text-lime-300 truncate ml-2">${cs.icon} ${cs.name} • ${cs.len} m</span></div>
     <div class="grid grid-cols-5 gap-1.5">${biomeStages().map((st) => stageCardHTML(st, 'c')).join('')}</div>${modesHTML()}`;
   el.querySelector('.biome-tab.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
@@ -230,36 +230,36 @@ export function selectApexBiome(b) {
   viewBiome = Math.max(0, Math.min(APEX_BIOMES.length - 1, Number(b) || 0));
   AudioManager.sfx('click');
   const pr = biomeProgress(viewBiome);
-  if (!pr.open) showToast(`🔒 ${APEX_BIOMES[viewBiome].name}: önceki biyomun finalini bitir${pr.need ? ` veya toplam ${pr.need} ★ topla` : ''}`);
+  if (!pr.open) showToast(`{i:locked} ${APEX_BIOMES[viewBiome].name}: önceki biyomun finalini bitir${pr.need ? ` veya toplam ${pr.need} {i:star} topla` : ''}`);
   renderApexStageChips();
   if (!$('garageModal')?.classList.contains('hidden')) renderGarage();
 }
 export function selectApexStage(id) {
-  if (!selectStage(id)) { AudioManager.sfx('hit'); showToast('🔒 Önce önceki etabı bitir'); return; }
+  if (!selectStage(id)) { AudioManager.sfx('hit'); showToast('{i:locked} Önce önceki etabı bitir'); return; }
   const st = getStage(id);
   viewBiome = st.biome;
   AudioManager.sfx('click');
   showToast(`${st.icon} Etap ${st.id}: ${st.name} (${st.len} m) seçildi`);
   changed();
 }
-/** 📅 Günün Etabı: trial=true -> kilitli araçla günde 1 ücretsiz tur (kayıtlı araç değişmez). */
+/** {i:calendar} Günün Etabı: trial=true -> kilitli araçla günde 1 ücretsiz tur (kayıtlı araç değişmez). */
 export function playApexDaily(trial) {
   const d = dailyInfo();
   let vehicle;
   if (trial) {
     vehicle = useDailyTrial();
-    if (!vehicle) { AudioManager.sfx('hit'); showToast('🎁 Bugünkü ücretsiz deneme kullanıldı — kendi aracınla sürebilirsin'); return; }
+    if (!vehicle) { AudioManager.sfx('hit'); showToast('{i:wrapped-gift} Bugünkü ücretsiz deneme kullanıldı — kendi aracınla sürebilirsin'); return; }
   }
   saveState();
   closeGarage();
   launchGame('apex', vehicle ? { stage: d.stage.id, daily: true, vehicle, dailyTrial: true } : { stage: d.stage.id, daily: true });
 }
-/** ♾️ Sonsuz Mod */
+/** {i:gi-infinity} Sonsuz Mod */
 export function playApexEndless() {
   closeGarage();
   launchGame('apex', { endless: true });
 }
-/** Tur sonu "▶ Sonraki Etap" */
+/** Tur sonu "{i:play-button} Sonraki Etap" */
 export function playApexStage(id) {
   if (!selectStage(id)) return;
   saveState();

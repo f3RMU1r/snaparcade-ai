@@ -14,6 +14,7 @@ import { ensureStarterSprites, getActiveMap, state } from './state.js';
 import { getCardImage, whenImageReady } from './storage.js';
 import { GAMES, isLevelRun } from '../games/registry.js';
 import { hideChapterCard, renderPauseGamePicker, showChapterCard, switchTab } from '../ui/ui.js';
+import { hasIcons, iconizeHTML, preloadIcons } from '../ui/icons.js';
 
 /* =========================================================================
    3. O(1) PRE-ALLOCATED 140-PARTICLE POOL (ZERO GC SPIKES)
@@ -195,7 +196,7 @@ export function clearCanvasListeners() {
   if (!cv) return;
   cv.onpointerdown = cv.onpointermove = cv.onpointerup = cv.onpointercancel = cv.onpointerleave = null;
 }
-/* v1.6.1: oyun başlangıç/bitiş kancaları (ör. "🎬 Süper Başlangıç" teklifi) — modül döngüsü olmadan */
+/* v1.6.1: oyun başlangıç/bitiş kancaları (ör. "{i:clapper-board} Süper Başlangıç" teklifi) — modül döngüsü olmadan */
 const launchSubs = new Set(), stopSubs = new Set(), startSubs = new Set();
 /** v1.7.0: launchGame'in EN BAŞINDA (eşzamanlı, kullanıcı dokunuşu içinde) — tam ekran isteği için. */
 export function onGameStart(fn) { startSubs.add(fn); return () => startSubs.delete(fn); }
@@ -514,11 +515,17 @@ export function mainLoop(now) {
 }
 // HUD yazıları: öğe bir kez bulunur, DOM yalnızca değer DEĞİŞTİĞİNDE güncellenir (her karede yazım yok)
 const hudEls = new Map();
+/** v2.5.0 oyunların tuvalde çizdiği ikonlar (açılışta önyüklenir; geri kalanı ilk çizimde yüklenir). */
+const GAME_ICONS = ['coin', 'star', 'shield', 'fire', 'high-voltage', 'magnet', 'red-heart', 'bomb', 'trophy', 'crown', 'collision', 'sparkles', 'fuel-pump', 'gi-turbo', 'gi-infinity', 'calendar', 'straight-ruler', 'chequered-flag', 'alien-monster', 'skull', 'bullseye', 'stopwatch', 'warning', 'military-helmet', 'upside-down-face', 'snowflake', 'rainbow', 'rocket'];
 export function setHudText(id, text) {
   let el = hudEls.get(id);
   if (!el || !el.isConnected) { el = document.getElementById(id); if (!el) return; hudEls.set(id, el); }
   const v = String(text);
-  if (el.textContent !== v) el.textContent = v;
+  // v2.5.0: son değer ayrı tutulur (ikonlu metinde textContent belirteçleri içermez); ikonlu metin önbellekli HTML ile
+  if (el.__hudV === v) return;
+  el.__hudV = v;
+  if (hasIcons(v)) el.innerHTML = iconizeHTML(v.replace(/&/g, '&amp;').replace(/</g, '&lt;'));
+  else el.textContent = v;
 }
 /* ---- Duraklatma ----
    Döngü tamamen durur (rAF iptal: pil/ısı dostu), son kare ekranda kalır. v2.0.0: müzik yumuşakça susar (gain rampası),
@@ -579,6 +586,7 @@ export async function launchGame(mode, opts = {}) {
   startSubs.forEach((fn) => { try { fn(mode, opts); } catch (e) { console.warn('start hook', e); } });
   const myToken = ++launchToken;
   perfWarm = PERF_WARMUP_S;
+  preloadIcons(GAME_ICONS); // v2.5.0 oyun içi ikon damgaları (yerel, beklemeden)
   ensureStarterSprites(); // v2.4.0: açılışta ertelenen başlangıç kart görselleri (çoğu zaman zaten hazır: maliyet 0)
   AudioManager.unlock();
   AudioManager.sfx('click');
@@ -593,7 +601,7 @@ export async function launchGame(mode, opts = {}) {
   switchTab('game');
   const hudLevel = document.getElementById('hudLevel');
   hudLevel.classList.toggle('hidden', !levelRun);
-  if (levelRun) hudLevel.textContent = `Sv. ${level}/${MAX_LEVEL}${isBossLevel(level) && mode !== 'sky' ? ' 👑' : ''}`;
+  if (levelRun) hudLevel.textContent = `Sv. ${level}/${MAX_LEVEL}${isBossLevel(level) && mode !== 'sky' ? ' {i:crown}' : ''}`;
   AudioManager.enterGame(mode); // menü müziği anında kesilir; oyun müziği kısık seviyede
   AudioManager.setIntensity(0);
 

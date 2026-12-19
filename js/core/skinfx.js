@@ -1,5 +1,5 @@
 /* SnapArcade AI — core/skinfx.js (v1.6.0)
- * Kahraman görsel modelleri (Dükkân > 🎭 Görünüm). Kart görseli korunur; model arkasına ve önüne çizilen
+ * Kahraman görsel modelleri (Dükkân > {i:performing-arts} Görünüm). Kart görseli korunur; model arkasına ve önüne çizilen
  * katmanlardır. Durumsuz: hareket izi hız vektöründen türetilir (geçmiş dizisi yok, tahsis yok).
  * drawSkin(g, id, 'back' | 'front', x, y, r, t, face, vx, vy)  — (x,y) kahraman merkezi, r yarı boy.
  * Yalnızca düz renkler (kare başına degrade yok), shadowBlur yok.

@@ -1,25 +1,26 @@
 /* SnapArcade AI — core/economy.js
- * Çevrimdışı ekonomi: Altın (🪙) harcama noktaları ve Yıldız (⭐) Ödül Yolu.
+ * Çevrimdışı ekonomi: Altın ({i:coin}) harcama noktaları ve Yıldız ({i:star}) Ödül Yolu.
  *  - Kalıcı Yükseltmeler (Lv.0-5): güçlendirme süresi, kombo penceresi, ateş dalgası süresi, altın çarpanı
  *    -> loadout.js üzerinden run.js'e GERÇEK etki eder
  *  - Kapsüller: Standart / Nadir -> rastgele ekipman kartı veya Füzyon Çekirdeği
  *  - Kart Güç yükseltmesi (Güç 1 -> 5): kartın oyun içi pasif bonusu güçlenir
  *  - Temalar: CSS değişkenleri + juice.js renk paleti (çalışma anında 0 maliyet)
  *  - Ödül Yolu: toplam yıldıza göre 8 basamak (altın, unvan, kart, kapsül, özel tema)
- * Tüm fiyatlar oyunun gerçek kazancına göre: bir galibiyet ~60-120 🪙, başlangıç 150 🪙.
+ * Tüm fiyatlar oyunun gerçek kazancına göre: bir galibiyet ~60-120 {i:coin}, başlangıç 150 {i:coin}.
  */
 import { LEVEL_MODES } from '../config/worlds.js';
 import { Juice } from './juice.js';
 import { state } from './state.js';
+import { drawIcon, iconIdsIn } from '../ui/icons.js';
 
 /* ---------------- Kalıcı yükseltmeler ---------------- */
 export const UPG_MAX = 5;
 export const UPG_COST = [180, 420, 850, 1500, 2400]; // Lv.n -> Lv.n+1
 export const UPGRADES = [
-  { id: 'powerDur', icon: '⏱️', name: 'Güçlendirme Süresi', per: '+%15 güç süresi', fx: (lv) => `+%${lv * 15} süre` },
-  { id: 'comboWin', icon: '🔗', name: 'Kombo Koruma Penceresi', per: '+0.35 sn kombo süresi', fx: (lv) => `+${(lv * 0.35).toFixed(2)} sn` },
-  { id: 'feverDur', icon: '🔥', name: 'Ateş Dalgası Süresi', per: '+1 sn ateş dalgası', fx: (lv) => `${6 + lv} sn` },
-  { id: 'goldMul', icon: '🪙', name: 'Altın Çarpanı', per: '+%12 altın', fx: (lv) => `x${(1 + lv * 0.12).toFixed(2)}` }
+  { id: 'powerDur', icon: '{i:stopwatch}', name: 'Güçlendirme Süresi', per: '+%15 güç süresi', fx: (lv) => `+%${lv * 15} süre` },
+  { id: 'comboWin', icon: '{i:link}', name: 'Kombo Koruma Penceresi', per: '+0.35 sn kombo süresi', fx: (lv) => `+${(lv * 0.35).toFixed(2)} sn` },
+  { id: 'feverDur', icon: '{i:fire}', name: 'Ateş Dalgası Süresi', per: '+1 sn ateş dalgası', fx: (lv) => `${6 + lv} sn` },
+  { id: 'goldMul', icon: '{i:coin}', name: 'Altın Çarpanı', per: '+%12 altın', fx: (lv) => `x${(1 + lv * 0.12).toFixed(2)}` }
 ];
 export const upgradeLevel = (id) => Math.max(0, Math.min(UPG_MAX, Math.floor(Number(state.upgrades?.[id]) || 0)));
 export const upgradeCost = (id) => { const lv = upgradeLevel(id); return lv >= UPG_MAX ? null : UPG_COST[lv]; };
@@ -73,28 +74,34 @@ export function upgradeCardCore(id) {
 
 /* ---------------- Kapsüller ---------------- */
 export const CAPSULES = {
-  std: { id: 'std', icon: '🟦', name: 'Standart Kapsül', cost: 300, odds: [['NADİR', 0.65], ['EPİK', 0.3], ['EFSANEVİ', 0.05]], core: 0.25, cores: 1,
+  std: { id: 'std', icon: '{i:blue-square}', name: 'Standart Kapsül', cost: 300, odds: [['NADİR', 0.65], ['EPİK', 0.3], ['EFSANEVİ', 0.05]], core: 0.25, cores: 1,
     desc: 'Nadir/Epik kart, şanslıysan Efsanevi • %25 Füzyon Çekirdeği' },
-  rare: { id: 'rare', icon: '🟪', name: 'Nadir Kapsül', cost: 1200, odds: [['EPİK', 0.55], ['EFSANEVİ', 0.37], ['MİTİK', 0.08]], core: 0.2, cores: 2,
+  rare: { id: 'rare', icon: '{i:purple-square}', name: 'Nadir Kapsül', cost: 1200, odds: [['EPİK', 0.55], ['EFSANEVİ', 0.37], ['MİTİK', 0.08]], core: 0.2, cores: 2,
     desc: 'Epik ve üstü garanti • %8 Mitik • %20 2x Füzyon Çekirdeği' }
 };
 const HEROES = [
-  ['Robo Tilki', '🦊', '⚡ Siber', 'Kuyruk Lazeri'], ['Pikselli Ejder', '🐉', '🔥 Alev', '8-Bit Nefes'], ['Kuantum Baykuş', '🦉', '🌌 Kozmik', 'Gece Görüşü'],
-  ['Turbo Ahtapot', '🐙', '💧 Su', 'Sekiz Kol Kombosu'], ['Neon Ninja', '🥷', '🌪️ Fırtına', 'Gölge Adımı'], ['Lav Golemi', '🗿', '🔥 Alev', 'Magma Kalkanı'],
-  ['Holo Kurt', '🐺', '❄️ Buz', 'Buz Ulumasi'], ['Mega Robot', '🤖', '⚡ Siber', 'Roket Yumruk']
+  ['Robo Tilki', '{i:fox}', '{i:high-voltage} Siber', 'Kuyruk Lazeri'], ['Pikselli Ejder', '{i:dragon}', '{i:fire} Alev', '8-Bit Nefes'], ['Kuantum Baykuş', '{i:owl}', '{i:milky-way} Kozmik', 'Gece Görüşü'],
+  ['Turbo Ahtapot', '{i:octopus}', '{i:droplet} Su', 'Sekiz Kol Kombosu'], ['Neon Ninja', '{i:ninja}', '{i:tornado} Fırtına', 'Gölge Adımı'], ['Lav Golemi', '{i:moai}', '{i:fire} Alev', 'Magma Kalkanı'],
+  ['Holo Kurt', '{i:wolf}', '{i:snowflake} Buz', 'Buz Ulumasi'], ['Mega Robot', '{i:robot}', '{i:high-voltage} Siber', 'Roket Yumruk']
 ];
 const WEAPONS = [
-  ['Plazma Kılıç', '🗡️', 'Işın Kesiği'], ['Foton Tabanca', '🔫', 'Çift Atış'], ['Bumerang X', '🪃', 'Geri Dönüş'],
-  ['Şok Çekici', '🔨', 'Yer Sarsıntısı'], ['Yıldız Asası', '🪄', 'Yıldız Yağmuru'], ['Neon Yay', '🏹', 'Delici Ok']
+  ['Plazma Kılıç', '{i:dagger}', 'Işın Kesiği'], ['Foton Tabanca', '{i:water-pistol}', 'Çift Atış'], ['Bumerang X', '{i:boomerang}', 'Geri Dönüş'],
+  ['Şok Çekici', '{i:hammer}', 'Yer Sarsıntısı'], ['Yıldız Asası', '{i:magic-wand}', 'Yıldız Yağmuru'], ['Neon Yay', '{i:bow-and-arrow}', 'Delici Ok']
 ];
 const MAPS = [
-  ['Lav Mağarası', '🌋', ['#2a0a0a', '#7c2d12'], '#fb923c'], ['Kristal Kule', '🏙️', ['#0c1a3a', '#1e3a8a'], '#7dd3fc'],
-  ['Uzay İstasyonu', '🛸', ['#0b0620', '#3b0764'], '#c084fc'], ['Tropik Ada', '🏝️', ['#062a2a', '#115e59'], '#5eead4']
+  ['Lav Mağarası', '{i:volcano}', ['#2a0a0a', '#7c2d12'], '#fb923c'], ['Kristal Kule', '{i:cityscape}', ['#0c1a3a', '#1e3a8a'], '#7dd3fc'],
+  ['Uzay İstasyonu', '{i:flying-saucer}', ['#0b0620', '#3b0764'], '#c084fc'], ['Tropik Ada', '{i:desert-island}', ['#062a2a', '#115e59'], '#5eead4']
 ];
 const RARITY_COL = { 'NADİR': ['#0e7490', '#1d4ed8'], 'EPİK': ['#a21caf', '#6d28d9'], 'EFSANEVİ': ['#d97706', '#ea580c'], 'MİTİK': ['#0d9488', '#db2777'] };
 const HERO_RANGE = { 'NADİR': [70, 80], 'EPİK': [78, 88], 'EFSANEVİ': [85, 94], 'MİTİK': [91, 99] };
 const WEAPON_ATK = { 'NADİR': [20, 34], 'EPİK': [34, 55], 'EFSANEVİ': [55, 80], 'MİTİK': [80, 110] };
 
+/** v2.5.0 kapsül kart sanatı ikonları (menüden sonra boşta / mağaza açılınca önyüklenir: kart üretimi eşzamanlı kalır). */
+export function cardArtIcons() {
+  const ids = [];
+  for (const row of [...HEROES, ...WEAPONS, ...MAPS]) for (const id of iconIdsIn(row[1])) if (!ids.includes(id)) ids.push(id);
+  return ids.concat(['star', 'world-map']);
+}
 const pick = (arr, r = Math.random) => arr[Math.floor(r() * arr.length)];
 const between = ([a, b], r = Math.random) => Math.round(a + r() * (b - a));
 function rollRarity(odds, r = Math.random) {
@@ -112,9 +119,8 @@ function drawIconSprite(emoji, rarity) {
   bg.addColorStop(0, a); bg.addColorStop(1, '#070914');
   g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
   g.strokeStyle = b; g.lineWidth = 6; g.strokeRect(10, 10, 236, 236);
-  g.font = '150px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(emoji, 128, 136);
+  // v2.5.0: emoji yazısı yerine yerel 3D ikon (CARD_ART_ICONS menü sonrası boşta önyüklenir; yüklenmediyse yıldız)
+  if (!drawIcon(g, iconIdsIn(emoji)[0] || 'star', 128, 132, 168)) drawIcon(g, 'star', 128, 132, 150);
   return c.toDataURL('image/jpeg', 0.86);
 }
 // Harita kartı görseli: Parkur, harita fotoğrafındaki yatay kenarlardan platform çıkarır -> belirgin yatay raflar çizilir
@@ -125,8 +131,7 @@ function drawMapSprite(emoji, cols, edge, r = Math.random) {
   const bg = g.createLinearGradient(0, 0, 0, 600);
   bg.addColorStop(0, cols[0]); bg.addColorStop(1, cols[1]);
   g.fillStyle = bg; g.fillRect(0, 0, 960, 600);
-  g.globalAlpha = 0.18; g.font = '260px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(emoji, 480, 300); g.globalAlpha = 1;
+  g.globalAlpha = 0.22; drawIcon(g, iconIdsIn(emoji)[0] || 'world-map', 480, 300, 300); g.globalAlpha = 1;
   for (let i = 0; i < 7; i++) {
     const w = 170 + r() * 230, x = 30 + r() * (900 - w), y = 110 + i * 64 + r() * 20;
     g.fillStyle = edge; g.fillRect(x, y, w, 16);
@@ -148,10 +153,10 @@ export function makeCard(rarity, role = null, r = Math.random) {
   }
   if (rl === 'weapon') {
     const [name, emo, sp] = pick(WEAPONS, r);
-    return { ...base, name, element: '⚡ Silah', atk: between(WEAPON_ATK[rarity] || WEAPON_ATK['NADİR'], r), def: 0, spd: between([8, 30], r), special: sp, quote: 'Kuşan ve skoru katla!', img: drawIconSprite(emo, rarity) };
+    return { ...base, name, element: '{i:high-voltage} Silah', atk: between(WEAPON_ATK[rarity] || WEAPON_ATK['NADİR'], r), def: 0, spd: between([8, 30], r), special: sp, quote: 'Kuşan ve skoru katla!', img: drawIconSprite(emo, rarity) };
   }
   const [name, emo, cols, edge] = pick(MAPS, r);
-  return { ...base, name, element: '🗺️ Harita', atk: 0, def: 0, spd: 0, special: 'Yeni Parkur Düzeni', quote: 'Keşfedilecek yeni raflar!', img: drawMapSprite(emo, cols, edge, r) };
+  return { ...base, name, element: '{i:world-map} Harita', atk: 0, def: 0, spd: 0, special: 'Yeni Parkur Düzeni', quote: 'Keşfedilecek yeni raflar!', img: drawMapSprite(emo, cols, edge, r) };
 }
 
 /** Kapsül açar. free=true: Ödül Yolu hediyesi (altın düşmez). Sonuç: { type:'card', card } | { type:'core', n } */
@@ -211,14 +216,14 @@ export function equipThemeCore(id) {
 
 /* ---------------- Yıldız Ödül Yolu ---------------- */
 export const ROAD = [
-  { stars: 5, icon: '🪙', label: '150 Altın', reward: { gold: 150 } },
-  { stars: 15, icon: '🏷️', label: '200 Altın + Unvan: Neon Çaylak', reward: { gold: 200, title: 'Neon Çaylak' } },
-  { stars: 30, icon: '🟦', label: 'Bedava Standart Kapsül', reward: { capsule: 'std' } },
-  { stars: 50, icon: '🏷️', label: '500 Altın + Unvan: Arcade Avcısı', reward: { gold: 500, title: 'Arcade Avcısı' } },
-  { stars: 80, icon: '🃏', label: 'EPİK ekipman kartı', reward: { card: 'EPİK' } },
-  { stars: 120, icon: '🏷️', label: '1000 Altın + Unvan: Siber Usta', reward: { gold: 1000, title: 'Siber Usta' } },
-  { stars: 175, icon: '🃏', label: 'EFSANEVİ kart + Unvan: Yıldız Avcısı', reward: { card: 'EFSANEVİ', title: 'Yıldız Avcısı' } },
-  { stars: 250, icon: '🌌', label: 'Aurora Efsane teması + Unvan: Arcade Efsanesi', reward: { theme: 'aurora', title: 'Arcade Efsanesi' } }
+  { stars: 5, icon: '{i:coin}', label: '150 Altın', reward: { gold: 150 } },
+  { stars: 15, icon: '{i:label}', label: '200 Altın + Unvan: Neon Çaylak', reward: { gold: 200, title: 'Neon Çaylak' } },
+  { stars: 30, icon: '{i:blue-square}', label: 'Bedava Standart Kapsül', reward: { capsule: 'std' } },
+  { stars: 50, icon: '{i:label}', label: '500 Altın + Unvan: Arcade Avcısı', reward: { gold: 500, title: 'Arcade Avcısı' } },
+  { stars: 80, icon: '{i:joker}', label: 'EPİK ekipman kartı', reward: { card: 'EPİK' } },
+  { stars: 120, icon: '{i:label}', label: '1000 Altın + Unvan: Siber Usta', reward: { gold: 1000, title: 'Siber Usta' } },
+  { stars: 175, icon: '{i:joker}', label: 'EFSANEVİ kart + Unvan: Yıldız Avcısı', reward: { card: 'EFSANEVİ', title: 'Yıldız Avcısı' } },
+  { stars: 250, icon: '{i:milky-way}', label: 'Aurora Efsane teması + Unvan: Arcade Efsanesi', reward: { theme: 'aurora', title: 'Arcade Efsanesi' } }
 ];
 export function totalStars() {
   return LEVEL_MODES.reduce((sum, m) => sum + Object.values(state.levelStars?.[m] || {}).reduce((a, s) => a + (Number(s) || 0), 0), 0);
@@ -235,15 +240,15 @@ export function claimRoadCore(i, r = Math.random) {
   state.roadClaimed.push(step.stars);
   const out = { ok: true, gained: [] };
   const rw = step.reward;
-  if (rw.gold) { state.gold += rw.gold; out.gained.push(`+${rw.gold} 🪙`); }
+  if (rw.gold) { state.gold += rw.gold; out.gained.push(`+${rw.gold} {i:coin}`); }
   if (rw.title && !state.titles.includes(rw.title)) {
     state.titles.push(rw.title);
     if (!state.title) state.title = rw.title;
-    out.gained.push(`🏷️ ${rw.title}`);
+    out.gained.push(`{i:label} ${rw.title}`);
   }
-  if (rw.card) { const c = makeCard(rw.card, null, r); state.cards.unshift(c); out.card = c; out.gained.push(`🃏 ${rw.card} ${c.name}`); }
-  if (rw.capsule) { const res = openCapsuleCore(rw.capsule, { free: true, r }); out.capsule = res; out.gained.push(res.type === 'card' ? `🟦 ${res.card.rarity} ${res.card.name}` : `🧬 +${res.n} Füzyon Çekirdeği`); }
-  if (rw.theme && !state.themesOwned.includes(rw.theme)) { state.themesOwned.push(rw.theme); out.gained.push(`🌌 ${THEMES[rw.theme].name} teması`); }
+  if (rw.card) { const c = makeCard(rw.card, null, r); state.cards.unshift(c); out.card = c; out.gained.push(`{i:joker} ${rw.card} ${c.name}`); }
+  if (rw.capsule) { const res = openCapsuleCore(rw.capsule, { free: true, r }); out.capsule = res; out.gained.push(res.type === 'card' ? `{i:blue-square} ${res.card.rarity} ${res.card.name}` : `{i:dna} +${res.n} Füzyon Çekirdeği`); }
+  if (rw.theme && !state.themesOwned.includes(rw.theme)) { state.themesOwned.push(rw.theme); out.gained.push(`{i:milky-way} ${THEMES[rw.theme].name} teması`); }
   return out;
 }
 export function nextRoadStep(stars = totalStars()) {

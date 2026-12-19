@@ -12,6 +12,7 @@ import { finishGame, showToast } from '../ui/ui.js';
 import { castShadow, createDepth, styleForWorld } from '../core/depth.js';
 import { drawSkin, skinFor } from '../core/skinfx.js';
 import { SKY_MIN_GAP, skyParams } from '../config/difficulty.js';
+import { drawText } from '../ui/icons.js';
 
 /* =========================================================================
    12. GAME MODE 3: GÖKYÜZÜ HÜCUMU (SKY RUSH + FEVER + DEV BOSS)
@@ -186,7 +187,7 @@ export function createSkyGame(W, H, opts = {}) {
     hazards.length = 0; rects.length = 0; winds.length = 0;
     AudioManager.setIntensity(1);
     AudioManager.sfx('ulti');
-    showToast(campaign ? `👾 ${world.name} Boss'u: ${LEVEL_BLUEPRINTS.sky.bosses[bossPattern]}!` : '👾 DEV BOSS GELDİ!');
+    showToast(campaign ? `{i:alien-monster} ${world.name} Boss'u: ${LEVEL_BLUEPRINTS.sky.bosses[bossPattern]}!` : '{i:alien-monster} DEV BOSS GELDİ!');
   }
   function bossFire() {
     const b = boss;
@@ -236,7 +237,7 @@ export function createSkyGame(W, H, opts = {}) {
     },
     __testWin() { pl.god = true; dist = C.targetDist; if (!boss) { bossSpawned = true; spawnBoss(); } boss.hp = 0; },
     __god() { pl.god = true; },
-    /** v1.6.1 🎬 Süper Başlangıç: turbo dash (kalkanlı) + ileri atılım (seferde mesafe, sonsuzda puan) */
+    /** v1.6.1 {i:clapper-board} Süper Başlangıç: turbo dash (kalkanlı) + ileri atılım (seferde mesafe, sonsuzda puan) */
     superStart() {
       pl.dashTimer = 0.9; pl.dashCd = 0;
       if (campaign && !bossSpawned) dist = Math.min(C.targetDist * 0.95, dist + C.targetDist * 0.12); else score += 60;
@@ -322,7 +323,7 @@ export function createSkyGame(W, H, opts = {}) {
           AudioManager.sfx('coin');
           ParticlePool.burst(r.x, r.y, '#ffd166', 10, 160, 0);
           Juice.ring(r.x, r.y, '#ffd166', r.r + 18, 0.3, 2.5);
-          if (combo >= 5 && fever <= 0) { fever = 6.0; combo = 0; AudioManager.setIntensity(1); AudioManager.sfx('ulti'); showToast('🌈 FEVER MODU! 2x SKOR & DOKUNULMAZLIK!'); }
+          if (combo >= 5 && fever <= 0) { fever = 6.0; combo = 0; AudioManager.setIntensity(1); AudioManager.sfx('ulti'); showToast('{i:rainbow} FEVER MODU! 2x SKOR & DOKUNULMAZLIK!'); }
         } else if (r.x < -30) { rings.splice(i, 1); combo = 0; Run.breakCombo(); }
       }
       // Daire engeller (küre, dron, meteor, Boss mermisi)
@@ -419,15 +420,15 @@ export function createSkyGame(W, H, opts = {}) {
             finishGame(true, Math.floor(score) + L * 20 + pl.hp * 40, 'Gökyüzü Seferi', `${world.name} Boss'u yenildi!`, { stars });
             return;
           }
-          showToast('🏆 DEV BOSS YENİLDİ! +350 Puan!');
+          showToast('{i:trophy} DEV BOSS YENİLDİ! +350 Puan!');
         }
       }
       const ph = phase();
-      const layer = campaign ? `${world.emoji} ${world.name}` : (ph < 250 ? '☀️ Gündüz' : ph < 550 ? '🌅 Gün Batımı' : ph < 900 ? '🌃 Neon Gece' : '🌌 Uzay');
+      const layer = campaign ? `${world.emoji} ${world.name}` : (ph < 250 ? '{i:sun} Gündüz' : ph < 550 ? '{i:sunrise} Gün Batımı' : ph < 900 ? '{i:night-with-stars} Neon Gece' : '{i:milky-way} Uzay');
       setHudText('hudStat1', campaign
-        ? `${'❤️'.repeat(Math.max(0, pl.hp))} ${boss ? `👾 ${boss.hp}/${boss.maxHp}` : `${Math.floor(dist)}/${C.targetDist} m`}`
+        ? `${'{i:red-heart}'.repeat(Math.max(0, pl.hp))} ${boss ? `{i:alien-monster} ${boss.hp}/${boss.maxHp}` : `${Math.floor(dist)}/${C.targetDist} m`}`
         : `Skor: ${Math.floor(score)}`);
-      setHudText('hudStat2', fever > 0 ? `🌈 FEVER (${fever.toFixed(1)}s)` : layer);
+      setHudText('hudStat2', fever > 0 ? `{i:rainbow} FEVER (${fever.toFixed(1)}s)` : layer);
       Run.setScore(Math.floor(score));
     },
     draw(g, w, h) {
@@ -456,7 +457,7 @@ export function createSkyGame(W, H, opts = {}) {
       for (const wz of winds) {
         g.fillStyle = Gfx.withAlpha(wz.force < 0 ? pal.a : pal.b, 0.12); g.fillRect(wz.x, 0, wz.w, h);
         g.fillStyle = Gfx.withAlpha('#ffffff', 0.6); g.font = '900 14px Outfit'; g.textAlign = 'center';
-        for (let y = 40; y < h; y += 70) g.fillText(wz.force < 0 ? '⇧' : '⇩', wz.x + wz.w / 2, (y + (wz.force < 0 ? -t * 60 : t * 60) % 70 + h) % h);
+        for (let y = 40; y < h; y += 70) drawText(g, wz.force < 0 ? '{i:up-arrow}' : '{i:down-arrow}', wz.x + wz.w / 2, (y + (wz.force < 0 ? -t * 60 : t * 60) % 70 + h) % h);
         g.textAlign = 'left';
       }
       // Halkalar
@@ -534,7 +535,7 @@ export function createSkyGame(W, H, opts = {}) {
           g.beginPath(); g.arc(boss.x, boss.y, 54, boss.shieldA, boss.shieldA + Math.PI); g.stroke();
         }
         g.fillStyle = '#ffd166'; g.font = 'bold 26px Outfit'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('👾', boss.x, boss.y + 2); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        drawText(g, '{i:alien-monster}', boss.x, boss.y + 2); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
         Gfx.bar(g, boss.x - 36, boss.y - 62, 72, 8, boss.hp / boss.maxHp, pal.a, pal.c);
       }
       // Mesafe / Boss ilerleme çubuğu
@@ -545,7 +546,7 @@ export function createSkyGame(W, H, opts = {}) {
         if (oy) { g.save(); g.translate(0, oy); }
         Gfx.bar(g, bx, 12, bw, 10, prog, boss ? '#ef4444' : '#ffd166', boss ? '#f97316' : pal.b);
         g.font = '900 10px Outfit'; g.textAlign = 'center'; g.fillStyle = '#ffffff';
-        g.fillText(boss ? `👾 BOSS: ${boss.hp}/${boss.maxHp}` : `🏁 ${Math.floor(dist)} / ${C.targetDist} m`, w / 2, 36);
+        drawText(g, boss ? `{i:alien-monster} BOSS: ${boss.hp}/${boss.maxHp}` : `{i:chequered-flag} ${Math.floor(dist)} / ${C.targetDist} m`, w / 2, 36);
         g.textAlign = 'left';
         if (oy) g.restore();
       }

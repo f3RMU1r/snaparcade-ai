@@ -255,18 +255,18 @@ export const SoundEngine = (() => {
     if (badge) badge.textContent = tr.name;
     if (eq) eq.classList.toggle('eq-playing', initialized && musicEnabled);
     if (playBtn) {
-      playBtn.textContent = musicEnabled ? '🎵 Müzik: AÇIK' : '🎵 Müzik: KAPALI';
+      playBtn.textContent = musicEnabled ? '{i:gi-music} Müzik: AÇIK' : '{i:gi-music} Müzik: KAPALI';
       playBtn.classList.toggle('opacity-50', !musicEnabled);
       playBtn.setAttribute('aria-pressed', String(musicEnabled));
     }
     const sfxBtn = document.getElementById('mixerSfxBtn');
     if (sfxBtn) {
-      sfxBtn.textContent = sfxEnabled ? '🔊 Efektler: AÇIK' : '🔇 Efektler: KAPALI';
+      sfxBtn.textContent = sfxEnabled ? '{i:gi-speaker} Efektler: AÇIK' : '{i:gi-speaker-off} Efektler: KAPALI';
       sfxBtn.classList.toggle('opacity-50', !sfxEnabled);
       sfxBtn.setAttribute('aria-pressed', String(sfxEnabled));
     }
     if (revBtn) {
-      revBtn.textContent = reverbEnabled ? '✨ Reverb: AÇIK' : '✨ Reverb: KAPALI';
+      revBtn.textContent = reverbEnabled ? '{i:sparkles} Reverb: AÇIK' : '{i:sparkles} Reverb: KAPALI';
       revBtn.classList.toggle('opacity-50', !reverbEnabled);
     }
     document.querySelectorAll('.jb-btn').forEach((b) => {
