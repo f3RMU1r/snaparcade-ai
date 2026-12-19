@@ -1107,3 +1107,57 @@ body.in-game .km-primary-cta {
   .km-hero-garage { padding: 0 10px; font-size: 11.5px; }
   .km-hero-play { padding: 0 12px; font-size: 11.5px; }
 }
+/* ---- v2.5.4 Apex Climb Hero Canlı Hareket Animasyonu (yalnızca transform/opacity, oyun içinde durur) ---- */
+.km-hero-far { animation: kmScroll360 18s linear infinite; will-change: transform; }
+.km-hero-mid { animation: kmScroll360 10s linear infinite; will-change: transform; }
+.km-hero-road { animation: kmScroll360 3.4s linear infinite; will-change: transform; }
+.km-hero-car-ride { animation: kmCarRide 3.4s linear infinite; will-change: transform; }
+.km-hero-chassis { animation: kmCarBounce 0.44s ease-in-out infinite; will-change: transform; }
+.km-hero-wheel { animation: kmWheelSpin 0.52s linear infinite; will-change: transform; }
+.km-hero-dust { opacity: 0; animation: kmDustPuff 0.72s ease-out infinite; will-change: transform, opacity; }
+.km-dust-2 { animation-delay: 0.24s; }
+.km-dust-3 { animation-delay: 0.48s; }
+
+@keyframes kmScroll360 {
+  from { transform: translateX(0px); }
+  to   { transform: translateX(-360px); }
+}
+@keyframes kmCarRide {
+  0.00% { transform: translateY(-4.3px) rotate(3.9deg); }
+  6.25% { transform: translateY(-2.4px) rotate(5.9deg); }
+  12.50% { transform: translateY(0.4px) rotate(8.5deg); }
+  18.75% { transform: translateY(4.2px) rotate(10.0deg); }
+  25.00% { transform: translateY(8.0px) rotate(8.9deg); }
+  31.25% { transform: translateY(10.8px) rotate(4.6deg); }
+  37.50% { transform: translateY(11.3px) rotate(-2.0deg); }
+  43.75% { transform: translateY(9.2px) rotate(-8.5deg); }
+  50.00% { transform: translateY(4.9px) rotate(-12.5deg); }
+  56.25% { transform: translateY(-0.2px) rotate(-12.7deg); }
+  62.50% { transform: translateY(-4.8px) rotate(-9.7deg); }
+  68.75% { transform: translateY(-7.7px) rotate(-4.8deg); }
+  75.00% { transform: translateY(-8.6px) rotate(-0.2deg); }
+  81.25% { transform: translateY(-8.1px) rotate(2.4deg); }
+  87.50% { transform: translateY(-7.0px) rotate(3.2deg); }
+  93.75% { transform: translateY(-5.7px) rotate(3.3deg); }
+  100.00% { transform: translateY(-4.3px) rotate(3.9deg); }
+}
+@keyframes kmCarBounce {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-1.5px); }
+}
+@keyframes kmWheelSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes kmDustPuff {
+  0%   { opacity: 0.55; transform: translate(0px, 0px) scale(0.7); }
+  100% { opacity: 0;    transform: translate(-24px, -7px) scale(1.7); }
+}
+body.in-game .km-hero-svg * {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .km-hero-svg * {
+    animation: none !important;
+  }
+}

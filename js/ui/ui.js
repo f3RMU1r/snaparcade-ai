@@ -251,8 +251,8 @@ export function renderGameCards() {
             <stop offset="100%" stop-color="#0b0f1b"/>
           </linearGradient>
           <linearGradient id="kmBeam" x1="0" y1="0.5" x2="1" y2="0.45">
-            <stop offset="0%" stop-color="#fde047" stop-opacity="0.34"/>
-            <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.11"/>
+            <stop offset="0%" stop-color="#fde047" stop-opacity="0.38"/>
+            <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.12"/>
             <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
           </linearGradient>
           <linearGradient id="kmHill" x1="0" y1="0" x2="0" y2="1">
@@ -261,22 +261,69 @@ export function renderGameCards() {
           </linearGradient>
         </defs>
         <rect width="360" height="200" fill="url(#kmSky)"/>
-        <path d="M0 140 Q65 92 130 116 T275 88 T360 118 L360 200 L0 200 Z" fill="#131c36" fill-opacity="0.85"/>
-        <path d="M0 156 Q85 108 178 134 T360 112 L360 200 L0 200 Z" fill="#0f162c" fill-opacity="0.92"/>
-        <!-- Headlight cone -->
-        <polygon points="154,119 306,86 306,158 154,132" fill="url(#kmBeam)"/>
-        <!-- Foreground hill & glowing amber ridge -->
-        <path d="M0 156 Q95 122 186 142 T360 154 L360 200 L0 200 Z" fill="url(#kmHill)"/>
-        <path d="M0 156 Q95 122 186 142 T360 154" fill="none" stroke="#d97706" stroke-width="2" stroke-opacity="0.85"/>
-        <!-- Off-road racer climbing the crest -->
-        <g transform="translate(106 113) rotate(-9)">
-          <path d="M6 17 L13 4 L34 3 L48 12 L52 19 L4 21 Z" fill="#dc2626"/>
-          <path d="M16 6 L31 5 L41 11 L15 12 Z" fill="#1e293b" fill-opacity="0.82"/>
-          <rect x="46" y="13" width="5" height="3.2" rx="1" fill="#fde047"/>
-          <circle cx="15" cy="22" r="7.5" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-          <path d="M12.5 19.5 L17.5 24.5 M17.5 19.5 L12.5 24.5" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
-          <circle cx="42" cy="22" r="7.5" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-          <path d="M39.5 19.5 L44.5 24.5 M44.5 19.5 L39.5 24.5" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+        <!-- Far parallax mountain ridge -->
+        <g class="km-hero-far">
+          <path d="M0.0 102.3 C12.0 100.3 24.0 100.6 36.0 101.8 C48.0 103.0 60.0 104.8 72.0 105.7 C84.0 106.7 96.0 106.6 108.0 106.1 C120.0 105.6 132.0 104.8 144.0 105.6 C156.0 106.3 168.0 108.6 180.0 112.6 C192.0 116.5 204.0 122.0 216.0 126.7 C228.0 131.4 240.0 135.0 252.0 135.7 C264.0 136.4 276.0 134.1 288.0 129.7 C300.0 125.4 312.0 119.2 324.0 113.8 C336.0 108.5 348.0 104.2 360.0 102.3 C372.0 100.3 384.0 100.6 396.0 101.8 C408.0 103.0 420.0 104.8 432.0 105.7 C444.0 106.7 456.0 106.6 468.0 106.1 C480.0 105.6 492.0 104.8 504.0 105.6 C516.0 106.3 528.0 108.6 540.0 112.6 C552.0 116.5 564.0 122.0 576.0 126.7 C588.0 131.4 600.0 135.0 612.0 135.7 C624.0 136.4 636.0 134.1 648.0 129.7 C660.0 125.4 672.0 119.2 684.0 113.8 C696.0 108.5 708.0 104.2 720.0 102.3 L720 200 L0 200 Z" fill="#131c36" fill-opacity="0.86"/>
+        </g>
+        <!-- Mid parallax mountain ridge -->
+        <g class="km-hero-mid">
+          <path d="M0.0 136.2 C12.0 132.8 24.0 129.9 36.0 128.4 C48.0 126.8 60.0 126.5 72.0 126.4 C84.0 126.4 96.0 126.4 108.0 125.8 C120.0 125.2 132.0 123.9 144.0 122.6 C156.0 121.4 168.0 120.3 180.0 120.8 C192.0 121.2 204.0 123.2 216.0 126.7 C228.0 130.2 240.0 134.9 252.0 139.1 C264.0 143.3 276.0 146.8 288.0 148.1 C300.0 149.3 312.0 148.4 324.0 145.9 C336.0 143.4 348.0 139.6 360.0 136.2 C372.0 132.8 384.0 129.9 396.0 128.4 C408.0 126.8 420.0 126.5 432.0 126.4 C444.0 126.4 456.0 126.4 468.0 125.8 C480.0 125.2 492.0 123.9 504.0 122.6 C516.0 121.4 528.0 120.3 540.0 120.8 C552.0 121.2 564.0 123.2 576.0 126.7 C588.0 130.2 600.0 134.9 612.0 139.1 C624.0 143.3 636.0 146.8 648.0 148.1 C660.0 149.3 672.0 148.4 684.0 145.9 C696.0 143.4 708.0 139.6 720.0 136.2 L720 200 L0 200 Z" fill="#0f162c" fill-opacity="0.93"/>
+        </g>
+        <!-- Foreground scrolling hill & glowing amber ridge -->
+        <g class="km-hero-road">
+          <path d="M0.0 139.4 C10.0 137.6 20.0 136.5 30.0 135.9 C40.0 135.3 50.0 135.3 60.0 135.6 C70.0 135.9 80.0 136.4 90.0 137.0 C100.0 137.6 110.0 138.1 120.0 138.7 C130.0 139.3 140.0 139.9 150.0 140.8 C160.0 141.7 170.0 142.8 180.0 144.3 C190.0 145.8 200.0 147.5 210.0 149.3 C220.0 151.1 230.0 152.8 240.0 153.9 C250.0 155.1 260.0 155.6 270.0 155.3 C280.0 155.0 290.0 153.9 300.0 152.1 C310.0 150.4 320.0 148.0 330.0 145.7 C340.0 143.4 350.0 141.1 360.0 139.4 C370.0 137.6 380.0 136.5 390.0 135.9 C400.0 135.3 410.0 135.3 420.0 135.6 C430.0 135.9 440.0 136.4 450.0 137.0 C460.0 137.6 470.0 138.1 480.0 138.7 C490.0 139.3 500.0 139.9 510.0 140.8 C520.0 141.7 530.0 142.8 540.0 144.3 C550.0 145.8 560.0 147.5 570.0 149.3 C580.0 151.1 590.0 152.8 600.0 153.9 C610.0 155.1 620.0 155.6 630.0 155.3 C640.0 155.0 650.0 153.9 660.0 152.1 C670.0 150.4 680.0 148.0 690.0 145.7 C700.0 143.4 710.0 141.1 720.0 139.4 L720 200 L0 200 Z" fill="url(#kmHill)"/>
+          <path d="M0.0 139.4 C10.0 137.6 20.0 136.5 30.0 135.9 C40.0 135.3 50.0 135.3 60.0 135.6 C70.0 135.9 80.0 136.4 90.0 137.0 C100.0 137.6 110.0 138.1 120.0 138.7 C130.0 139.3 140.0 139.9 150.0 140.8 C160.0 141.7 170.0 142.8 180.0 144.3 C190.0 145.8 200.0 147.5 210.0 149.3 C220.0 151.1 230.0 152.8 240.0 153.9 C250.0 155.1 260.0 155.6 270.0 155.3 C280.0 155.0 290.0 153.9 300.0 152.1 C310.0 150.4 320.0 148.0 330.0 145.7 C340.0 143.4 350.0 141.1 360.0 139.4 C370.0 137.6 380.0 136.5 390.0 135.9 C400.0 135.3 410.0 135.3 420.0 135.6 C430.0 135.9 440.0 136.4 450.0 137.0 C460.0 137.6 470.0 138.1 480.0 138.7 C490.0 139.3 500.0 139.9 510.0 140.8 C520.0 141.7 530.0 142.8 540.0 144.3 C550.0 145.8 560.0 147.5 570.0 149.3 C580.0 151.1 590.0 152.8 600.0 153.9 C610.0 155.1 620.0 155.6 630.0 155.3 C640.0 155.0 650.0 153.9 660.0 152.1 C670.0 150.4 680.0 148.0 690.0 145.7 C700.0 143.4 710.0 141.1 720.0 139.4" fill="none" stroke="#d97706" stroke-width="2.1" stroke-opacity="0.88"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(18.0 136.8) rotate(-6.0)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(63.0 135.7) rotate(2.0)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(108.0 138.0) rotate(3.2)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(153.0 141.1) rotate(5.3)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(198.0 147.2) rotate(9.8)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(243.0 154.3) rotate(5.9)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(288.0 153.9) rotate(-7.1)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(333.0 145.0) rotate(-13.0)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(378.0 136.8) rotate(-6.0)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(423.0 135.7) rotate(2.0)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(468.0 138.0) rotate(3.2)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(513.0 141.1) rotate(5.3)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(558.0 147.2) rotate(9.8)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(603.0 154.3) rotate(5.9)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(648.0 153.9) rotate(-7.1)"/>
+          <rect x="-6" y="4" width="12" height="2" rx="1" fill="#f59e0b" fill-opacity="0.34" transform="translate(693.0 145.0) rotate(-13.0)"/>
+        </g>
+        <!-- Animated off-road racer riding the crest -->
+        <g transform="translate(136 144)">
+          <g class="km-hero-car-ride">
+            <!-- Tire dust puffs -->
+            <circle class="km-hero-dust km-dust-1" cx="-22" cy="-3" r="2.8" fill="#fbbf24"/>
+            <circle class="km-hero-dust km-dust-2" cx="-26" cy="-5" r="2.2" fill="#f59e0b"/>
+            <circle class="km-hero-dust km-dust-3" cx="-20" cy="-2" r="1.8" fill="#fde68a"/>
+            <!-- Chassis + sweeping headlight beam (suspension bounce) -->
+            <g class="km-hero-chassis">
+              <polygon points="20,-16 178,-48 178,24 20,-12" fill="url(#kmBeam)"/>
+              <path d="M-22.5 -12.5 L-15.5 -25.5 L5.5 -26.5 L19.5 -17.5 L23.5 -10.5 L-24.5 -8.5 Z" fill="#dc2626"/>
+              <path d="M-12.5 -23.5 L2.5 -24.5 L12.5 -18.5 L-13.5 -17.5 Z" fill="#1e293b" fill-opacity="0.84"/>
+              <rect x="17.5" y="-16.5" width="5" height="3.2" rx="1" fill="#fde047"/>
+              <rect x="-24" y="-13.8" width="2.8" height="2.4" rx="0.8" fill="#fb7185"/>
+            </g>
+            <!-- Rear spinning wheel -->
+            <g transform="translate(-13.5 -7.5)">
+              <circle r="7.5" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+              <g class="km-hero-wheel">
+                <circle r="4.6" fill="none" stroke="#475569" stroke-width="0.9"/>
+                <path d="M-3.2 -3.2 L3.2 3.2 M3.2 -3.2 L-3.2 3.2" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+                <circle r="1.3" fill="#cbd5e1"/>
+              </g>
+            </g>
+            <!-- Front spinning wheel -->
+            <g transform="translate(13.5 -7.5)">
+              <circle r="7.5" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+              <g class="km-hero-wheel">
+                <circle r="4.6" fill="none" stroke="#475569" stroke-width="0.9"/>
+                <path d="M-3.2 -3.2 L3.2 3.2 M3.2 -3.2 L-3.2 3.2" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+                <circle r="1.3" fill="#cbd5e1"/>
+              </g>
+            </g>
+          </g>
         </g>
       </svg>
       <div class="km-hero-scrim" aria-hidden="true"></div>
