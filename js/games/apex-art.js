@@ -9,6 +9,7 @@
  *  - buildGaugeFace(kind, R): RPM / km/h kadranı (çentikler, kırmızı bölge, yazılar).
  *  - buildRoad(STAGE): etap temalı yol desen karoları (üst şerit, toprak, kaya katmanı).
  */
+import { getLang } from '../core/i18n.js';
 const TAU = Math.PI * 2;
 
 /** Sprite çözünürlüğü: DPR (≤ 2) x kamera yakınlaşma payı — bulanıklık olmadan, bellek sınırlı.
@@ -507,7 +508,8 @@ export function buildPedal(kind, w, h, k) {
       g.strokeStyle = '#e5e7eb'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(bx - 1.5, by); g.lineTo(bx + 1.5, by); g.stroke();
     }
     // kazınmış etiket
-    const label = kind === 'brake' ? 'FREN' : 'GAZ';
+    const en = getLang() === 'en'; // v2.8.1 (sprite kurulumunda bir kez)
+    const label = kind === 'brake' ? (en ? 'BRAKE' : 'FREN') : (en ? 'GAS' : 'GAZ');
     g.font = '900 14px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillText(label, w / 2 + 0.8, h * 0.82 + 0.8);
     g.fillStyle = '#111827'; g.fillText(label, w / 2, h * 0.82);

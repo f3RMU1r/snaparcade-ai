@@ -12,6 +12,7 @@
 import { AudioManager } from './audio-manager.js';
 import { Juice, tint } from './juice.js';
 import { drawText } from '../ui/icons.js';
+import { getLang } from './i18n.js';
 
 export const POWERS = {
   shield: { icon: '{i:shield}', label: 'Kalkan', col: '#38bdf8', dur: 7 },
@@ -240,22 +241,23 @@ function makeRun() {
         g.fillStyle = '#fff'; drawText(g, `${icon} ${txt}`, 14, y + 9);
         y += 24;
       };
+      const en = getLang() === 'en'; // v2.8.1
       for (const k of POWER_KEYS) {
-        if (timers[k] > 0) chip(POWERS[k].icon, `${Math.ceil(timers[k])} sn`, POWERS[k].col, timers[k] / timerMax[k]);
+        if (timers[k] > 0) chip(POWERS[k].icon, `${Math.ceil(timers[k])} ${en ? 's' : 'sn'}`, POWERS[k].col, timers[k] / timerMax[k]);
       }
       if (s.shields > 0) chip('{i:shield}', `x${s.shields}`, '#38bdf8', null);
       g.textAlign = 'center'; g.textBaseline = 'middle';
       if (s.combo >= 2) {
         g.font = '900 14px Outfit, sans-serif';
         g.lineWidth = 3; g.strokeStyle = 'rgba(7,10,22,0.9)';
-        const txt = `x${s.combo} KOMBO`;
+        const txt = `x${s.combo} ${en ? 'COMBO' : 'KOMBO'}`;
         const cc = tint('#00f5d4'); // tema vurgusu
         g.fillStyle = cc; drawText(g, txt, w / 2, 62, true);
         g.fillRect(w / 2 - 30, 72, 60 * Math.max(0, s.comboT / s.comboMax), 2);
       }
       if (s.fever > 0) {
         g.font = '900 13px Outfit, sans-serif';
-        const txt = `{i:fire} ATEŞ DALGASI x2 • ${Math.ceil(s.fever)} sn`;
+        const txt = en ? `{i:fire} FEVER WAVE x2 • ${Math.ceil(s.fever)} s` : `{i:fire} ATEŞ DALGASI x2 • ${Math.ceil(s.fever)} sn`;
         g.lineWidth = 3; g.strokeStyle = 'rgba(7,10,22,0.9)';
         g.fillStyle = '#fb923c'; drawText(g, txt, w / 2, 84, true);
       }

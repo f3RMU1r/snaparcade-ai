@@ -9,6 +9,7 @@
  */
 import { AudioManager } from './audio-manager.js';
 import { drawText } from '../ui/icons.js';
+import { getLang, translateTokens } from './i18n.js';
 const JFONT = [];
 const juiceFont = (px) => JFONT[px] || (JFONT[px] = `900 ${px}px Outfit, sans-serif`);
 
@@ -85,6 +86,7 @@ export const Juice = (() => {
     },
     /** Yükselen kısa yazı. opts: { color, size, life } */
     text(x, y, str, opts = {}) {
+      if (getLang() === 'en') str = translateTokens(str); // v2.8.1: olay anında bir kez (karede değil)
       if (!opts.force) {
         if (clock - winStart > 0.3) { winStart = clock; winCount = 0; }
         if (++winCount > 5) return;

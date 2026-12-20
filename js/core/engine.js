@@ -15,6 +15,7 @@ import { getCardImage, whenImageReady } from './storage.js';
 import { GAMES, isLevelRun } from '../games/registry.js';
 import { hideChapterCard, renderPauseGamePicker, showChapterCard, switchTab } from '../ui/ui.js';
 import { hasIcons, iconImg, iconSegments, iconsReady, preloadIcons, setIconStampScale } from '../ui/icons.js';
+import { getLang, translateStr } from './i18n.js';
 
 /* =========================================================================
    3. O(1) PRE-ALLOCATED 140-PARTICLE POOL (ZERO GC SPIKES)
@@ -553,11 +554,13 @@ export function setHudText(id, text) {
   // v2.5.0: son değer ayrı tutulur (ikonlu metinde textContent belirteçleri içermez); ikonlu metin önbellekli HTML ile
   if (el.__hudV === v) return;
   el.__hudV = v;
+  // v2.8.1: İngilizce modda HUD metni değiştiğinde (karede değil) bir kez çevrilir; i18n gözlemcisi oyun içinde HUD'a dokunmaz
+  const en = getLang() === 'en';
   if (!hasIcons(v)) {
     // v2.5.1: tek metin düğümü yerinde güncellenir (yeni düğüm / reflow zinciri yok)
-    const fc = el.firstChild;
-    if (el.__hudK === '' && fc && fc.nodeType === 3 && fc === el.lastChild) fc.nodeValue = v;
-    else { el.textContent = v; el.__hudK = ''; }
+    const fc = el.firstChild, tv = en ? translateStr(v) : v;
+    if (el.__hudK === '' && fc && fc.nodeType === 3 && fc === el.lastChild) fc.nodeValue = tv;
+    else { el.textContent = tv; el.__hudK = ''; }
     return;
   }
   // v2.5.1: ikon dizilişi aynıysa <img>'ler yeniden yaratılmaz, yalnız metin düğümleri değişir
@@ -565,14 +568,14 @@ export function setHudText(id, text) {
   const tn = el.__hudT;
   if (el.__hudK === sg.k && tn) {
     let j = 0;
-    for (const p of sg) if (!p.i) { const n = tn[j++]; if (n.nodeValue !== p.t) n.nodeValue = p.t; }
+    for (const p of sg) if (!p.i) { const n = tn[j++], t = en ? translateStr(p.t) : p.t; if (n.nodeValue !== t) n.nodeValue = t; }
     return;
   }
   el.textContent = '';
   const nodes = [];
   for (const p of sg) {
     if (p.i) el.insertAdjacentHTML('beforeend', iconImg(p.i));
-    else { const n = document.createTextNode(p.t); el.appendChild(n); nodes.push(n); }
+    else { const n = document.createTextNode(en ? translateStr(p.t) : p.t); el.appendChild(n); nodes.push(n); }
   }
   el.__hudK = sg.k; el.__hudT = nodes;
 }

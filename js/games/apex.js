@@ -55,6 +55,7 @@ import { APEX_DIFF } from '../config/difficulty.js';
 import { SURF_ICE, SURF_MUD, SURF_SAND, createEndlessTerrain, createStageTerrain } from './apex-terrain.js';
 import { GHOST_HZ, createGhostRecorder, loadGhost, saveGhost } from '../core/apex-ghost.js';
 import { drawText, iconIdsIn, measureIconText, prewarmIconStamps } from '../ui/icons.js';
+import { getLang, translateTokens } from '../core/i18n.js';
 
 export const APEX_STEP = 1 / 60;
 /** v2.1.0 katman profili (yalnız test/teşhis; kapalıyken maliyet tek boolean kontrolü).
@@ -238,6 +239,7 @@ export function createApexGame(W, H, opts = {}) {
   let badgeIdx = 0, badgeCount = 0, badgeGold = 0, lastBadge = '';
   function badge(txt, sub, col) {
     const b = badges[badgeIdx]; badgeIdx = (badgeIdx + 1) % BADGE_N;
+    if (getLang() === 'en') { txt = translateTokens(txt); sub = translateTokens(sub); } // v2.8.1: olay anında
     b.on = true; b.t = 0; b.txt = txt; b.sub = sub; b.col = col;
     badgeCount++; lastBadge = txt;
   }
@@ -1775,7 +1777,7 @@ export function createApexGame(W, H, opts = {}) {
       g.fillRect(FINISH_X - 3, gy - 6, 6, 8);
       g.fillRect(FINISH_X - 14, gy - 3, 28, 6);      // yol çizgisi
       g.fillStyle = '#ef4444'; Gfx.rrect(g, FINISH_X - 34, gy - 200, 68, 24, 6); g.fill();
-      g.fillStyle = '#ffffff'; g.font = '900 14px Outfit, sans-serif'; drawText(g, 'FİNİŞ', FINISH_X, gy - 183);
+      g.fillStyle = '#ffffff'; g.font = '900 14px Outfit, sans-serif'; drawText(g, FINISH_TXT, FINISH_X, gy - 183);
       g.fillStyle = 'rgba(250,204,21,0.9)'; g.beginPath(); g.arc(FINISH_X - 69, gy - 164, 5, 0, Math.PI * 2); g.arc(FINISH_X + 69, gy - 164, 5, 0, Math.PI * 2); g.fill();
     }
     g.textAlign = 'left';
@@ -2274,6 +2276,8 @@ export function createApexGame(W, H, opts = {}) {
   /* ---------------- HUD değerleri: en fazla HUD_HZ (12 Hz), yalnız değer değişince yeni dizgi ---------------- */
   const HUD_HZ = 12;
   let STAGE_LBL = ENDLESS ? `{i:gi-infinity} ${STAGE.icon} ${STAGE.biomeName}` : `${DAILY ? '{i:calendar} ' : ''}${STAGE.icon} Etap ${STAGE.id}${STAGE.final ? ' • {i:trophy} Final' : ''}`;
+  if (getLang() === 'en') STAGE_LBL = translateTokens(STAGE_LBL); // v2.8.1: kurulumda bir kez
+  const FINISH_TXT = getLang() === 'en' ? 'FINISH' : 'FİNİŞ';
   let lblBiome = -1;
   const HV = { kmh: -1, kmhTxt: '0', rpm10: -1, rpmTxt: '0.8', rpmHot: false, m: -1, distTxt: '', prog: 0, nd: -1, ndR: -2, ndTxt: '', refresh: 0, strings: 0 };
   let hudAcc = 1;
@@ -2287,7 +2291,7 @@ export function createApexGame(W, H, opts = {}) {
     const m = Math.floor(distM(maxX));
     if (m !== HV.m) { HV.m = m; HV.distTxt = ENDLESS ? `${m} m${stageBest > 0 ? ` • {i:trophy} ${stageBest}` : ''}` : `${m} / ${STAGE.len} m`; HV.strings++; }
     HV.prog = ENDLESS ? (distM(body.x) % ENDLESS_BIOME_M) / ENDLESS_BIOME_M : Math.min(1, distM(body.x) / STAGE.len);
-    if (ENDLESS && lblBiome !== biomeNow) { lblBiome = biomeNow; STAGE_LBL = `{i:gi-infinity} ${STAGE.icon} ${STAGE.biomeName}`; HV.strings++; }
+    if (ENDLESS && lblBiome !== biomeNow) { lblBiome = biomeNow; STAGE_LBL = `{i:gi-infinity} ${STAGE.icon} ${STAGE.biomeName}`; if (getLang() === 'en') STAGE_LBL = translateTokens(STAGE_LBL); HV.strings++; }
     const nd = fuel / V.fuel < LOW_FUEL ? nextCanDist() : -1;
     HV.nd = nd;
     const ndR = nd >= 0 ? Math.round(nd) : -1;

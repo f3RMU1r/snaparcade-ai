@@ -1,5 +1,7 @@
-# snaparcade-ai
-Camera-to-Game 2D HTML5 Arcade Prototype
+# SnapArcade
+RedCake Studio tarafından geliştirilen, fotoğraflarını oyuna çeviren 2D HTML5 arcade derlemesi
+(Google Play: `com.redcakestudio.snaparcadeai`). 5 oyun: Apex Climb, Fotoğraf Parkuru, Gökyüzü Hücumu,
+Turbo Otoyol ve Fizik Yıkım. Arayüz Türkçe / İngilizce (cihaz diline göre otomatik, Ayarlar'dan değiştirilebilir).
 
 ## Çalıştırma
 Derleme adımı yok (zero-build ES Modules). Dosyaları bir HTTP sunucusundan açın
@@ -13,8 +15,10 @@ python3 -m http.server 8000
 GitHub Pages ve Capacitor klasörü doğrudan sunabilir.
 
 Oyun %100 internetsiz çalışır: Tailwind derlenmiş `css/tailwind.css` olarak, fontlar `fonts/`
-klasöründe yereldir (CDN / Google Fonts yok). Tek isteğe bağlı çevrim içi özellik, kullanıcı kendi
-Gemini API anahtarını girerse stüdyodaki AI kart analizidir; internet yoksa yerel üretim kullanılır.
+klasöründe yereldir (CDN / Google Fonts yok). Stüdyodaki kart üretimi (arka plan temizleme, Sobel platform
+analizi, istatistikler) tamamen cihaz üzerinde yapılır; fotoğraflar hiçbir sunucuya gönderilmez. Uygulamanın
+tek ağ bağlantısı Android sürümündeki Google AdMob reklamlarıdır (yalnızca ödüllü + geçiş, banner yok).
+Gizlilik politikası: `privacy.html`.
 
 HTML/JS'de yeni bir Tailwind sınıfı kullanırsanız CSS'i yeniden üretin (repo kökünden):
 
@@ -33,12 +37,13 @@ js/config/worlds.js     5 Dünya, seviye şablonları, Mulberry32 PRNG
 js/core/state.js        state, kayıt (localStorage), 3.0 taşıma, görevler
 js/core/storage.js      IndexedDB görsel deposu, görsel önbelleği
 js/core/audio.js        synthwave müzik, SFX, Ses Mikseri
+js/core/i18n.js         TR / EN dil katmanı (kayıpsız geçiş)
 js/core/engine.js       tuval, HiDPI, letterbox, ParticlePool, döngü, girdi
 js/core/polyfills.js    eski Safari roundRect yedeği
 js/studio/studio.js     stüdyo, Sobel platform analizi, kart üretimi, füzyon
 js/ui/ui.js             sekmeler, bölüm haritası, ödül modalı, koleksiyon, görevler
 js/games/registry.js    oyun kayıt defteri (GAMES)
-js/games/*.js           platformer, survivor, sky, smash
+js/games/*.js           apex, platformer, highway (Turbo Otoyol), sky, smash
 ```
 
 ## Yeni oyun eklemek

@@ -19,6 +19,7 @@ import { getCardImage } from '../core/storage.js';
 import { skinFor } from '../core/skinfx.js';
 import { finishGame } from '../ui/ui.js';
 import { drawText } from '../ui/icons.js';
+import { getLang, translateStr, translateTokens } from '../core/i18n.js';
 import { ROAD_TILE_H, TRAFFIC_SPECS, buildBossSprite, buildRoadTile, buildTrafficSprite, getPlayerVehicleSprite } from '../ui/highway-sprites.js';
 
 const TAU = Math.PI * 2;
@@ -44,6 +45,11 @@ export function createHighwayGame(W, H, opts = {}) {
 
   let themeIdx = campaign ? themeIndexForLevel(L) : 0;
   let atmo = HW_THEMES[themeIdx];
+  // v2.8.1: tuval etiketleri oyun kurulumunda dile göre bir kez seçilir (karede çeviri yok)
+  const EN = getLang() === 'en';
+  const HT = EN ? { fire: 'WEAPON', flash: 'FLASH', act: 'ACTIVE', kmh: 'km/h', ahead: 'AHEAD!' } : { fire: 'SİLAH', flash: 'FAR', act: 'AKTİF', kmh: 'km/s', ahead: 'ÖNÜNDE!' };
+  const badgeOf = (a) => (EN ? translateStr(a.badge) : a.badge);
+  let atmoBadge = badgeOf(atmo);
   let world = WORLDS[themeIdx % WORLDS.length];
 
   const trafficSpr = {};
@@ -158,7 +164,7 @@ export function createHighwayGame(W, H, opts = {}) {
 
   function applyTheme(idx, announce = false) {
     themeIdx = idx % HW_THEMES.length;
-    atmo = HW_THEMES[themeIdx];
+    atmo = HW_THEMES[themeIdx]; atmoBadge = badgeOf(atmo);
     world = WORLDS[themeIdx % WORLDS.length];
     ensureRoadTile();
     if (announce) {
@@ -380,7 +386,7 @@ export function createHighwayGame(W, H, opts = {}) {
       h: kind === 'heli' ? 142 : kind === 'swat' ? 156 : 148,
       hp, maxHp: hp,
       mega,
-      name: names[kind],
+      name: EN ? translateTokens(names[kind]) : names[kind],
       phase2: false,
       moveCd: 2.0,
       fireCd: 1.7,
@@ -574,13 +580,13 @@ export function createHighwayGame(W, H, opts = {}) {
     g.fillStyle = '#ffffff'; g.font = '900 13px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(`${Math.round(pl.spd)}`, gx, gy - 3);
     g.fillStyle = pl.turboT > 0 ? '#38bdf8' : '#fbbf24'; g.font = '800 8px Outfit, sans-serif';
-    g.fillText(`G${pl.gear} km/s`, gx, gy + 10);
+    g.fillText(`G${pl.gear} ${HT.kmh}`, gx, gy + 10);
 
     const bx0 = 66, bw = Math.min(118, w * 0.30);
     Gfx.bar(g, bx0, 14, bw, 10, pl.hp / pl.maxHp, '#ef4444', '#fb923c');
     Gfx.bar(g, bx0, 29, bw, 7, pl.turbo / 100, '#38bdf8', '#f59e0b');
     g.fillStyle = '#cbd5e1'; g.font = '800 9px Outfit, sans-serif'; g.textAlign = 'left';
-    drawText(g, `${atmo.icon} ${atmo.badge}`, bx0, 48);
+    drawText(g, `${atmo.icon} ${atmoBadge}`, bx0, 48);
 
     if (boss) {
       const bbw = Math.min(w - 24, 300), bbx = (w - bbw) * 0.5, bby = 66;
@@ -608,7 +614,7 @@ export function createHighwayGame(W, H, opts = {}) {
     g.fillStyle = fReady ? '#ffffff' : '#64748b';
     g.font = '900 9.5px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     drawText(g, '{i:high-voltage}', btnFire.x, btnFire.y - 6);
-    g.fillText('SİLAH', btnFire.x, btnFire.y + 10);
+    g.fillText(HT.fire, btnFire.x, btnFire.y + 10);
     for (let i = 0; i < pl.maxAmmo; i++) {
       const a = Math.PI * 0.7 + (i / Math.max(1, pl.maxAmmo - 1)) * Math.PI * 0.6;
       const ax = btnFire.x + Math.cos(a) * (btnFire.r + 7);
@@ -623,7 +629,7 @@ export function createHighwayGame(W, H, opts = {}) {
     g.lineWidth = 1.8; g.strokeStyle = flReady ? '#fde047' : 'rgba(148,163,184,0.3)'; g.stroke();
     g.fillStyle = flReady ? '#fef08a' : '#64748b';
     g.font = '800 8px Outfit, sans-serif';
-    g.fillText('FAR', btnFlash.x, btnFlash.y + 1);
+    g.fillText(HT.flash, btnFlash.x, btnFlash.y + 1);
 
     const tReady = pl.turbo >= 35 || pl.turboT > 0;
     const tFrac = pl.turboT > 0 ? Math.min(1, pl.turboT / Math.max(1, veh.turboDur + 1)) : pl.turbo / 100;
@@ -635,7 +641,7 @@ export function createHighwayGame(W, H, opts = {}) {
     g.fillStyle = tReady ? '#ffffff' : '#64748b';
     g.font = '900 9.5px Outfit, sans-serif';
     drawText(g, '{i:fire}', btnTurbo.x, btnTurbo.y - 6);
-    g.fillText(pl.turboT > 0 ? 'AKTİF' : 'TURBO', btnTurbo.x, btnTurbo.y + 10);
+    g.fillText(pl.turboT > 0 ? HT.act : 'TURBO', btnTurbo.x, btnTurbo.y + 10);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   }
 
@@ -1369,7 +1375,7 @@ export function createHighwayGame(W, H, opts = {}) {
         g.fillStyle = 'rgba(127,29,29,0.88)'; g.fillRect(0, by, w, bh);
         g.fillStyle = '#fde047'; g.font = '900 17px Space Grotesk, Outfit, sans-serif';
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        drawText(g, `{i:warning} ${boss ? boss.name : 'BOSS'} ÖNÜNDE!`, w * 0.5, by + bh * 0.5);
+        drawText(g, `{i:warning} ${boss ? boss.name : 'BOSS'} ${HT.ahead}`, w * 0.5, by + bh * 0.5);
         g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.globalAlpha = 1;
       }
     }

@@ -41,6 +41,7 @@ window.onload = async function () {
   initAudioUI();                // Ayarlar + duraklatma menüsü ses kontrolleri
   initGfxUI();                  // v2.1.0: Grafik Kalitesi + FPS Göster (state.gfx)
   initI18n();                   // v2.8.0: Otomatik + Ayarlar TR/EN dil desteği
+  try { localStorage.removeItem('snaparcade_gemini_key'); } catch (e) { /* v2.8.1: eski test sürümlerinden kalan anahtar temizliği */ }
   applyTheme(); // kuşanılan tema (CSS değişkenleri + oyun içi palet)
   state.cards.forEach((c) => getCardImage(c));
   switchTab('console', { boot: true }); // sessiz: ses grafiği ilk dokunuşta kurulur

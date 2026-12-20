@@ -627,7 +627,7 @@ export function renderStudioSide() {
       (c.id === state.activeHeroId || c.id === state.activeMapId || c.id === state.activeWeaponId) ? 'border-[#00f5d4]' : 'border-white/10'
     } hover:border-cyan-300 transition text-center">
       <img src="${c.img}" class="w-12 h-12 mx-auto object-contain rounded-lg bg-slate-950" />
-      <div class="text-[10px] font-bold text-slate-200 truncate mt-1">${c.name}</div>
+      <div class="text-[10px] font-bold text-slate-200 leading-tight mt-1" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere">${c.name}</div>
     </button>`).join('');
 }
 export async function buildCardCanvas(c) {
