@@ -37,7 +37,7 @@ export const GAMES = {
       emoji: '{i:racing-car}', short: 'Otoyol', title: 'Turbo Otoyol', genre: 'Otoyol Makası', music: 'Siber Nabız',
       art: 'from-red-600 via-rose-600 to-slate-900', accent: 'text-rose-400', ring: 'border-rose-400/40',
       btn: 'from-[#ff2e93] to-orange-500',
-      desc: '4 şeritli gece otoyolunda son sürat makas at. Yakın geçişle Turbo doldur, Zırhlı Tır Boss\'u devir!',
+      desc: '5 hava durumunda 6 araçla makas at. %50 Kontrol Noktası, rampalar ve 3 farklı Boss ile 50 uzun etap!',
       playBtnId: 'arenaTowerBtn', playArgs: '["arena", { "tower": true }]',
       altArgs: '["arena", { "endless": true }]', altLabel: '{i:gi-infinity} Sonsuz',
       scores: [{ id: 'hsArena', icon: '{i:trophy}', label: 'Galibiyet' }, { id: 'hsSurvivor', icon: '{i:gi-infinity}', label: 'Rekor' }]
@@ -47,7 +47,7 @@ export const GAMES = {
     hudTitle: (levelRun) => (levelRun ? '{i:racing-car} Turbo Otoyol' : '{i:gi-infinity} Sonsuz Otoyol'),
     launchOpts: { tower: true },
     isLevelRun: (opts) => !!opts.tower || (!opts.endless && !opts.quick && !opts.tournament),
-    hints: ['Kaydır: Direksiyon • Sol Alt: Silah • Sağ Alt: Turbo', 'A/D veya ←/→: Direksiyon • W: Silah • Space: Turbo']
+    hints: ['Kaydır: Direksiyon • Sol Alt: Silah / Far • Sağ Alt: Turbo', 'A/D: Direksiyon • W: Silah • H: Selektör • Space: Turbo']
   },
   sky: {
     card: {

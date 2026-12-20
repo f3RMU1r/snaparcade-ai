@@ -75,8 +75,8 @@ export const LEVEL_BLUEPRINTS = {
       shooter: { name: 'Konvoy', unlock: 7, rule: 'YENİ: Yoğun Tır & Taksi Konvoyları' },
       bomber: { name: 'Aşırı Hız', unlock: 12, rule: 'YENİ: Aşırı Hızlı Şerit Değiştiren Trafik' }
     },
-    bosses: ['TİTAN Zırhlı Tır', 'Kanyon Zırhlı Tırı', 'Buzul Kırıcı Tır', 'Siber Zırhlı Tır', 'Kozmik Dev Tır'],
-    titles: ['GECE OTOYOLU', 'KIZIL KANYON', 'BUZUL GEÇİDİ', 'SİBER YAĞMUR', 'KOZMİK OTOBAN'],
+    bosses: ['TİTAN Zırhlı Tır', '6x6 SWAT Müdahale', 'Saldırı Helikopteri', 'Zırhlı TİTAN Konvoyu', 'SWAT & Hava Desteği'],
+    titles: ['GÜNEŞLİ OTOBAN', 'ALACAKARANLIK', 'TOZLU ÇÖL', 'YAĞMURLU GECE', 'KARLI GEÇİT'],
     intro: { 2: 'BARİKAT HATTI', 3: 'POLİS TAKİBİ', 7: 'AĞIR KONVOY', 12: 'TURBO FIRTINA' }
   },
   sky: {

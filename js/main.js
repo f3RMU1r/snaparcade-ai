@@ -18,6 +18,7 @@ import { initFullscreen } from './ui/fullscreen.js';
 import { acceptContinue, claimDailyCapsule, declineContinue, doubleGold, initAdUI, openPrivacyPrefs, quickRestart, superStartTap } from './ui/adui.js';
 import { buyCapsule, buyTheme, buyUpgrade, claimRoad, closeCapsule, closeRoad, closeShop, equipRevealed, equipTheme, equipTitle, goCollection, openRoad, openShop, shopTab, upgradeCard } from './ui/shop.js';
 import { closeGarage, garageCoupon, garageDrive, garagePaint, garageSelect, garageTestDrive, garageUnlock, garageUpgrade, garageView, openGarage, playApexDaily, playApexEndless, playApexStage, selectApexBiome, selectApexStage } from './ui/garage.js';
+import { closeHwGarage, hwGarageAdUnlock, hwGarageAdUpgrade, hwGarageDrive, hwGarageEndless, hwGarageSelect, hwGarageTestDrive, hwGarageUnlock, hwGarageUpgrade, hwGarageView, openHwGarage } from './ui/highway-garage.js';
 import { buyPaintLook, buySkin, closePity, equipPaintLook, equipSkin, topUp, wheelSpin } from './ui/rewardui.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
@@ -75,6 +76,8 @@ const ACTIONS = {
   openRoad, closeRoad, claimRoad, equipTitle,
   // v1.5.0 Apex Climb garajı
   openGarage, closeGarage, garageView, garageSelect, garageUnlock, garageUpgrade, garageDrive,
+  // v2.7.0 Turbo Otoyol garajı
+  openHwGarage, closeHwGarage, hwGarageView, hwGarageSelect, hwGarageUnlock, hwGarageUpgrade, hwGarageAdUnlock, hwGarageTestDrive, hwGarageAdUpgrade, hwGarageDrive, hwGarageEndless,
   // v1.6.0 kupon, boya, görünümler
   garageCoupon, garagePaint, buySkin, equipSkin, buyPaintLook, equipPaintLook,
   // v1.6.1 test sürüşü, İzle & Tamamla, çark, garanti ödül, Süper Başlangıç

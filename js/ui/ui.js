@@ -361,10 +361,14 @@ export function renderGameCards() {
   const gridHTML = arcadeOrder.map((id) => {
     const g = GAMES[id], c = g.card, m = ARCADE_META[id];
     const extraSpan = m.extraScoreId ? `<span id="${m.extraScoreId}" class="sr-only">0</span>` : '';
+    const garBtn = id === 'arena'
+      ? `<button data-action="openHwGarage" class="km-arc-gar arcade-btn" aria-label="Otoyol Garajı">{i:wrench} Garaj</button>`
+      : '';
     return `
       <article class="km-arc-card km-arc-${id}" data-game="${id}">
         ${m.svg}
         <button id="${c.playBtnId}" data-action="launchGame" data-args='${c.playArgs}' class="km-arc-hit" aria-label="${c.title} Oyna"></button>
+        ${garBtn}
         <span class="km-arc-tag">${m.tag}</span>
         <div class="km-arc-foot">
           <div class="km-arc-name font-display">${m.name}</div>

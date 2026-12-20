@@ -9,6 +9,7 @@ import { ImageStore, idbReady, imgSyncChain, isQuotaError, makePlaceholderImg, p
 import { STARTER_SPRITES, drawStarterSprite, starterSpriteIfReady } from '../studio/studio.js';
 import { showToast, updateTopHud } from '../ui/ui.js';
 import { sanitizeApex } from '../config/apex.js';
+import { sanitizeHighway } from '../config/highway.js';
 import { sanitizeCosmetics } from '../config/cosmetics.js';
 import { sanitizeRewards } from './rewards.js';
 
@@ -92,6 +93,7 @@ export let state = {
   ads: { dailyCapsuleDay: '', totalGames: 0, gamesSinceInterstitial: 0, lastInterstitialAt: 0 },
   // v1.5.0 Apex Climb (araç, sahip olunanlar, araç başına 4 yükseltme, mesafe rekorları)
   apex: null, // loadState -> sanitizeApex ile doldurulur (modül döngüsünde üst düzey çağrı yok)
+  highway: null, // v2.7.0 Turbo Otoyol garajı & yükseltmeleri (loadState -> sanitizeHighway)
   // v1.6.0 bonus ödüller + görünümler
   // {i:admission-tickets} kupon, {i:high-voltage} 2x altın bitiş zamanı (ms); v1.6.1: {i:bullseye} garanti sayaç, {i:bell-with-slash} reklamsız süre, İzle&Tamamla, {i:ferris-wheel} çark
   rewards: { coupons: 0, goldBoostUntil: 0, bonusesGot: 0, pity: 0, pityCycles: 0, adFreeUntil: 0, topupDay: '', topupCount: 0, wheelDay: '', wheelFreeUsed: false, wheelAds: 0, wheelSpins: 0 },
@@ -196,6 +198,7 @@ export function sanitizeState() {
   };
   // v1.5.0 Apex Climb: eski kayıtta yok -> Arazi Buggy + 0 yükseltme; bozuk değerler sınırlanır
   state.apex = sanitizeApex(state.apex);
+  state.highway = sanitizeHighway(state.highway);
   if (!state.highScores || typeof state.highScores !== 'object') state.highScores = {};
   state.highScores.apex = Math.floor(finiteNum(state.highScores.apex, 0, 0, 1e9));
   // v1.6.0: bonus ödüller (kupon, 2x altın süresi) ve görünümler (skin, boya)

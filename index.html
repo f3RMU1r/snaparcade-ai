@@ -634,6 +634,52 @@
     </div>
   </div>
 
+  <!-- ================= TURBO OTOYOL GARAJI (6 gerçekçi araç, Lv.0-5 yükseltme, reklam kilitleri) ================= -->
+  <div id="hwGarageModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md" data-action="closeHwGarage" data-self-only>
+    <div role="dialog" aria-label="Turbo Otoyol Garajı" class="km-modal eco-panel w-full max-w-md glass-panel rounded-3xl border border-white/10 shadow-2xl flex flex-col">
+      <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+        <div class="min-w-0">
+          <div class="font-display text-base font-bold text-white"><img class="ico" src="css/icons/racing-car.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Otoyol Garajı</div>
+          <div class="text-[11px] text-slate-400">Bakiye: <b class="text-[#ffd166]"><img class="ico" src="css/icons/coin.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> <span id="hwGarageGold">0</span></b> • En uzak: <b class="text-rose-400"><span id="hwGarageBest">0</span> m</b></div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="hwGarageThemeBadge" class="hw-theme-pill">Sv. 1 · Güneşli</span>
+          <button data-action="closeHwGarage" aria-label="Kapat" class="w-8 h-8 shrink-0 rounded-lg bg-slate-800 text-sm font-bold text-slate-300"><img class="ico" src="css/icons/multiply.webp" alt="" aria-hidden="true" draggable="false" decoding="async"></button>
+        </div>
+      </div>
+      <div class="overflow-y-auto overscroll-contain px-4 pb-3">
+        <!-- Showroom Büyük Araç Önizlemesi (Satın almadan önce görünür) -->
+        <div class="hw-showroom mb-3">
+          <div class="hw-showroom-stage">
+            <img id="hwShowroomImg" alt="" class="hw-showroom-img" draggable="false" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span id="hwShowroomName" class="font-display text-sm font-black text-white truncate">GT Süper Araç</span>
+              <span id="hwShowroomCls" class="hw-cls-pill">Spor GT</span>
+            </div>
+            <p id="hwShowroomDesc" class="text-[10px] text-slate-300 leading-snug mt-1"></p>
+            <div id="hwShowroomPerk" class="hw-showroom-perk"></div>
+            <div id="hwShowroomBars" class="space-y-1 mt-2"></div>
+          </div>
+        </div>
+        <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
+          <span><img class="ico" src="css/icons/automobile.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> 6 Araç (Dokunup İncele)</span>
+          <span class="normal-case tracking-normal text-slate-500">← kaydır →</span>
+        </div>
+        <div id="hwGarageVehicles" class="veh-strip" role="listbox" aria-label="Otoyol Araçları"></div>
+        <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mt-3 mb-1.5">
+          <img class="ico" src="css/icons/gear.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> <span id="hwUpgTitle">Yükseltmeler</span>
+        </div>
+        <div id="hwGarageUpgrades" class="space-y-2"></div>
+      </div>
+      <div class="px-4 pb-4 flex gap-2">
+        <button id="hwGarageDriveBtn" data-action="hwGarageDrive" class="km-primary-cta arcade-btn flex-1 py-3 rounded-xl font-black text-sm"><img class="ico" src="css/icons/play-button.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Oyna</button>
+        <button data-action="hwGarageEndless" class="arcade-btn shrink-0 px-3.5 py-3 rounded-xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs"><img class="ico" src="css/icons/gi-infinity.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Sonsuz</button>
+      </div>
+    </div>
+  </div>
+
   <!-- =================  ÖDÜL YOLU (üst bardaki ) ================= -->
   <div id="roadModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-md" data-action="closeRoad" data-self-only>
     <div role="dialog" aria-label="Ödül Yolu" class="km-modal eco-panel w-full max-w-md glass-panel rounded-3xl border border-white/10 shadow-2xl flex flex-col">

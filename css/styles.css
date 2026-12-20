@@ -1161,3 +1161,130 @@ body.in-game .km-hero-svg * {
     animation: none !important;
   }
 }
+/* ---- v2.7.0 Turbo Otoyol Garajı & Kart Garaj Kısayolu ---- */
+.km-arc-gar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  touch-action: manipulation;
+}
+.hw-theme-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  color: #fbbf24;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.hw-showroom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #161d2f, #0d111b);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.hw-showroom-stage {
+  width: 78px;
+  height: 118px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: radial-gradient(circle at 50% 50%, rgba(244, 63, 94, 0.16), #090c14 75%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.hw-showroom-img {
+  max-width: 64px;
+  max-height: 106px;
+  object-fit: contain;
+}
+.hw-cls-pill {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(244, 63, 94, 0.32);
+  color: #fda4af;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.hw-showroom-perk {
+  margin-top: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fcd34d;
+  line-height: 1.25;
+}
+.hw-stat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.hw-stat-lbl {
+  width: 44px;
+  flex-shrink: 0;
+}
+.hw-veh-card {
+  min-width: 126px;
+}
+.hw-veh-thumb {
+  position: relative;
+  height: 76px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.10), #0b0f19 78%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.hw-veh-img {
+  max-width: 54px;
+  max-height: 68px;
+  object-fit: contain;
+}
+.hw-veh-name {
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hw-veh-cls {
+  margin-bottom: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #fcd34d;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hw-veh-thumb .km-veh-dot,
+.hw-lock-tag {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  font-size: 10px;
+}
