@@ -1,8 +1,9 @@
-/* SnapArcade AI — studio/studio.js
+/* SnapArcade — studio/studio.js (v2.8.0)
  * Snap Stüdyo: kamera/dosya yükleme, sürükle-bırak, fırça, filtre/aksesuar, extractSobelPlatforms, başlangıç sprite çizimleri,
- * kart oluşturma, PNG indirme ve AI Füzyon Lab.
+ * yerel kart oluşturma, PNG indirme/paylaşım ve Füzyon Laboratuvarı.
  */
 import { AudioManager } from '../core/audio-manager.js';
+import { getLang, t } from '../core/i18n.js';
 import { getActiveHero, progressQuest, saveState, state } from '../core/state.js';
 import { getCardImage, whenImageReady } from '../core/storage.js';
 import { drawText, iconIdsIn, preloadIcons } from '../ui/icons.js';
@@ -536,79 +537,74 @@ export async function analyzeAndCreateCard() {
   AudioManager.sfx('ulti');
   const dataUrl = document.getElementById('studioCanvas').toDataURL('image/png');
 
-  let aiData = null;
-  const apiKey = localStorage.getItem('snaparcade_gemini_key');
-  if (apiKey) {
-    try {
-      const b64 = dataUrl.split(',')[1];
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: 'Bu görseli komik, yaratıcı bir Türkçe arcade oyun karakterine dönüştür. Sadece geçerli JSON döndür: {"name":"kısa ad","element":"emoji + element","special":"özel güç adı","quote":"komik savaş narası","atk":70-98,"def":60-95,"spd":65-96}' },
-              { inline_data: { mime_type: 'image/png', data: b64 } }
-            ]
-          }]
-        })
-      });
-      const j = await res.json();
-      const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const m = txt.match(/\{[\s\S]*\}/);
-      if (m) aiData = JSON.parse(m[0]);
-    } catch (e) { aiData = null; }
-  }
+  await new Promise((r) => setTimeout(r, 650));
 
-  await new Promise((r) => setTimeout(r, 850));
-
-  if (!aiData) {
-    const prefixes = ['Turbo', 'Siber', 'Kozmik', 'Mega', 'Neon', 'Şimşek', 'Efsane'];
-    const nouns = studio.role === 'map'
+  const isEn = getLang() === 'en';
+  const prefixes = isEn
+    ? ['Turbo', 'Cyber', 'Cosmic', 'Mega', 'Neon', 'Bolt', 'Apex']
+    : ['Turbo', 'Siber', 'Kozmik', 'Mega', 'Neon', 'Şimşek', 'Efsane'];
+  const nouns = isEn
+    ? (studio.role === 'map'
+      ? ['Room', 'Fortress', 'City', 'Lab', 'Zone']
+      : studio.role === 'weapon'
+        ? ['Laser', 'Boomerang', 'Plasma', 'Blade', 'Rocket']
+        : ['Striker', 'Hero', 'Ninja', 'Captain', 'Legend', 'Knight'])
+    : (studio.role === 'map'
       ? ['Oda', 'Kale', 'Şehir', 'Laboratuvar', 'Boyut']
       : studio.role === 'weapon'
         ? ['Lazer', 'Bumerang', 'Plazma', 'Kılıç', 'Füze']
-        : ['Savaşçı', 'Kahraman', 'Ninja', 'Kaptan', 'Efsane', 'Şövalye'];
-    const elems = ['{i:high-voltage} Siber', '{i:fire} Alev', '{i:snowflake} Buz', '{i:tornado} Fırtına', '{i:milky-way} Kozmik'];
-    const specials = ['Neon Süpernova', 'Turbo Dalga', 'Piksel Kalkanı', 'Yıldırım Darbesi', 'Hiper Sıçrama'];
-    const quotes = [
-      'Bu arenada kuralları ben koyarım!',
+        : ['Savaşçı', 'Kahraman', 'Ninja', 'Kaptan', 'Efsane', 'Şövalye']);
+  const elems = isEn
+    ? ['{i:high-voltage} Cyber', '{i:fire} Flame', '{i:snowflake} Frost', '{i:tornado} Storm', '{i:milky-way} Cosmic']
+    : ['{i:high-voltage} Siber', '{i:fire} Alev', '{i:snowflake} Buz', '{i:tornado} Fırtına', '{i:milky-way} Kozmik'];
+  const specials = isEn
+    ? ['Neon Supernova', 'Turbo Wave', 'Pixel Shield', 'Thunder Strike', 'Hyper Leap']
+    : ['Neon Süpernova', 'Turbo Dalga', 'Piksel Kalkanı', 'Yıldırım Darbesi', 'Hiper Sıçrama'];
+  const quotes = isEn
+    ? [
+      'I make the rules on this track!',
+      'Straight out of the photo to set a new record!',
+      'Blink and you will miss me!',
+      'High voltage, zero hesitation!'
+    ]
+    : [
+      'Bu pistte kuralları ben koyarım!',
       'Fotoğraftan çıktım, rekor kırmaya geldim!',
-      'Beni hafife alanlar ekranı kapatır!',
-      'Yüksek voltaj, sıfır merhamet!'
+      'Göz kırparsan beni kaçırırsın!',
+      'Yüksek voltaj, tam gaz!'
     ];
-    aiData = {
-      name: `${prefixes[Math.floor(Math.random() * prefixes.length)]} ${nouns[Math.floor(Math.random() * nouns.length)]}`,
-      element: elems[Math.floor(Math.random() * elems.length)],
-      special: specials[Math.floor(Math.random() * specials.length)],
-      quote: quotes[Math.floor(Math.random() * quotes.length)],
-      atk: 72 + Math.floor(Math.random() * 25),
-      def: 65 + Math.floor(Math.random() * 25),
-      spd: 68 + Math.floor(Math.random() * 27)
-    };
-  }
+
+  const cardMeta = {
+    name: `${prefixes[Math.floor(Math.random() * prefixes.length)]} ${nouns[Math.floor(Math.random() * nouns.length)]}`,
+    element: elems[Math.floor(Math.random() * elems.length)],
+    special: specials[Math.floor(Math.random() * specials.length)],
+    quote: quotes[Math.floor(Math.random() * quotes.length)],
+    atk: 72 + Math.floor(Math.random() * 25),
+    def: 65 + Math.floor(Math.random() * 25),
+    spd: 68 + Math.floor(Math.random() * 27)
+  };
 
   const rarities = ['NADİR', 'EPİK', 'EFSANEVİ'];
   const rarity = rarities[Math.floor(Math.random() * rarities.length)];
   const newCard = {
     id: 'card_' + Date.now(),
     role: studio.role,
-    name: aiData.name,
+    name: cardMeta.name,
     rarity,
-    element: aiData.element,
-    atk: Number(aiData.atk) || 80,
-    def: Number(aiData.def) || 75,
-    spd: Number(aiData.spd) || 80,
+    element: cardMeta.element,
+    atk: cardMeta.atk,
+    def: cardMeta.def,
+    spd: cardMeta.spd,
     lvl: 1,
     xp: 0,
     img: dataUrl,
-    special: aiData.special,
-    quote: aiData.quote,
+    special: cardMeta.special,
+    quote: cardMeta.quote,
     custom: true
   };
 
   state.cards.unshift(newCard);
-  getCardImage(newCard); // görseli hemen önbelleğe al (oyunlar açılınca hazır olsun)
+  getCardImage(newCard);
   if (newCard.role === 'hero') state.activeHeroId = newCard.id;
   if (newCard.role === 'map') state.activeMapId = newCard.id;
   if (newCard.role === 'weapon') state.activeWeaponId = newCard.id;
@@ -617,7 +613,7 @@ export async function analyzeAndCreateCard() {
   saveState();
   document.getElementById('scanOverlay').classList.add('hidden');
   AudioManager.sfx('win');
-  showToast(`{i:sparkles} ${newCard.name} (${newCard.rarity}) koleksiyona eklendi!`);
+  showToast(t(`{i:sparkles} ${newCard.name} (${newCard.rarity}) koleksiyona eklendi!`, `{i:sparkles} ${newCard.name} added to your collection!`));
   renderStudioSide();
   updateTopHud();
 }
@@ -634,34 +630,39 @@ export function renderStudioSide() {
       <div class="text-[10px] font-bold text-slate-200 truncate mt-1">${c.name}</div>
     </button>`).join('');
 }
-export async function exportCardPNG(id) {
-  const c = state.cards.find((x) => x.id === id);
-  if (!c) return;
-  await whenImageReady(getCardImage(c)); // görsel yüklenmeden PNG boş çıkmasın
-  await preloadIcons([...iconIdsIn(c.element), 'high-voltage']); // v2.5.0 ikonlu metin
+export async function buildCardCanvas(c) {
+  if (!c) return null;
+  await whenImageReady(getCardImage(c));
+  await preloadIcons([...iconIdsIn(c.element), 'high-voltage']);
   const cv = document.createElement('canvas');
   cv.width = 420; cv.height = 580;
   const g = cv.getContext('2d');
   const bg = g.createLinearGradient(0, 0, 420, 580);
-  bg.addColorStop(0, '#0b1026'); bg.addColorStop(1, '#1e1b4b');
+  bg.addColorStop(0, '#0a0d14'); bg.addColorStop(1, '#1a2035');
   g.fillStyle = bg; g.fillRect(0, 0, 420, 580);
-  g.strokeStyle = '#00f5d4'; g.lineWidth = 10; g.strokeRect(12, 12, 396, 556);
-  g.fillStyle = '#ffd166'; g.font = 'bold 20px Outfit'; drawText(g, `${c.rarity} • ${c.element}`, 34, 54);
+  g.strokeStyle = '#f59e0b'; g.lineWidth = 8; g.strokeRect(12, 12, 396, 556);
+  g.fillStyle = '#fbbf24'; g.font = 'bold 20px Outfit'; drawText(g, `${c.rarity} • ${c.element}`, 34, 54);
   const im = getCardImage(c);
   if (im && im.complete) g.drawImage(im, 60, 80, 300, 300);
   g.fillStyle = '#ffffff'; g.font = '900 30px Outfit'; drawText(g, c.name, 34, 425);
-  g.fillStyle = '#00f5d4'; g.font = 'bold 18px Outfit'; drawText(g, `{i:high-voltage} ${c.special}`, 34, 460);
+  g.fillStyle = '#38bdf8'; g.font = 'bold 18px Outfit'; drawText(g, `{i:high-voltage} ${c.special}`, 34, 460);
   g.fillStyle = '#cbd5e1'; g.font = 'bold 18px Outfit'; g.fillText(`ATK ${c.atk}   DEF ${c.def}   SPD ${c.spd}`, 34, 510);
-  g.fillStyle = '#94a3b8'; g.font = '14px Outfit'; g.fillText('SnapArcade AI 3.2', 34, 548);
+  g.fillStyle = '#94a3b8'; g.font = '14px Outfit'; g.fillText('SnapArcade • RedCake Studio', 34, 548);
+  return cv;
+}
+export async function exportCardPNG(id) {
+  const c = state.cards.find((x) => x.id === id);
+  const cv = await buildCardCanvas(c);
+  if (!cv) return;
   const a = document.createElement('a');
-  a.download = `${c.name.replace(/\s+/g, '_')}_Kart.png`;
+  a.download = `${c.name.replace(/\s+/g, '_')}_SnapArcade.png`;
   a.href = cv.toDataURL('image/png');
   a.click();
   AudioManager.sfx('coin');
-  showToast('{i:inbox-tray} Kart PNG olarak indirildi!');
+  showToast(t('{i:inbox-tray} Kart PNG olarak indirildi!', '{i:inbox-tray} Card downloaded as PNG!'));
 }
 /* =========================================================================
-   8. AI FÜZYON LAB
+   8. FÜZYON LAB
    ========================================================================= */
 export function renderFusionLab() {
   const heroes = state.cards.filter((c) => c.role === 'hero');

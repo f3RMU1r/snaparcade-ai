@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>SnapArcade AI 3.2 — Studio Synthwave Audio Edition</title>
+  <title>SnapArcade</title>
   <meta name="theme-color" content="#070914" />
   <!-- v2.4.0 açılış fragmanı: ilk boyamada koyu zemin (siyah/beyaz sıçrama yok) + kritik CSS satır içi.
        Video / GIF yok: yalnız DOM + CSS (transform / opacity). Yalnız soğuk açılışta (sayfa yüklenişi) oynar. -->
@@ -17,8 +17,8 @@
     #splash.sp-skip { animation: sp-skip 0.18s linear forwards; pointer-events: none; }
     .sp-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .sp-logo { position: relative; overflow: hidden; padding: 6px 12px; animation: sp-logo 2s cubic-bezier(.2,.8,.2,1) both; will-change: transform, opacity; }
-    .sp-name { display: block; font: 900 clamp(34px, 10.5vw, 60px)/1 'Outfit', system-ui, sans-serif; letter-spacing: -0.03em; white-space: nowrap;
-      background: linear-gradient(90deg, #ffffff 0%, #ffffff 48%, #f59e0b 52%, #fb923c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .sp-name { display: block; font: 900 clamp(28px, 8.6vw, 52px)/1 'Outfit', system-ui, sans-serif; letter-spacing: -0.03em; white-space: nowrap;
+      background: linear-gradient(90deg, #ffffff 0%, #ffffff 54%, #f43f5e 56%, #f59e0b 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .sp-sheen { position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.75), transparent);
       transform: translateX(-160%) skewX(-18deg); animation: sp-sheen 2s ease-out both; pointer-events: none; }
     .sp-bar { position: relative; width: min(52vw, 220px); height: 3px; margin-top: 22px; border-radius: 3px; background: rgba(148,163,184,0.18); overflow: hidden; }
@@ -45,9 +45,9 @@
 <body class="flex flex-col min-h-screen">
   <!-- v2.4.1 sade açılış (~2 sn): yalnız SnapArcade ismi + ışık geçişi ve ince ilerleme çizgisi, yumuşak geçiş.
        Dokununca atlanır; js/ui/splash.js bitince kaldırır. -->
-  <div id="splash" role="img" aria-label="SnapArcade açılış">
+  <div id="splash" role="img" aria-label="RedCake Studio">
     <div class="sp-wrap">
-      <div class="sp-logo"><span class="sp-name">SnapArcade</span><span class="sp-sheen"></span></div>
+      <div class="sp-logo"><span class="sp-name">RedCake Studio</span><span class="sp-sheen"></span></div>
       <div class="sp-bar"><b></b></div>
     </div>
   </div>
@@ -122,7 +122,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="font-display text-lg sm:text-xl font-bold text-white"><img class="ico" src="css/icons/camera-with-flash.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Snap & Karakter Stüdyosu</h2>
-            <p class="text-xs text-slate-400">Kameradan çek veya yükle, arka planı temizle, filtre & aksesuar ekle ve Yapay Zekâ ile canlandır!</p>
+            <p class="text-xs text-slate-400">Kameradan çek veya yükle, arka planı temizle, filtre ve aksesuar ekleyip oyun kartını oluştur!</p>
           </div>
           <!-- Role Selector -->
           <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-white/10 text-xs font-bold">
@@ -144,15 +144,15 @@
           <div id="studioEmpty" class="text-center p-6 pointer-events-none">
             <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-cyan-500/20 to-fuchsia-500/20 border border-cyan-500/40 flex items-center justify-center text-3xl"><img class="ico" src="css/icons/camera.webp" alt="" aria-hidden="true" draggable="false" decoding="async"></div>
             <p class="text-sm font-bold text-slate-200">Kamerayı Aç, Fotoğraf Sürükle veya Yükle</p>
-            <p class="text-xs text-slate-400 mt-1">Veya aşağıdan anında rastgele bir siber karakter üret!</p>
+            <p class="text-xs text-slate-400 mt-1">Veya aşağıdan anında rastgele bir karakter üret!</p>
           </div>
 
           <!-- Laser Radar Scan -->
           <div id="scanOverlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-[2px] flex flex-col items-center justify-center z-20">
             <div class="laser-bar"></div>
             <div class="px-5 py-3 rounded-2xl bg-slate-900/95 border border-cyan-400/60 shadow-xl shadow-cyan-500/30 text-center">
-              <div class="font-display text-cyan-300 font-bold text-sm sm:text-base tracking-wider animate-pulse"><img class="ico" src="css/icons/robot.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> YAPAY ZEKÂ ANALİZ EDİYOR...</div>
-              <div class="text-[11px] text-slate-300 mt-1">Nadirlik, istatistikler, özel güç ve savaş narası üretiliyor</div>
+              <div class="font-display text-cyan-300 font-bold text-sm sm:text-base tracking-wider animate-pulse"><img class="ico" src="css/icons/sparkles.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> KART OLUŞTURULUYOR...</div>
+              <div class="text-[11px] text-slate-300 mt-1">Nadirlik, istatistikler, özel güç ve savaş narası hazırlanıyor</div>
             </div>
           </div>
 
@@ -221,7 +221,7 @@
         </div>
 
         <button id="analyzeBtn" data-action="analyzeAndCreateCard" disabled class="arcade-btn mt-3 w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#ffd166] via-[#ff2e93] to-[#00f5d4] disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm sm:text-base shadow-xl shadow-fuchsia-500/25">
-          <img class="ico" src="css/icons/robot.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Yapay Zekâ ile Canlandır ve Koleksiyona Ekle
+          <img class="ico" src="css/icons/sparkles.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Kartı Oluştur ve Koleksiyona Ekle
         </button>
       </div>
 
@@ -312,7 +312,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h2 class="font-display text-2xl font-bold text-white"><img class="ico" src="css/icons/joker.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> 3D Holografik Koleksiyon</h2>
-          <p class="text-xs text-slate-400">Kartların üzerine gelerek 3D holografik parlamayı izle, aktif seç veya PNG olarak indir.</p>
+          <p class="text-xs text-slate-400">Kartların üzerine gelerek 3D holografik parlamayı izle, aktif seç, indir veya paylaş.</p>
         </div>
         <div class="flex items-center gap-1.5 bg-slate-900/85 p-1 rounded-xl border border-white/10 text-xs font-bold">
           <button data-action="setColFilter" data-args='["all"]' data-cf="all" class="cf-btn px-3 py-1 rounded-lg bg-cyan-500/25 text-cyan-200">Tümü</button>
@@ -325,11 +325,11 @@
     </section>
 
     <!-- ==========================================================
-         TAB 4: AI FÜZYON LAB
+         TAB 4: FÜZYON LAB
          ========================================================== -->
     <section id="viewFusion" class="hidden">
       <div class="max-w-4xl mx-auto glass-panel rounded-3xl p-5 sm:p-7 text-center">
-        <h2 class="font-display text-2xl sm:text-3xl font-bold text-white"><img class="ico" src="css/icons/dna.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> AI Füzyon Laboratuvarı</h2>
+        <h2 class="font-display text-2xl sm:text-3xl font-bold text-white"><img class="ico" src="css/icons/dna.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Füzyon Laboratuvarı</h2>
         <p class="text-xs sm:text-sm text-slate-400 mt-1 mb-6">İki kahramanı neon enerji odasında birleştir ve benzersiz bir <strong class="text-[#ffd166]">MİTİK</strong> hibrit karakter üret! (İlk füzyon ücretsiz, sonrakiler 50 <img class="ico" src="css/icons/coin.webp" alt="" aria-hidden="true" draggable="false" decoding="async">)</p>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center mb-6">
@@ -439,7 +439,7 @@
           <span class="text-[11px] font-black"><img class="ico" src="css/icons/clapper-board.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Süper Başlangıç</span><span id="superStartTxt" class="text-[9px] font-bold opacity-90">Kalkanlı hızlı başlangıç</span>
           <i class="super-bar"></i>
         </button>
-        <!-- Siber Hayatta Kalma: 3'lü yükseltme seçimi (oyun duraklar) -->
+        <!-- Oyun içi 3'lü yükseltme seçimi -->
         <div id="upgradeOverlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 p-3 bg-slate-950/70">
           <div id="upgradeTitle" class="font-display text-base sm:text-lg font-black text-[#ffd166] tracking-wide"><img class="ico" src="css/icons/up-arrow.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> SEVİYE ATLADIN! Bir güç seç</div>
           <div id="upgradeChoices" class="w-full max-w-md grid gap-2"></div>
@@ -702,7 +702,7 @@
     </div>
   </div>
 
-  <!-- ================= GEMINI API KEY MODAL ================= -->
+  <!-- ================= AYARLAR MODALI ================= -->
   <div id="apiModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
     <div class="km-modal w-full max-w-md glass-panel rounded-3xl p-6 border border-white/10">
       <div class="flex items-center justify-between mb-3">
@@ -719,13 +719,13 @@
         <div class="text-[11px] font-black text-slate-300 mb-1.5"><img class="ico" src="css/icons/framed-picture.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Grafik</div>
         <div id="settingsGfx"></div>
       </div>
-      <p class="text-xs text-slate-300 leading-relaxed mb-3">
-        İsteğe bağlı olarak kendi <strong>Gemini API</strong> anahtarını ekleyebilirsin (yalnızca kendi tarayıcında <code>localStorage</code> içinde saklanır). Anahtar girmezsen gelişmiş çevrimdışı Türkçe Yapay Zekâ motoru otomatik çalışır.
-      </p>
-      <input id="apiKeyInput" type="password" placeholder="AIzaSy... (isteğe bağlı)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-xs text-white mb-4 focus:outline-none focus:border-cyan-400" />
-      <div class="flex justify-end gap-2">
-        <button data-action="clearApiKey" class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-bold text-rose-300">Temizle</button>
-        <button data-action="saveApiKey" class="arcade-btn px-4 py-2 rounded-xl bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950 font-black text-xs">Kaydet</button>
+      <!-- v2.8.0 Dil Seçimi (Türkçe / English — cihaz diline göre otomatik başlar) -->
+      <div class="mb-4">
+        <div class="text-[11px] font-black text-slate-300 mb-1.5"><img class="ico" src="css/icons/world-map.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Dil</div>
+        <div id="settingsLang" class="lang-seg" role="group" aria-label="Dil">
+          <button data-lang="tr" data-action="setLang" data-args='["tr"]' class="lang-opt is-on" aria-pressed="true">Türkçe</button>
+          <button data-lang="en" data-action="setLang" data-args='["en"]' class="lang-opt" aria-pressed="false">English</button>
+        </div>
       </div>
       <!-- UMP / GDPR: gerekli bölgelerde Google gizlilik formunu yeniden açar, gerekmiyorsa bilgi verir -->
       <div class="mt-4 pt-4 border-t border-white/10">
@@ -787,6 +787,7 @@
       <button id="rew2xBtn" data-action="doubleGold" class="hidden arcade-btn btn-3d w-full py-3 mb-2 rounded-2xl bg-gradient-to-r from-[#ffd166] to-amber-500 text-slate-950 font-black text-sm"><img class="ico" src="css/icons/clapper-board.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Reklam İzle • 2x Altın + <img class="ico" src="css/icons/wrapped-gift.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Bonus</button>
       <!-- Seviye kazanılınca öne çıkan aksiyon; diğer durumlarda gizli -->
       <button id="rewMainBtn" data-action="rewardMainAction" class="arcade-btn btn-3d w-full py-3.5 mb-2 rounded-2xl bg-gradient-to-r from-[#00f5d4] to-blue-500 text-slate-950 font-black text-sm"><img class="ico" src="css/icons/play-button.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Sonraki Seviye</button>
+      <button id="rewShareBtn" data-action="shareScore" class="rew-share-btn arcade-btn w-full py-2.5 mb-2 rounded-2xl text-xs font-black flex items-center justify-center gap-2"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg><span>Skoru Paylaş</span></button>
       <!-- Menüye zorlamadan hızlı geçiş: Tekrar Oyna / Sonraki Oyun / Menü -->
       <div class="grid grid-cols-3 gap-2">
         <button id="rewReplayBtn" data-action="replayGame" class="arcade-btn btn-3d py-3 rounded-2xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs leading-tight"><img class="ico" src="css/icons/counterclockwise-arrows-button.webp" alt="" aria-hidden="true" draggable="false" decoding="async"><br>Tekrar Oyna</button>

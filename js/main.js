@@ -1,4 +1,4 @@
-/* SnapArcade AI — main.js
+/* SnapArcade — main.js (v2.8.0)
  * Giriş noktası: modülleri yükler, data-action olay delegasyonunu kurar ve sayfa yüklenince durumu başlatır.
  */
 import './core/polyfills.js'; // en önce: eski Safari roundRect yedeği
@@ -8,6 +8,8 @@ import { closeAudioMixer } from './core/audio.js';
 import { AudioManager, selectJukeboxTrack, setEngineVolume, setMusicVolume, setSfxVolume, toggleAudioMixer, toggleMusicPlay, toggleReverbFx, toggleSfxPlay } from './core/audio-manager.js';
 import { initAudioUI, previewAudioLevel, setAudioLevel, setGameMusicMode, toggleAudioMute } from './ui/audio-ui.js';
 import { initGfxUI, setGfxQuality, setShowFps } from './ui/gfx-ui.js';
+import { initI18n, setLang } from './core/i18n.js';
+import { shareCard, shareScore } from './core/share.js';
 import { exitActiveGame, launchGame, pauseGame, restartGame, resumeGame } from './core/engine.js';
 import { loadState, state, warmStarterSprites } from './core/state.js';
 import { cardArtIcons } from './core/economy.js';
@@ -22,7 +24,7 @@ import { closeHwGarage, hwGarageAdUnlock, hwGarageAdUpgrade, hwGarageDrive, hwGa
 import { buyPaintLook, buySkin, closePity, equipPaintLook, equipSkin, topUp, wheelSpin } from './ui/rewardui.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
-import { renderConsoleLoadout, renderCollection, changeLevel, claimQuest, clearApiKey, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, saveApiKey, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
+import { renderConsoleLoadout, renderCollection, changeLevel, claimQuest, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
 
 /* =========================================================================
    14. BOOTSTRAP ON LOAD
@@ -38,6 +40,7 @@ window.onload = async function () {
   AudioManager.syncFromState(); // v2.0.0: ses tercihleri kayıt şemasıyla (state.audio) eşitlenir
   initAudioUI();                // Ayarlar + duraklatma menüsü ses kontrolleri
   initGfxUI();                  // v2.1.0: Grafik Kalitesi + FPS Göster (state.gfx)
+  initI18n();                   // v2.8.0: Otomatik + Ayarlar TR/EN dil desteği
   applyTheme(); // kuşanılan tema (CSS değişkenleri + oyun içi palet)
   state.cards.forEach((c) => getCardImage(c));
   switchTab('console', { boot: true }); // sessiz: ses grafiği ilk dokunuşta kurulur
@@ -94,7 +97,6 @@ const ACTIONS = {
   analyzeAndCreateCard,
   changeLevel,
   claimQuest,
-  clearApiKey,
   closeApiModal,
   closeAudioMixer,
   closeLevelMap,
@@ -112,7 +114,6 @@ const ACTIONS = {
   replayGame,
   rewardMainAction,
   runFusion,
-  saveApiKey,
   selectCard,
   selectJukeboxTrack,
   setAccessory,
@@ -123,8 +124,8 @@ const ACTIONS = {
   setEngineVolume,
   // v2.0.0 ses kontrolleri
   toggleAudioMute, setAudioLevel, previewAudioLevel, setGameMusicMode,
-  // v2.1.0 grafik
-  setGfxQuality, setShowFps,
+  // v2.1.0 grafik & v2.8.0 dil + yerel paylaşım
+  setGfxQuality, setShowFps, setLang, shareCard, shareScore,
   setStudioFilter,
   setStudioRole,
   smartRemoveBackground,

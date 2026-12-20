@@ -1,4 +1,4 @@
-/* SnapArcade AI — ui/ui.js
+/* SnapArcade — ui/ui.js (v2.8.0)
  * Arayüz: sekmeler, toast, görevler, API modalı, 1-50 Bölüm Haritası, bölüm açılış kartı, oyun kartı seviye seçicileri,
  * koleksiyon, ödül modalı (finishGame, "Sonraki Seviye") ve arka plan yıldız alanı.
  */
@@ -536,22 +536,12 @@ export function renderQuests() {
 }
 export function openApiModal() {
   AudioManager.sfx('click');
-  document.getElementById('apiKeyInput').value = localStorage.getItem('snaparcade_gemini_key') || '';
   document.getElementById('apiModal').classList.remove('hidden');
 }
 export function closeApiModal() { document.getElementById('apiModal').classList.add('hidden'); }
-export function saveApiKey() {
-  const k = document.getElementById('apiKeyInput').value.trim();
-  if (k) localStorage.setItem('snaparcade_gemini_key', k);
-  else localStorage.removeItem('snaparcade_gemini_key');
-  closeApiModal();
-  showToast('{i:check-mark-button} Gemini AI ayarı kaydedildi!');
-}
-export function clearApiKey() {
-  localStorage.removeItem('snaparcade_gemini_key');
-  document.getElementById('apiKeyInput').value = '';
-  showToast('{i:wastebasket} API anahtarı temizlendi.');
-}
+
+let lastRoundInfo = { won: false, score: 0, modeName: 'SnapArcade' };
+export const getLastRoundInfo = () => ({ ...lastRoundInfo });
 /* =========================================================================
    7. 3D HOLOGRAFİK KOLEKSİYON & PNG EXPORT
    ========================================================================= */
@@ -590,6 +580,7 @@ export function renderHoloCardHTML(c, withActions = true) {
             <button data-action="selectCard" data-args='["${c.id}"]' class="arcade-btn flex-1 py-2 rounded-xl ${isSelected ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/50' : 'bg-gradient-to-r from-[#00f5d4] to-cyan-500 text-slate-950'} font-black text-xs">
               ${isSelected ? '{i:check-mark} Aktif' : 'Seç'}
             </button>
+            <button data-action="shareCard" data-args='["${c.id}"]' title="Kartı Paylaş" aria-label="Kartı Paylaş" class="arcade-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-amber-400/35 text-amber-300 text-xs flex items-center justify-center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
             <button data-action="exportCardPNG" data-args='["${c.id}"]' title="PNG İndir" class="arcade-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-white/15 text-xs">{i:inbox-tray}</button>
             ${c.custom ? `<button data-action="deleteCard" data-args='["${c.id}"]' title="Sil" class="arcade-btn px-2.5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs text-rose-300">{i:wastebasket}</button>` : ''}
           </div>` : ''}
@@ -739,6 +730,7 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   document.getElementById('rewEmoji').textContent = won ? '{i:trophy}' : '{i:collision}';
   document.getElementById('rewTitle').textContent = won ? `${modeName} ZAFERİ!` : `${modeName} BİTTİ`;
   document.getElementById('rewSub').textContent = subtitle || 'Ödüllerin hesabına eklendi.';
+  lastRoundInfo = { won: !!won, score: Number(score) || 0, modeName: modeName || 'SnapArcade' };
   document.getElementById('rewScore').textContent = score;
   document.getElementById('rewGold').textContent = `+${goldEarn}`;
   noteRoundEnd();                 // reklam sıklığı sayaçları

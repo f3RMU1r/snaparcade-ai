@@ -1,5 +1,5 @@
 ﻿<#
-  SnapArcade AI - Google Play Kapalı Test için imzalı Android App Bundle (.aab)
+  SnapArcade - Google Play Kapalı Test için imzalı Android App Bundle (.aab)
   PowerShell 5.1 uyumlu. Git gerekmez.
 
   KULLANIM (PowerShell'de):
@@ -168,12 +168,12 @@ if ($missing.Count) {
 if (-not (Test-Path 'capacitor.config.json')) {
   $cfgNew = [ordered]@{
     appId = $AppId
-    appName = 'SnapArcade AI'
+    appName = 'SnapArcade'
     webDir = 'www'
     android = [ordered]@{ backgroundColor = '#070914'; allowMixedContent = $false }
   }
   Write-Utf8 'capacitor.config.json' (($cfgNew | ConvertTo-Json -Depth 5) + "`n")
-  Ok "capacitor.config.json oluşturuldu: SnapArcade AI / $AppId / webDir=www"
+  Ok "capacitor.config.json oluşturuldu: SnapArcade / $AppId / webDir=www"
 }
 if (-not (Test-Path 'android\app\build.gradle')) {
   if (Test-Path 'android') { Fail "'android' klasörü var ama eksik (android\app\build.gradle yok). Klasörü sil ve tekrar çalıştır: Remove-Item android -Recurse -Force" }
@@ -199,6 +199,11 @@ if (Select-String -Path 'index.html' -Pattern 'cdn\.tailwindcss|fonts\.googleapi
 $cfg = (Read-Utf8 'capacitor.config.json') | ConvertFrom-Json
 if ($cfg.appId -ne $AppId) { Fail "capacitor.config.json appId '$($cfg.appId)' (beklenen $AppId)" }
 if ($cfg.webDir -ne 'www') { Fail "capacitor.config.json webDir '$($cfg.webDir)' (beklenen www)" }
+if ($cfg.appName -eq 'SnapArcade AI') {
+  $cfg.appName = 'SnapArcade'
+  Write-Utf8 'capacitor.config.json' (($cfg | ConvertTo-Json -Depth 5) + "`n")
+  Info "capacitor.config.json: appName 'SnapArcade AI' -> 'SnapArcade' güncellendi"
+}
 Ok "capacitor.config.json: '$($cfg.appName)' / $($cfg.appId) / webDir=www"
 # Derleme doğrulaması (npm run build -> tools/build.mjs): sözdizimi, içe aktarma grafiği, yerel dosya başvuruları.
 # Yerel package.json'a "build" betiği yalnızca yoksa / farklıysa yazılır (Capacitor bağımlılıklarına dokunulmaz).
@@ -232,6 +237,14 @@ Ensure-Plugin '@capacitor-community/admob' 'AdMob ödüllü/geçiş reklamı + U
 Info "npx cap sync android çalışıyor..."
 & npx cap sync android
 if ($LASTEXITCODE -ne 0) { Fail "npx cap sync android başarısız (çıkış kodu $LASTEXITCODE)" }
+$strXml = 'android\app\src\main\res\values\strings.xml'
+if (Test-Path $strXml) {
+  $stx = Read-Utf8 $strXml
+  if ($stx.Contains('>SnapArcade AI<')) {
+    Write-Utf8 $strXml ($stx.Replace('>SnapArcade AI<', '>SnapArcade<'))
+    Info "strings.xml: uygulama görünür adı 'SnapArcade AI' -> 'SnapArcade' güncellendi"
+  }
+}
 $pub = 'android\app\src\main\assets\public'
 $wwwRoot = (Resolve-Path 'www').Path
 $wwwFiles = @(Get-ChildItem 'www' -Recurse -File)
@@ -572,6 +585,6 @@ if (-not $newPassword) { Write-Host "  (Bu çalıştırmada yeni anahtar üretil
 Write-Host "  Bu klasörü şifre yöneticisine + USB/bulut yedeğine kopyala." -ForegroundColor Yellow
 Start-Process explorer.exe "/select,`"$aab`""
 # Özet dosyası (şifresiz): proje klasöründe
-$summary = "SnapArcade AI build $(Get-Date -Format 'yyyy-MM-dd HH:mm')`r`nAAB: $aab`r`nPaket: $pkg  targetSdk: $tsdk  versionCode: $vc  versionName: $vn`r`nSertifika: $owner`r`nSHA-256: $sha256`r`nAnahtar klasörü: $KeysDir`r`n"
+$summary = "SnapArcade build $(Get-Date -Format 'yyyy-MM-dd HH:mm')`r`nAAB: $aab`r`nPaket: $pkg  targetSdk: $tsdk  versionCode: $vc  versionName: $vn`r`nSertifika: $owner`r`nSHA-256: $sha256`r`nAnahtar klasörü: $KeysDir`r`n"
 [IO.File]::WriteAllText((Join-Path $projFull 'build-android-sonuc.txt'), $summary, $utf8)
 Write-Host "`nÖzet: $(Join-Path $projFull 'build-android-sonuc.txt')" -ForegroundColor Gray

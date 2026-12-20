@@ -1,4 +1,4 @@
-/* SnapArcade AI — core/state.js
+/* SnapArcade — core/state.js (v2.8.0)
  * Durum: state nesnesi, localStorage kaydı (snaparcade_ai_32_state), 3.0 kaydı taşıma, seviye/yıldız alanları ve görev ilerlemesi.
  */
 import { heroXpNeed } from '../config/difficulty.js';
@@ -29,7 +29,7 @@ export const DEFAULT_QUESTS = [
   { id: 'q_survivor', title: 'Otoyol Makasçısı', desc: "Turbo Otoyol'da 25 makas at veya engel kır", target: 25, prog: 0, gold: 60, xp: 50, claimed: false },
   { id: 'q_sky_300', title: 'Gökyüzü Pilotu', desc: 'Gökyüzü Hücumu modunda 300+ skor yap', target: 300, prog: 0, gold: 70, xp: 55, claimed: false },
   { id: 'q_smash', title: 'Yıkım Ekibi', desc: 'Fizik Yıkım modunda 1 TNT patlat', target: 1, prog: 0, gold: 50, xp: 40, claimed: false },
-  { id: 'q_fusion', title: 'Genetik Bilimci', desc: 'AI Füzyon Lab’da 1 yeni karakter üret', target: 1, prog: 0, gold: 80, xp: 60, claimed: false },
+  { id: 'q_fusion', title: 'Genetik Bilimci', desc: "Füzyon Laboratuvarı'nda 1 yeni karakter üret", target: 1, prog: 0, gold: 80, xp: 60, claimed: false },
   { id: 'q_studio', title: 'Stüdyo Sanatçısı', desc: 'Stüdyodan 1 özel kart oluştur', target: 1, prog: 0, gold: 50, xp: 40, claimed: false }
 ];
 export function buildStarterCards() {
