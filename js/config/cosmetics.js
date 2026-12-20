@@ -7,7 +7,7 @@ import { state } from '../core/state.js';
 
 export const SKIN_GAMES = [
   { id: 'platformer', name: 'Fotoğraf Parkuru', icon: '{i:person-running}' },
-  { id: 'arena', name: 'Siber Hayatta Kalma', icon: '{i:person-zombie}' },
+  { id: 'arena', name: 'Turbo Otoyol', icon: '{i:racing-car}' },
   { id: 'sky', name: 'Gökyüzü Hücumu', icon: '{i:rocket}' },
   { id: 'smash', name: 'Fizik Yıkım — Sapan', icon: '{i:collision}' }
 ];
@@ -20,8 +20,8 @@ export const SKINS = {
     { id: 'ninja', name: 'Gölge Ninja', icon: '{i:ninja}', cost: 900, desc: 'Rüzgârda dalgalanan bandana ve atkı' },
     { id: 'mech', name: 'Titan Zırh', icon: '{i:robot}', cost: 1600, desc: 'Metal zırh, parlayan vizör, jet botlar' }, GOLD],
   arena: [DEF,
-    { id: 'mech', name: 'Titan Zırh', icon: '{i:robot}', cost: 900, desc: 'Metal zırh, parlayan vizör, jet botlar' },
-    { id: 'phantom', name: 'Hayalet Aura', icon: '{i:gi-ghost}', cost: 1600, desc: 'Dönen ruh halkaları ve sisli iz' }, GOLD],
+    { id: 'mech', name: 'Titan Karbon GT', icon: '{i:racing-car}', cost: 900, desc: 'Mat karbon gövde ve kırmızı yarış şeritleri' },
+    { id: 'phantom', name: 'Kobalt GT', icon: '{i:high-voltage}', cost: 1600, desc: 'Metalik kobalt mavi gövde ve mavi alt ışık' }, GOLD],
   sky: [DEF,
     { id: 'jet', name: 'Jet Paketi', icon: '{i:astronaut}', cost: 900, desc: 'Sırt jeti, alev ve buhar izi' },
     { id: 'dragon', name: 'Ejder Kanatları', icon: '{i:dragon}', cost: 1600, desc: 'Çırpan zarlı kanatlar' }, GOLD],

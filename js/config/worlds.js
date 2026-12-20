@@ -69,15 +69,15 @@ export const LEVEL_BLUEPRINTS = {
   },
   arena: {
     enemies: {
-      grunt: { name: 'Dron', unlock: 1, rule: 'Dronlar üstüne geliyor: sürükle, kaç, silah otomatik ateş eder' },
-      runner: { name: 'Sürücü', unlock: 2, rule: 'YENİ: Hızlı ve küçük Sürücüler' },
-      tank: { name: 'Tank', unlock: 4, rule: 'YENİ: Yüksek canlı Tanklar' },
-      shooter: { name: 'Nişancı', unlock: 7, rule: 'YENİ: Uzaktan mermi atan Nişancılar' },
-      bomber: { name: 'Patlayıcı', unlock: 12, rule: 'YENİ: Yaklaşınca patlayan Patlayıcılar' }
+      grunt: { name: 'Trafik', unlock: 1, rule: '4 şeritli otoyolda makas at, Turbo doldur ve TİTAN TIR\'ı devir' },
+      runner: { name: 'Barikat', unlock: 2, rule: 'YENİ: Kırılabilir Yol Barikatları (Silah veya Turbo ile dağıt)' },
+      tank: { name: 'Polis', unlock: 3, rule: 'YENİ: Hızlı Çakarlı Polis Araçları' },
+      shooter: { name: 'Konvoy', unlock: 7, rule: 'YENİ: Yoğun Tır & Taksi Konvoyları' },
+      bomber: { name: 'Aşırı Hız', unlock: 12, rule: 'YENİ: Aşırı Hızlı Şerit Değiştiren Trafik' }
     },
-    bosses: ['Nişanlı atış', "3'lü yelpaze", 'Halka patlaması', 'Hücum + atış', 'Spiral mermi yağmuru'],
-    titles: ['NEON SOKAK', 'LAV ÇEMBERİ', 'BUZ KORİDORU', 'ZEHİR BATAKLIĞI', 'KOZMİK HALKA'],
-    intro: { 2: 'SÜRÜCÜ AKINI', 4: 'TANK DUVARI', 7: 'NİŞANCI YUVASI', 12: 'PATLAYICI SÜRÜ' }
+    bosses: ['TİTAN Zırhlı Tır', 'Kanyon Zırhlı Tırı', 'Buzul Kırıcı Tır', 'Siber Zırhlı Tır', 'Kozmik Dev Tır'],
+    titles: ['GECE OTOYOLU', 'KIZIL KANYON', 'BUZUL GEÇİDİ', 'SİBER YAĞMUR', 'KOZMİK OTOBAN'],
+    intro: { 2: 'BARİKAT HATTI', 3: 'POLİS TAKİBİ', 7: 'AĞIR KONVOY', 12: 'TURBO FIRTINA' }
   },
   sky: {
     patterns: ['Enerji küreleri + kavisli halka dizileri', 'Devriye dronları + alev sütunları', 'Dar lazer kapıları', 'Meteor yağmuru + rüzgâr bölgeleri', 'Uyarılı lazer ışınları + karışık dalgalar'],
@@ -125,8 +125,8 @@ export function getBlueprint(mode, level) {
     out.pillars = (L * 7 + world.id * 3) % 5;              // 0..4 sütun engeli
     out.title = bp.intro[L] || (boss ? `MEGA BOSS — ${bp.bosses[world.id - 1].toLocaleUpperCase('tr')}` : `${bp.titles[world.id - 1]} ${chapter}`);
     const fresh = Object.keys(E).filter((k) => E[k].unlock === L);
-    out.rules = [fresh.length ? E[fresh[0]].rule : `${out.waveTime} sn hayatta kal, sonra Boss gelir`, `${boss ? '{i:crown} Mega ' : ''}Boss: ${bp.bosses[world.id - 1]}`];
-    if (out.elites) out.rules.push(`{i:shield} ${out.elites} Elit Muhafız: yenince ekstra XP + altın`);
+    out.rules = [fresh.length ? E[fresh[0]].rule : `Makas at, Turbo doldur ve hedef mesafeye ulaş`, `${boss ? '{i:crown} Mega ' : ''}Boss: ${bp.bosses[world.id - 1]}`];
+    if (out.elites) out.rules.push(`{i:high-voltage} Yakın geçişlerle Turbo ve cephane doldur`);
   } else if (mode === 'sky') {
     out.pattern = world.id - 1;
     out.title = bp.titles[world.id - 1];

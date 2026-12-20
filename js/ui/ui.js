@@ -208,15 +208,19 @@ const ARCADE_META = {
     </svg>`
   },
   arena: {
-    tag: 'ARENA', name: 'HAYATTA KALMA', scoreId: 'hsArena', extraScoreId: 'hsSurvivor', statIcon: 'trophy',
+    tag: 'OTOYOL', name: 'TURBO OTOYOL', scoreId: 'hsArena', extraScoreId: 'hsSurvivor', statIcon: 'trophy',
     svg: `<svg class="km-arc-svg" viewBox="0 0 180 120" fill="none" aria-hidden="true">
-      <circle cx="90" cy="64" r="34" stroke="#f43f5e" stroke-opacity="0.30" stroke-width="1.5"/>
-      <circle cx="90" cy="64" r="19" stroke="#f43f5e" stroke-opacity="0.22" stroke-width="1.2"/>
-      <circle cx="90" cy="64" r="7" fill="#fb7185"/>
-      <circle cx="44" cy="48" r="4" fill="#f43f5e" fill-opacity="0.72"/>
-      <circle cx="132" cy="44" r="3.5" fill="#fb7185" fill-opacity="0.65"/>
-      <circle cx="122" cy="88" r="4" fill="#f43f5e" fill-opacity="0.58"/>
-      <circle cx="58" cy="84" r="3" fill="#fda4af" fill-opacity="0.55"/>
+      <path d="M58 18 L122 18 L156 120 L24 120 Z" fill="#0f172a" fill-opacity="0.72"/>
+      <line x1="60" y1="18" x2="28" y2="120" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="1.6"/>
+      <line x1="120" y1="18" x2="152" y2="120" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="1.6"/>
+      <line x1="90" y1="24" x2="90" y2="118" stroke="#e2e8f0" stroke-opacity="0.32" stroke-width="1.5" stroke-dasharray="6 8"/>
+      <path d="M76 58 L70 28 M104 58 L110 28" stroke="#fde047" stroke-opacity="0.28" stroke-width="5" stroke-linecap="round"/>
+      <rect x="75" y="54" width="30" height="46" rx="7" fill="#dc2626"/>
+      <rect x="81" y="64" width="18" height="11" rx="2.5" fill="#0f172a"/>
+      <rect x="88" y="55" width="4" height="44" fill="#f8fafc" fill-opacity="0.78"/>
+      <rect x="78" y="95" width="24" height="3.2" rx="1.5" fill="#fb7185"/>
+      <rect x="78" y="56" width="6" height="2.4" rx="1" fill="#fef08a"/>
+      <rect x="96" y="56" width="6" height="2.4" rx="1" fill="#fef08a"/>
     </svg>`
   },
   smash: {

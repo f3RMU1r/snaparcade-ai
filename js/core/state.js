@@ -25,7 +25,7 @@ export const SCHEMA_VERSION = 9;
 export const BACKUP_KEY = STORAGE_KEY + '_backup';
 export const DEFAULT_QUESTS = [
   { id: 'q_play_plat', title: 'Parkur Koşucusu', desc: 'Fotoğraf Parkuru modunu 1 kez oyna', target: 1, prog: 0, gold: 40, xp: 30, claimed: false },
-  { id: 'q_survivor', title: 'Siber Avcı', desc: "Siber Hayatta Kalma'da 25 düşman yok et", target: 25, prog: 0, gold: 60, xp: 50, claimed: false },
+  { id: 'q_survivor', title: 'Otoyol Makasçısı', desc: "Turbo Otoyol'da 25 makas at veya engel kır", target: 25, prog: 0, gold: 60, xp: 50, claimed: false },
   { id: 'q_sky_300', title: 'Gökyüzü Pilotu', desc: 'Gökyüzü Hücumu modunda 300+ skor yap', target: 300, prog: 0, gold: 70, xp: 55, claimed: false },
   { id: 'q_smash', title: 'Yıkım Ekibi', desc: 'Fizik Yıkım modunda 1 TNT patlat', target: 1, prog: 0, gold: 50, xp: 40, claimed: false },
   { id: 'q_fusion', title: 'Genetik Bilimci', desc: 'AI Füzyon Lab’da 1 yeni karakter üret', target: 1, prog: 0, gold: 80, xp: 60, claimed: false },

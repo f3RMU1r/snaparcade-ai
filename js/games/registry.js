@@ -4,7 +4,7 @@
 import { createPlatformerGame } from './platformer.js';
 import { createSkyGame } from './sky.js';
 import { createSmashGame } from './smash.js';
-import { createSurvivorGame } from './survivor.js';
+import { createHighwayGame } from './highway.js';
 import { createApexGame } from './apex.js';
 import { apexState, getStage, getTestDrive, getVehicle } from '../config/apex.js';
 
@@ -12,7 +12,7 @@ import { apexState, getStage, getTestDrive, getVehicle } from '../config/apex.js
    OYUN KAYIT DEFTERİ: her oyun tek bir kayıtla tanıtılır.
    Yeni bir oyun eklemek için: js/games/<oyun>.js dosyasını yaz, buraya bir kayıt ekle
    (create, başlıklar, kontrol ipucu, başlatma seçenekleri, seviyeli mi) ve LEVEL_MODES'a ekle.
-   İç anahtar 'arena' = Siber Hayatta Kalma (eski kayıtlarla uyum için değişmedi).
+   İç anahtar 'arena' = Turbo Otoyol (eski kayıtlarla uyum için anahtar değişmedi).
    ========================================================================= */
 export const GAMES = {
   platformer: {
@@ -34,20 +34,20 @@ export const GAMES = {
   },
   arena: {
     card: {
-      emoji: '{i:person-zombie}', short: 'Hayatta Kal', title: 'Siber Hayatta Kalma', genre: 'Roguelite Aksiyon', music: 'Cyber Kombat',
-      art: 'from-fuchsia-500 via-rose-600 to-purple-900', accent: 'text-fuchsia-300', ring: 'border-fuchsia-400/40',
-      btn: 'from-[#ff2e93] to-fuchsia-500',
-      desc: 'Tek parmakla sürükle, silahın otomatik ateş etsin. Kristal topla, güç seç, Boss\'u yen!',
+      emoji: '{i:racing-car}', short: 'Otoyol', title: 'Turbo Otoyol', genre: 'Otoyol Makası', music: 'Siber Nabız',
+      art: 'from-red-600 via-rose-600 to-slate-900', accent: 'text-rose-400', ring: 'border-rose-400/40',
+      btn: 'from-[#ff2e93] to-orange-500',
+      desc: '4 şeritli gece otoyolunda son sürat makas at. Yakın geçişle Turbo doldur, Zırhlı Tır Boss\'u devir!',
       playBtnId: 'arenaTowerBtn', playArgs: '["arena", { "tower": true }]',
       altArgs: '["arena", { "endless": true }]', altLabel: '{i:gi-infinity} Sonsuz',
       scores: [{ id: 'hsArena', icon: '{i:trophy}', label: 'Galibiyet' }, { id: 'hsSurvivor', icon: '{i:gi-infinity}', label: 'Rekor' }]
     },
-    create: createSurvivorGame,
-    mapTitle: '{i:person-zombie} Siber Hayatta Kalma',
-    hudTitle: (levelRun) => (levelRun ? '{i:person-zombie} Siber Hayatta Kalma' : '{i:gi-infinity} Sonsuz Hayatta Kalma'),
+    create: createHighwayGame,
+    mapTitle: '{i:racing-car} Turbo Otoyol',
+    hudTitle: (levelRun) => (levelRun ? '{i:racing-car} Turbo Otoyol' : '{i:gi-infinity} Sonsuz Otoyol'),
     launchOpts: { tower: true },
     isLevelRun: (opts) => !!opts.tower || (!opts.endless && !opts.quick && !opts.tournament),
-    hints: ['Sürükle: Her Yöne Hareket • Silah Otomatik Ateş Eder', 'WASD / Oklar: Hareket • Silah Otomatik Ateş Eder']
+    hints: ['Kaydır: Direksiyon • Sol Alt: Silah • Sağ Alt: Turbo', 'A/D veya ←/→: Direksiyon • W: Silah • Space: Turbo']
   },
   sky: {
     card: {

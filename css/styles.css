@@ -823,7 +823,7 @@ body.in-game {
 .km-arc-card:active { transform: scale(0.975); }
 .km-arc-platformer { background: linear-gradient(155deg, #0b2d29 0%, #091c1e 56%, #0c1018 100%); }
 .km-arc-sky        { background: linear-gradient(155deg, #0e2352 0%, #0d1a38 56%, #0c1018 100%); }
-.km-arc-arena      { background: linear-gradient(155deg, #320e24 0%, #200c1b 56%, #0c1018 100%); }
+.km-arc-arena      { background: linear-gradient(155deg, #380d14 0%, #210a12 56%, #0c1018 100%); }
 .km-arc-smash      { background: linear-gradient(155deg, #341b08 0%, #221208 56%, #0c1018 100%); }
 
 .km-arc-svg {
