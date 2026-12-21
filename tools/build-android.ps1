@@ -5,7 +5,8 @@
   KULLANIM (PowerShell'de):
     cd C:\Users\mert\snaparcade-ai-main
     powershell -ExecutionPolicy Bypass -File .\build-android.ps1
-    (İkon C:\Users\<kullanıcı> altında otomatik bulunur; istersen -IconPath "tam\yol.png" ver.)
+    (İkon önce repodaki assets\icon\snaparcade_icon_512x512.png dosyasından alınır; yoksa C:\Users\<kullanıcı>
+     altında aranır; istersen -IconPath "tam\yol.png" ver.)
 
   Adımlar (her biri doğrulanır; hata olursa hangi adımda durduğu yazılır):
     0) Ön kontrol: proje, Node/npx, JDK (JAVA_HOME), Android SDK
@@ -21,7 +22,7 @@
   Tekrar çalıştırmak güvenlidir: var olan anahtarı ASLA değiştirmez, düzenlemeleri iki kez eklemez.
 #>
 param(
-  [string]$IconPath = "",        # boşsa C:\Users\<kullanıcı> altında snaparcade*512*.png otomatik aranır
+  [string]$IconPath = "",        # boşsa önce repo: assets\icon\snaparcade_icon_512x512.png; yoksa C:\Users\<kullanıcı> altında snaparcade*512*.png aranır
   [string]$ProjectDir = "C:\Users\mert\snaparcade-ai-main",
   [string]$KeysDir = "C:\Users\mert\redcake-keys",
   [string]$KeyAlias = "redcake",
@@ -70,7 +71,13 @@ Step "0) Ön kontrol (proje, Node, JDK, Android SDK)"
 if ($PSVersionTable.PSVersion.Major -lt 5) { Fail "PowerShell 5.1 veya üstü gerekli" }
 if (-not (Test-Path $ProjectDir)) { Fail "Proje klasörü yok: $ProjectDir" }
 Set-Location $ProjectDir
+$RepoIcon = Join-Path $ProjectDir 'assets\icon\snaparcade_icon_512x512.png'
+if (-not $IconPath -and (Test-Path $RepoIcon)) {
+  $IconPath = $RepoIcon
+  Info "İkon repodan alındı: assets\icon\snaparcade_icon_512x512.png"
+}
 if (-not $IconPath) {
+  Warn "Repoda assets\icon\snaparcade_icon_512x512.png yok; kullanıcı klasörlerinde aranacak"
   Info "İkon aranıyor: snaparcade_icon_512x512.png / snaparcade*512*.png"
   $homeDir = $env:USERPROFILE
   $first = @('Downloads', 'Desktop', 'Pictures', 'OneDrive', 'Documents') | ForEach-Object { Join-Path $homeDir $_ } | Where-Object { Test-Path $_ }
