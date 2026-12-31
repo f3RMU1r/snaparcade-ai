@@ -727,8 +727,17 @@
           <button data-lang="en" data-action="setLang" data-args='["en"]' class="lang-opt" aria-pressed="false">English</button>
         </div>
       </div>
-      <!-- v2.8.2 İlk açılış rehberini yeniden açar (ui/walkthrough.js) -->
-      <button id="howToPlayBtn" data-action="openHowToPlay" class="arcade-btn w-full py-2.5 rounded-xl bg-slate-800 border border-white/15 text-slate-100 font-black text-xs"><img class="ico" src="css/icons/light-bulb.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Nasıl Oynanır</button>
+      <!-- v2.8.2 Yardım ve Destek (ui/walkthrough.js, ui/support.js, core/share.js) -->
+      <div class="mb-4">
+        <div class="text-[11px] font-black text-slate-300 mb-1.5"><img class="ico" src="css/icons/light-bulb.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Yardım ve Destek</div>
+        <div class="set-grid">
+          <button id="howToPlayBtn" data-action="openHowToPlay" class="set-btn arcade-btn"><img class="ico" src="css/icons/video-game.webp" alt="" aria-hidden="true" draggable="false" decoding="async"><span>Nasıl Oynanır</span></button>
+          <button data-action="openWhatsNew" class="set-btn arcade-btn"><img class="ico" src="css/icons/sparkles.webp" alt="" aria-hidden="true" draggable="false" decoding="async"><span>Yenilikler</span></button>
+          <button data-action="shareApp" class="set-btn arcade-btn"><img class="ico" src="css/icons/link.webp" alt="" aria-hidden="true" draggable="false" decoding="async"><span>Uygulamayı Paylaş</span></button>
+          <button data-action="rateApp" class="set-btn arcade-btn"><img class="ico" src="css/icons/star.webp" alt="" aria-hidden="true" draggable="false" decoding="async"><span>Uygulamayı Puanla</span></button>
+          <button data-action="sendFeedback" class="set-btn arcade-btn wide"><img class="ico" src="css/icons/inbox-tray.webp" alt="" aria-hidden="true" draggable="false" decoding="async"><span>Geri Bildirim Gönder</span></button>
+        </div>
+      </div>
       <!-- UMP / GDPR: gerekli bölgelerde Google gizlilik formunu yeniden açar, gerekmiyorsa bilgi verir -->
       <div class="mt-4 pt-4 border-t border-white/10">
         <div class="text-[11px] font-black text-slate-300 mb-1"><img class="ico" src="css/icons/locked.webp" alt="" aria-hidden="true" draggable="false" decoding="async"> Gizlilik</div>
@@ -781,6 +790,8 @@
       <div id="rewBonus" class="hidden mb-3"></div>
       <!-- v1.7.0 Apex: etap tamamlandı (konfeti + yıldızlar + kilit) ve kazada hızlı yeniden başlama -->
       <div id="rewStage" class="hidden relative mb-3"></div>
+      <!-- v2.8.2 puanlama kartı: 3 oyundan sonra bir kez (ui/support.js) -->
+      <div id="rewRate" class="hidden rate-card mb-3"></div>
       <button id="rewQuick" data-fast data-action="quickRestart" class="hidden arcade-btn btn-3d w-full py-2.5 mb-2 rounded-2xl bg-gradient-to-r from-lime-300 to-amber-400 text-slate-950 font-black text-sm">↻ Tekrar Başla (beklemeden)</button>
       <!-- v1.6.1:  garanti çubuğu ve  geçiş reklamı kapalı süresi -->
       <div id="rewPity" class="hidden mb-2"></div>

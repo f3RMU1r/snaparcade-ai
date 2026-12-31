@@ -667,7 +667,18 @@ function ensureEnPack() {
     'Sağ üstteki dişli simgesinden istediğin zaman değiştirebilirsin. Bu rehber de orada.': 'Change these any time from the gear icon at the top right. This guide is there too.',
     'Ses ve Müzik': 'Sound & Music', 'Grafik ve FPS': 'Graphics & FPS', 'Dil: Türkçe / English': 'Language: Türkçe / English',
     "Buradan Stüdyo'ya gir ve ilk oyun kartını oluştur.": 'Open the Studio here and create your first game card.',
-    'Fotoğrafın yok mu? Rastgele Üret ile hemen bir karakter dene.': 'No photo? Tap Randomize to try a character right away.'
+    'Fotoğrafın yok mu? Rastgele Üret ile hemen bir karakter dene.': 'No photo? Tap Randomize to try a character right away.',
+    // Yardım ve Destek, puanlama kartı, Yenilikler (ui/support.js, core/share.js)
+    'Yardım ve Destek': 'Help & Support', 'Yenilikler': "What's New", 'Uygulamayı Paylaş': 'Share App',
+    'Uygulamayı Puanla': 'Rate Your App', 'Geri Bildirim Gönder': 'Send Feedback', 'Geri Bildirim': 'Feedback',
+    "Fotoğrafını oyun kartına çevir, 5 farklı arcade oyununda yarış! SnapArcade'i sen de dene:": 'Turn your photo into a game card and race through 5 different arcade games! Try SnapArcade:',
+    'Bağlantı kopyalandı': 'Link copied', 'Bağlantı kopyalanamadı': 'Could not copy the link',
+    'E-posta uygulaması açılamadı. Adresimiz:': 'Could not open an email app. Our address:',
+    'Geri bildirim adresi henüz ayarlanmadı.': 'The feedback address is not set up yet.',
+    "SnapArcade'i beğendin mi?": 'Enjoying SnapArcade?', 'Puanla': 'Rate', 'Daha Sonra': 'Later', 'Bir Daha Gösterme': "Don't Show Again",
+    'Sürüm': 'Version', 'İlk açılış rehberi ve kısa ipuçları': 'First-launch guide and quick tips',
+    'Uygulamayı arkadaşlarınla paylaş': 'Share the app with your friends', "Uygulamayı Google Play'de puanla": 'Rate the app on Google Play',
+    'Bize tek dokunuşla geri bildirim gönder': 'Send us feedback with one tap'
   });
 }
 

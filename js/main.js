@@ -3,6 +3,7 @@
  */
 import './core/polyfills.js'; // en önce: eski Safari roundRect yedeği
 import { afterSplash, initSplash } from './ui/splash.js';
+import { closeWhatsNew, openWhatsNew, rateApp, rateLater, rateNever, sendFeedback } from './ui/support.js';
 import { hideHint, initWalkthrough, nextWalkthrough, skipWalkthrough } from './ui/walkthrough.js';
 import { ICON_IDS, installDomIcons, preloadIcons } from './ui/icons.js';
 import { closeAudioMixer } from './core/audio.js';
@@ -10,7 +11,7 @@ import { AudioManager, selectJukeboxTrack, setEngineVolume, setMusicVolume, setS
 import { initAudioUI, previewAudioLevel, setAudioLevel, setGameMusicMode, toggleAudioMute } from './ui/audio-ui.js';
 import { initGfxUI, setGfxQuality, setShowFps } from './ui/gfx-ui.js';
 import { initI18n, setLang } from './core/i18n.js';
-import { shareCard, shareScore } from './core/share.js';
+import { shareApp, shareCard, shareScore } from './core/share.js';
 import { exitActiveGame, launchGame, pauseGame, restartGame, resumeGame } from './core/engine.js';
 import { loadState, state, warmStarterSprites } from './core/state.js';
 import { cardArtIcons } from './core/economy.js';
@@ -131,6 +132,8 @@ const ACTIONS = {
   setGfxQuality, setShowFps, setLang, shareCard, shareScore,
   // v2.8.2 rehber + ipuçları
   openHowToPlay, nextWalkthrough, skipWalkthrough, hideHint,
+  // v2.8.2 yardım ve destek + puanlama kartı
+  shareApp, rateApp, rateLater, rateNever, sendFeedback, openWhatsNew, closeWhatsNew,
   setStudioFilter,
   setStudioRole,
   smartRemoveBackground,

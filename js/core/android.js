@@ -14,6 +14,7 @@ import { closeApiModal, closeLevelMap, closeRewardToConsole, showToast, switchTa
 import { closeCapsule, closeRoad, closeShop, isCapsuleOpen } from '../ui/shop.js';
 import { closeGarage } from '../ui/garage.js';
 import { declineContinue, isContinueOpen } from '../ui/adui.js';
+import { closeWhatsNew, isWhatsNewOpen } from '../ui/support.js';
 import { backWalkthrough, isWalkthroughOpen } from '../ui/walkthrough.js';
 
 const EXIT_WINDOW_MS = 2000;
@@ -31,6 +32,7 @@ const capApp = () => {
 /** Geri tuşunu işler. Dönen değer: yapılan eylemin adı (test ve hata ayıklama için). */
 export function handleBack() {
   stats.presses++;
+  if (isWhatsNewOpen()) { closeWhatsNew(); return 'closeWhatsNew'; }
   if (isWalkthroughOpen()) { backWalkthrough(); return 'walkthrough'; }
   if (isAudioMixerOpen()) { closeAudioMixer(); return 'closeMixer'; }
   if (isContinueOpen()) { declineContinue(); return 'declineContinue'; }

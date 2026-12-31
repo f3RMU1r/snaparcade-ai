@@ -7,16 +7,13 @@
  *  - Metinler Türkçe yazılır; EN karşılıkları core/i18n.js sözlüğündedir (DOM gözlemcisi çevirir).
  */
 import { AudioManager } from '../core/audio-manager.js';
+import { hasFlag as has, setFlag as mark } from '../core/flags.js';
 import { state } from '../core/state.js';
 import { afterSplash } from './splash.js';
+import { showWhatsNewOnce } from './support.js';
 
 export const WALKTHROUGH_KEY = 'snaparcade_walkthrough_done_v1';
 export const HINT_KEYS = { console: 'snaparcade_hint_menu_v1', studio: 'snaparcade_hint_studio_v1' };
-
-/* localStorage kapalıysa (gizli mod) bayraklar oturum boyunca bellekte tutulur */
-const mem = new Set();
-const has = (k) => { if (mem.has(k)) return true; try { return localStorage.getItem(k) !== null; } catch (e) { return false; } };
-const mark = (k) => { mem.add(k); try { localStorage.setItem(k, '1'); } catch (e) { /* yut */ } };
 
 const ico = (id) => `<img class="ico" src="css/icons/${id}.webp" alt="" aria-hidden="true" draggable="false" decoding="async">`;
 
@@ -167,7 +164,11 @@ export function maybeShowHint(tab) {
   queuePlace(); // EN çevirisi boyutu değiştirebilir: sonraki karede bir kez daha hizala
 }
 
-/** Açılışta bir kez (main.js): ilk kullanımda rehber, değilse bekleyen ipucu. */
+/** Açılışta bir kez (main.js): ilk kullanımda rehber; rehber önceden tamamlandıysa Yenilikler (bir kez), sonra bekleyen ipucu. */
 export function initWalkthrough() {
-  afterSplash(() => { if (has(WALKTHROUGH_KEY)) maybeShowHint(state.currentTab); else openWalkthrough(); });
+  afterSplash(() => {
+    if (!has(WALKTHROUGH_KEY)) { openWalkthrough(); return; }
+    const hint = () => maybeShowHint(state.currentTab);
+    if (!showWhatsNewOnce(hint)) hint();
+  });
 }
