@@ -21,6 +21,7 @@ import { leaveGameFs } from './fullscreen.js';
 import { refreshBoostChip, showBoostNote } from './rewardui.js';
 import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
 import { heroXpNeed, levelGold } from '../config/difficulty.js';
+import { maybeShowHint, openWalkthrough } from './walkthrough.js';
 
 /* =========================================================================
    2. ANIMATED STARFIELD BACKGROUND (PAUSES DURING GAMEPLAY)
@@ -467,6 +468,7 @@ export function switchTab(tab, opts = {}) {
   if (tab === 'fusion') renderFusionLab();
   if (tab === 'quests') renderQuests();
   updateTopHud();
+  if (!opts.boot) maybeShowHint(tab); // v2.8.2: tek seferlik ipucu (açılışta initWalkthrough yönetir)
 }
 export function updateTopHud() {
   const rank = Math.floor(state.rankXp / 120) + 1;
@@ -539,6 +541,12 @@ export function openApiModal() {
   document.getElementById('apiModal').classList.remove('hidden');
 }
 export function closeApiModal() { document.getElementById('apiModal').classList.add('hidden'); }
+/** v2.8.2 Ayarlar > "Nasıl Oynanır": rehberi yeniden açar. */
+export function openHowToPlay() {
+  AudioManager.sfx('click');
+  closeApiModal();
+  openWalkthrough();
+}
 
 let lastRoundInfo = { won: false, score: 0, modeName: 'SnapArcade' };
 export const getLastRoundInfo = () => ({ ...lastRoundInfo });

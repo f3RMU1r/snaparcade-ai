@@ -3,6 +3,7 @@
  */
 import './core/polyfills.js'; // en önce: eski Safari roundRect yedeği
 import { afterSplash, initSplash } from './ui/splash.js';
+import { hideHint, initWalkthrough, nextWalkthrough, skipWalkthrough } from './ui/walkthrough.js';
 import { ICON_IDS, installDomIcons, preloadIcons } from './ui/icons.js';
 import { closeAudioMixer } from './core/audio.js';
 import { AudioManager, selectJukeboxTrack, setEngineVolume, setMusicVolume, setSfxVolume, toggleAudioMixer, toggleMusicPlay, toggleReverbFx, toggleSfxPlay } from './core/audio-manager.js';
@@ -24,7 +25,7 @@ import { closeHwGarage, hwGarageAdUnlock, hwGarageAdUpgrade, hwGarageDrive, hwGa
 import { buyPaintLook, buySkin, closePity, equipPaintLook, equipSkin, topUp, wheelSpin } from './ui/rewardui.js';
 import { getCardImage } from './core/storage.js';
 import { analyzeAndCreateCard, exportCardPNG, flipCamera, generateQuickPreset, handleStudioFile, runFusion, setAccessory, setBrushMode, setStudioFilter, setStudioRole, smartRemoveBackground, startCamera, stopCamera, toggleCamTimer, triggerCapture, undoStudioMask, updateFusionPreview } from './studio/studio.js';
-import { renderConsoleLoadout, renderCollection, changeLevel, claimQuest, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
+import { renderConsoleLoadout, renderCollection, changeLevel, claimQuest, closeApiModal, closeLevelMap, closeRewardToConsole, deleteCard, openApiModal, openHowToPlay, openLastLevelMap, openLevelMap, pickLevelFromMap, playNextGame, renderGameCards, replayGame, rewardMainAction, selectCard, setColFilter, switchGameQuick, switchTab } from './ui/ui.js';
 
 /* =========================================================================
    14. BOOTSTRAP ON LOAD
@@ -49,6 +50,7 @@ window.onload = async function () {
   initBackButton(); // Android geri tuşu (Capacitor App eklentisi veya geçmiş yedeği)
   initAdUI();
   initFullscreen(); // v1.7.0: 5 oyun tam ekran
+  initWalkthrough(); // v2.8.2: ilk açılış rehberi (bir kez) + tek seferlik ipuçları
   performance.mark('sa-menu-ready');
   // v2.4.0 ertelenen işler: menünün ilk karesi boyandıktan SONRA, boşta.
   //  1) başlangıç kart görselleri (eskiden açılışta 10+ kez çizim + PNG kodlama: ana iş parçacığında ~1 sn takılma)
@@ -127,6 +129,8 @@ const ACTIONS = {
   toggleAudioMute, setAudioLevel, previewAudioLevel, setGameMusicMode,
   // v2.1.0 grafik & v2.8.0 dil + yerel paylaşım
   setGfxQuality, setShowFps, setLang, shareCard, shareScore,
+  // v2.8.2 rehber + ipuçları
+  openHowToPlay, nextWalkthrough, skipWalkthrough, hideHint,
   setStudioFilter,
   setStudioRole,
   smartRemoveBackground,

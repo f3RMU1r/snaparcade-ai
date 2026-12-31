@@ -653,6 +653,22 @@ function ensureEnPack() {
     ['Meteor Top', 'Meteor Ball'], ['Şok Çekici', 'Shock Hammer'], ['Tropik Ada', 'Tropical Island'], ['Karlı Dağ', 'Snowy Mountain'], ['Moto Kros', 'Motocross'], ['Holo Kurt', 'Holo Wolf'],
     ['Kobalt GT', 'Cobalt GT'], ['Bumerang X', 'Boomerang X'], ['Neon Gece', 'Neon Night'], ['Neon Yay', 'Neon Bow']
   );
+  /* ---------------- v2.8.2 İlk açılış rehberi + ipuçları (ui/walkthrough.js) ---------------- */
+  Object.assign(EXACT, {
+    'Nasıl Oynanır': 'How to Play', 'Atla': 'Skip', 'İleri': 'Next', 'Başla': 'Start', 'Anladım': 'Got it',
+    'Fotoğraf Stüdyosu': 'Photo Studio', 'Fotoğrafını oyun kartına çevir': 'Turn your photo into a game card',
+    'Kamerayla çek, galeriden yükle ya da rastgele üret. Kartın türünü seç, oyunlarda hemen kullan.': 'Take a photo, upload one from your gallery or generate one at random. Pick the card type and use it in the games right away.',
+    '5 Farklı Arcade Oyunu': '5 Different Arcade Games', 'Tek uygulamada beş oyun': 'Five games in one app',
+    'Ana menüden bir oyun seç ve başla. Oynadıkça altın, yıldız ve XP kazanırsın.': 'Pick a game from the main menu and start. You earn gold, stars and XP as you play.',
+    'Kart Koleksiyonu': 'Card Collection', 'Kartlarını topla ve güçlendir': 'Collect and power up your cards',
+    'Kartlarını altınla yükselt, iki kartı birleştirip yenisini üret. Görevler ve yıldızlar ek ödül verir.': 'Upgrade cards with gold and fuse two cards into a new one. Quests and stars give extra rewards.',
+    'Kart Yükseltme': 'Card Upgrades',
+    'Oyunu kendine göre ayarla': 'Set the game up your way',
+    'Sağ üstteki dişli simgesinden istediğin zaman değiştirebilirsin. Bu rehber de orada.': 'Change these any time from the gear icon at the top right. This guide is there too.',
+    'Ses ve Müzik': 'Sound & Music', 'Grafik ve FPS': 'Graphics & FPS', 'Dil: Türkçe / English': 'Language: Türkçe / English',
+    "Buradan Stüdyo'ya gir ve ilk oyun kartını oluştur.": 'Open the Studio here and create your first game card.',
+    'Fotoğrafın yok mu? Rastgele Üret ile hemen bir karakter dene.': 'No photo? Tap Randomize to try a character right away.'
+  });
 }
 
 let curLang = 'tr';
