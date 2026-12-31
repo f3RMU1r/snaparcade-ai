@@ -294,6 +294,12 @@ export function smartRemoveBackground() {
   renderStudioCanvas();
   showToast('{i:magic-wand} Arka plan temizlendi!');
 }
+const scratchCv = {};
+function scratch(name, w, h) {
+  const c = scratchCv[name] || (scratchCv[name] = document.createElement('canvas'));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else c.getContext('2d').clearRect(0, 0, w, h);
+  return c;
+}
 export function renderStudioCanvas() {
   if (!studio.hasImage) return;
   const sc = document.getElementById('studioCanvas');
@@ -301,9 +307,8 @@ export function renderStudioCanvas() {
   const W = sc.width, H = sc.height;
   g.clearRect(0, 0, W, H);
 
-  // Draw base masked
-  const temp = document.createElement('canvas');
-  temp.width = W; temp.height = H;
+  // Draw base masked (v2.8.2: ara tuvaller tek kez oluşturulur; fırça her harekette yeni tuval üretmesin)
+  const temp = scratch('temp', W, H);
   const tg = temp.getContext('2d');
   tg.drawImage(studio.baseCanvas, 0, 0);
   tg.globalCompositeOperation = 'destination-in';
@@ -312,8 +317,7 @@ export function renderStudioCanvas() {
 
   // Apply 6 Visual Filters
   if (studio.filter === 'pixel') {
-    const p = document.createElement('canvas');
-    p.width = 48; p.height = 48;
+    const p = scratch('pixel', 48, 48);
     p.getContext('2d').drawImage(temp, 0, 0, 48, 48);
     g.imageSmoothingEnabled = false;
     g.drawImage(p, 0, 0, W, H);
@@ -426,12 +430,18 @@ export function renderStudioCanvas() {
     paint(e);
   });
   window.addEventListener('pointermove', paint);
-  window.addEventListener('pointerup', () => { studio.drawing = false; });
+  const end = () => { studio.drawing = false; };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end); // sistem hareketi fırçayı açık bırakmasın
 })();
+let camReq = 0, countIv = 0;
 export async function startCamera() {
+  stopCamera();
+  const req = camReq;
   try {
-    stopCamera();
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: studio.facingMode }, audio: false });
+    // v2.8.2: izin beklerken stüdyodan çıkıldıysa / yeniden istendiyse geç gelen akış sahipsiz (açık) kalmasın
+    if (req !== camReq) { stream.getTracks().forEach((tr) => tr.stop()); return; }
     studio.camStream = stream;
     const v = document.getElementById('cameraVideo');
     v.srcObject = stream;
@@ -440,15 +450,21 @@ export async function startCamera() {
     document.getElementById('studioEmpty').classList.add('hidden');
     document.getElementById('camBtns').classList.remove('hidden');
   } catch (err) {
+    if (req !== camReq) return;
     showToast('{i:warning} Kamera açılamadı, fotoğraf yükleyebilir veya Rastgele Üret kullanabilirsin.');
   }
 }
 export function stopCamera() {
+  camReq++;
+  if (countIv) { clearInterval(countIv); countIv = 0; document.getElementById('timerDisplay').classList.add('hidden'); }
+  const v = document.getElementById('cameraVideo');
   if (studio.camStream) {
     studio.camStream.getTracks().forEach((t) => t.stop());
     studio.camStream = null;
+    v.srcObject = null; // son kareyi ve akışı bellekte tutma
+    document.getElementById(studio.hasImage ? 'studioCanvas' : 'studioEmpty').classList.remove('hidden');
   }
-  document.getElementById('cameraVideo').classList.add('hidden');
+  v.classList.add('hidden');
   document.getElementById('camBtns').classList.add('hidden');
 }
 export function flipCamera() {
@@ -460,6 +476,7 @@ export function toggleCamTimer() {
   document.getElementById('timerToggleBtn').textContent = `{i:stopwatch} 3sn: ${studio.useTimer ? 'Açık' : 'Kapalı'}`;
 }
 export function triggerCapture() {
+  if (countIv) return; // geri sayım sürüyor
   if (!studio.useTimer) { captureCameraFrame(); return; }
   const td = document.getElementById('timerDisplay');
   const sp = td.querySelector('span');
@@ -467,10 +484,10 @@ export function triggerCapture() {
   td.classList.remove('hidden');
   sp.textContent = cnt;
   AudioManager.sfx('click');
-  const iv = setInterval(() => {
+  countIv = setInterval(() => {
     cnt--;
     if (cnt <= 0) {
-      clearInterval(iv);
+      clearInterval(countIv); countIv = 0;
       td.classList.add('hidden');
       captureCameraFrame();
     } else {
@@ -491,9 +508,9 @@ export function captureCameraFrame() {
   const c = document.createElement('canvas');
   c.width = v.videoWidth; c.height = v.videoHeight;
   c.getContext('2d').drawImage(v, 0, 0);
-  const im = new Image();
-  im.onload = () => { stopCamera(); loadImageToStudio(im); };
-  im.src = c.toDataURL('image/png');
+  stopCamera();
+  loadImageToStudio(c);     // tuval doğrudan kullanılır (tam çözünürlüklü PNG'ye kodlayıp geri okumadan)
+  c.width = c.height = 0;   // tam çözünürlüklü kareyi hemen bırak
 }
 export function handleStudioFile(e) {
   loadStudioFile(e.target.files?.[0]);

@@ -2,6 +2,7 @@
  * Android yerel paylaşım menüsü (Web Share API + güvenli masaüstü yedeği):
  *  - shareCard(id): 420x580 kart PNG görselini + Play Store bağlantısını paylaşır
  *  - shareScore(): Son tur skorunu / zaferini + Play Store bağlantısını paylaşır
+ *  - shareApp(): v2.8.2 uygulamanın kendisini paylaşır (Ayarlar)
  * Kullanıcı onayı olmadan mesaj göndermez; Android paylaşım penceresini açar.
  */
 import { AudioManager } from './audio-manager.js';
@@ -88,4 +89,29 @@ export async function shareScore() {
     if (e && e.name === 'AbortError') return;
   }
   await copyFallback(`${text} ${PLAY_STORE_URL}`);
+}
+
+/** Metni panoya kopyalar; Clipboard API yoksa / reddederse eski yöntem (WebView yedeği). */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* yedeğe geç */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.readOnly = true;
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { /* desteklenmiyor */ }
+  ta.remove();
+  return ok;
+}
+/** v2.8.2 Ayarlar > Uygulamayı Paylaş. Android WebView navigator.share desteklemez: orada bağlantı kopyalanır. */
+export async function shareApp() {
+  AudioManager.sfx('click');
+  const text = t("Fotoğrafını oyun kartına çevir, 5 farklı arcade oyununda yarış! SnapArcade'i sen de dene:");
+  if (navigator.share) {
+    try { await navigator.share({ title: 'SnapArcade', text, url: PLAY_STORE_URL }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const ok = await copyText(`${text} ${PLAY_STORE_URL}`);
+  showToast(ok ? '{i:link} Bağlantı kopyalandı' : '{i:warning} Bağlantı kopyalanamadı');
 }

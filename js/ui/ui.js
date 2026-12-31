@@ -19,9 +19,10 @@ import { renderApexStageChips } from './garage.js';
 import { goldBoostMul } from '../core/rewards.js';
 import { leaveGameFs } from './fullscreen.js';
 import { refreshBoostChip, showBoostNote } from './rewardui.js';
-import { renderFusionLab, renderStudioSide } from '../studio/studio.js';
+import { renderFusionLab, renderStudioSide, stopCamera } from '../studio/studio.js';
 import { heroXpNeed, levelGold } from '../config/difficulty.js';
 import { maybeShowHint, openWalkthrough } from './walkthrough.js';
+import { renderRateCard } from './support.js';
 
 /* =========================================================================
    2. ANIMATED STARFIELD BACKGROUND (PAUSES DURING GAMEPLAY)
@@ -443,6 +444,7 @@ export function switchTab(tab, opts = {}) {
     AudioManager.setIntensity(0);
   }
   const prevTab = state.currentTab;
+  if (prevTab === 'studio' && tab !== 'studio') stopCamera(); // v2.8.2: stüdyodan çıkınca kamera açık kalmasın
   state.currentTab = tab;
   document.body.classList.toggle('in-game', tab === 'game');
   ['Studio', 'Console', 'Collection', 'Fusion', 'Quests', 'Game'].forEach((name) => {
@@ -744,6 +746,7 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   noteRoundEnd();                 // reklam sıklığı sayaçları
   onRoundRewardShown(goldEarn);   // "{i:clapper-board} 2x Altın" (reklam hazırsa)
   showBoostNote(boostMul > 1);
+  renderRateCard();               // v2.8.2: 3 oyundan sonra bir kez "SnapArcade'i beğendin mi?"
   document.getElementById('rewXp').textContent = `+${xpEarn}`;
   if (hero) {
     document.getElementById('rewHeroName').textContent = hero.name;
@@ -787,6 +790,7 @@ function finishGameNow(won, score, modeName, subtitle, extra = {}) {
   document.getElementById('rewNextGameBtn').innerHTML = `${nextC.emoji}<br>Sonraki Oyun`;
   document.getElementById('rewNextGameBtn').setAttribute('aria-label', `Sonraki oyun: ${GAMES[nextGameId(mode)].mapTitle}`);
   document.getElementById('rewardModal').classList.remove('hidden');
+  document.querySelector('#rewardModal > div').scrollTop = 0; // küçük ekranda pencere kayabilir: hep baştan başlasın
 }
 export function rewardMainAction() {
   const a = rewardAction;

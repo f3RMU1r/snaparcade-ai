@@ -13,7 +13,7 @@
    0b) Capacitor projesi yoksa sıfırdan kurulur (temiz ZIP için): package.json, @capacitor/core+cli+android,
        capacitor.config.json (appId com.redcakestudio.snaparcadeai, webDir www) ve npx cap add android
     1) www/ temiz kurulur + npx cap sync android + public/ ile birebir karşılaştırma
-    2) targetSdk 36, compileSdk >= 36, applicationId, versionCode 1, versionName "1.0.0", release imzası
+    2) targetSdk 36, compileSdk >= 36, applicationId, versionCode 22, versionName "2.8.2", release imzası
     3) AndroidManifest: CAMERA + camera özelliği (required=false); galeri izni eklenmez;
        AdMob APPLICATION_ID meta-data + AD_ID izni (tekrarsız); @capacitor/app + @capacitor-community/admob kurulur
     4) İkon: legacy + yuvarlak + adaptive (mipmap-*), açılış ekranı da ikonla değişir
@@ -27,8 +27,8 @@ param(
   [string]$KeysDir = "C:\Users\mert\redcake-keys",
   [string]$KeyAlias = "redcake",
   [int]$TargetSdk = 36,
-  [int]$VersionCode = 1,       # Play'e her yeni yüklemede 1 artır (2, 3, ...)
-  [string]$VersionName = "1.0.0",
+  [int]$VersionCode = 22,      # Play'e her yeni yüklemede 1 artır (23, 24, ...)
+  [string]$VersionName = "2.8.2",
   [double]$IconScale = 0.80,   # adaptive ikonda görselin oranı (maske kenarları kırpar): 0.70 - 0.95
   [switch]$SkipBuild,
   [switch]$HidePassword        # şifreyi ekrana yazma (keystore.properties içinde durur)

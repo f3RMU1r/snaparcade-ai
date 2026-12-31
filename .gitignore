@@ -1,0 +1,38 @@
+# ---- İmza anahtarları ve gizli dosyalar (ASLA repoya girmez) ----
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+*keystore.properties
+redcake-keys/
+.env
+.env.*
+secrets/
+google-services.json
+
+# ---- Derleme çıktıları ----
+*.aab
+*.apk
+*.aar
+*.idsig
+build-android-sonuc.txt
+
+# ---- Yerelde üretilen Capacitor / Android projesi (tools/build-android.ps1 kurar) ----
+node_modules/
+www/
+android/
+android/app/build/
+.gradle/
+local.properties
+package.json
+package-lock.json
+capacitor.config.json
+
+# ---- Editör ve işletim sistemi ----
+.idea/
+.vscode/
+*.iml
+*.log
+.DS_Store
+Thumbs.db
